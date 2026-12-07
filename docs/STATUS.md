@@ -1,5 +1,10 @@
 # Status
 
+## Reading rebuild: where the run stopped (2026-12-07)
+- Task 1 done (commits 506b034, 0ee9110, b15bdbe). Before table in /agent/reading-bench/results/before.txt.
+- Next: Task 2 (Haiku), then Task 3 (Opus, filing guard, then go-live A). Then Milestones 1 to 4 as in docs/PLAN.md.
+- Live is still e1edff8 (tag product7-live). Nothing from this rebuild is live. The Greg Allen item (scan 15) is still wrongly filed.
+
 ## Reading rebuild: before (2026-12-07, task 1, branch work/product, not deployed)
 - Measured with `npm run bench:all` (all sets one after the other, about 17 minutes on this server, the reader from /agent/reading-bench/READER.txt). Photos reach the recognizer through `readForRecognition`, as the scan queue does. The outside player lookup is still a stub in the bench (offline), so the live Harris failure is not reproduced by it.
 - Columns: items made / expected (missing, extra) for many-cards scans; cards found / cards in the photos; fields right / wrong / blank; sure fields; wrong sure fields; cards with player, year, brand and number all sure; filed by themselves; wrongly filed; "in text" = cards (of the tune set) whose reader text holds the surname / the card number / a maker word (a loose upper bound, see `answerInText`); seconds per card.
