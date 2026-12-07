@@ -16,7 +16,8 @@ import { undoLine } from "./undo-line";
 let db: Db;
 let box: number;
 const MIN = 60_000;
-const T0 = new Date("2026-11-01T12:00:00Z");
+// Near now, not a fixed day: undo is refused after BULK_KEEP_DAYS, and some calls use the real clock.
+const T0 = new Date(Math.floor(Date.now() / 3_600_000) * 3_600_000 - 3_600_000);
 const later = (ms: number) => new Date(T0.getTime() + ms);
 
 beforeEach(() => {
