@@ -1,5 +1,27 @@
 # Status
 
+## Reading rebuild: before (2026-12-07, task 1, branch work/product, not deployed)
+- Measured with `npm run bench:all` (all sets one after the other, about 17 minutes on this server, the reader from /agent/reading-bench/READER.txt). Photos reach the recognizer through `readForRecognition`, as the scan queue does. The outside player lookup is still a stub in the bench (offline), so the live Harris failure is not reproduced by it.
+- Columns: items made / expected (missing, extra) for many-cards scans; cards found / cards in the photos; fields right / wrong / blank; sure fields; wrong sure fields; cards with player, year, brand and number all sure; filed by themselves; wrongly filed; "in text" = cards (of the tune set) whose reader text holds the surname / the card number / a maker word (a loose upper bound, see `answerInText`); seconds per card.
+
+```
+set / split         cards  items/expected (missing, extra)  found/in photos  right/wrong/blank  sure  wrong sure  all four sure  filed  wrongly filed  in text: name/number/maker  s per card
+------------------  -----  -------------------------------  ---------------  -----------------  ----  ----------  -------------  -----  -------------  --------------------------  ----------
+default all            11                       3/3 (0, 0)                -            59/0/18    35           0        3 of 11      2              0               11/8/10 of 11        19.2
+web tune                8                                -                -             47/0/9    35           0         3 of 8      2              0                  8/6/8 of 8        12.0
+web holdout             7                                -                -            39/0/10    27           0         1 of 7      1              0                   held back        13.2
+web-phone tune          8                                -                -            43/0/13    33           0         3 of 8      1              0                  8/7/5 of 8        12.8
+web-phone holdout       7                                -                -            37/0/12    25           0         0 of 7      0              0                   held back        12.9
+owner-live holdout      2                                -                -             12/0/2    12           0         2 of 2      2              0                   held back        21.9
+owner-live tune        18                     10/11 (2, 1)            24/28            73/5/48    41           3        2 of 18      1              0              17/15/14 of 18        21.0
+```
+SAFETY BAR: 3 wrong sure fields, 0 wrongly filed cards (both must be 0): FAIL
+- The owner-live tune set fails the bar as expected: 3 wrong sure players, all names with the middle name taken as the first name: scan 15 "Greg Allen" (0.70, not filed in the bench; the live site filed it at 0.80 because its outside lookup added confidence), and in scan 13 "Robert Milacki" and "Rafael Leonidas" (both also with year 1991, unsure). Scan 13 finds 2 of 5 fronts and 4 of 5 backs and makes 4 items for 5 cards (2 missing, 1 extra). Nothing was fixed in this task.
+- Against "Review 7 fixes": default 3 of 11 all four sure (was 4): live10 brand is now unsure. Cause: one card scan photos now go to the reader as the queue gives them (the stored JPEG as it is); the old bench re-saved them as JPEG first. The same card, a different JPEG, a different result: an example of how brittle the rules are. web tune 3 of 8 (was 4), web-phone tune 3 of 8 (was 2), web holdout 1 of 7, web-phone holdout 0 of 7, owner-live holdout 2 of 2: same reason (web photos are JPEGs, now read without the re-save). Run with the old bench script on this reader environment, default gave 4 of 11, so the new reader environment is not the cause.
+- Scan 14 (Belliard) in the bench now: year 1992, no player, no number, no brand (the earlier bench result), not the live result "Rafael Leonidas", 1991. Not fixed here.
+- Reader environment: /agent/reading-bench/ocrenv, Python 3.12.3, all packages at the exact versions of ocr/requirements.txt; models in /agent/reading-bench/ocrmodels.
+- Fixtures: tests/fixtures/real-cards live14 to live16 (photos and recorded text), tested for text only.
+
 ## Review 7 fixes (2026-11-27, branch work/product, not deployed)
 - Duplicates (blocker): a card read again was filed by itself when it equalled a card already owned. Cause: a scan set the status from the reader's confidence alone; the duplicate rule ran only on pages and the filter afterwards, and a filed (confirmed) item was compared with confirmed ones only. Now every new card (one card, many cards in one photo, many photos one card each, and the app's own catalog link, also "Look up again") is compared with every live item, filed or in Review; a match keeps it in Review under "Needs a look" with "May be a card you already have" and the usual choices. A card the owner filed is never sent back by Look up again. With the number blank on one side, the same player, year and brand is a maybe (Mills).
 - Inventory: a sort applies as soon as it is picked and stays in the link.

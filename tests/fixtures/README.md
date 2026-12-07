@@ -35,3 +35,18 @@ sport and year set): "year brand number surname", and for two cards also
 "year brand full name". Read by `src/lib/catalog/versions.test.ts` and
 `version-actions.test.ts` through `recordedSearch(name, 20)`. What they showed
 is in `docs/CATALOG-TRIAL.md`, "Version recordings".
+
+## real-cards/live14 to live16 (2026-12-07)
+
+The owner's scans 14 (Rafael Belliard, 1992 Donruss #107), 15 (Greg Harris,
+1992 Donruss #113) and 16 (Michael Jordan, 1993 Fleer Ultra #30), front and
+back as the scan queue stored them, with the reader's recorded text
+(`live14.ocr.json` and so on). Recorded with the lasting bench reader
+(/agent/reading-bench/READER.txt) and:
+
+    UPDATE_OCR=1 OCR_TEST_PYTHON=/agent/reading-bench/ocrenv/bin/python npx vitest run src/lib/free/owner-live.integration.test.ts -t "scans 14 to 16"
+
+Their truth is only in the bench folder (`/agent/reading-bench/owner-live/
+answers.json`), not in `answers.json` here, so the default bench set keeps its
+numbers. The replay test (`owner-live.test.ts`) checks only that the recorded
+text holds the surname and the number; no reading rule is tested on them yet.
