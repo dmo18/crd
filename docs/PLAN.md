@@ -2433,47 +2433,934 @@ the owner's own photos in `/agent/reading-bench/owner-live/`.
 
 ## Reading rebuild (owner request 2026-12-07): how a scan is processed and detected
 
-Owner scanned on 2026-12-07 (live e1edff8); photos in
-`/agent/reading-bench/owner-live/` scan13 to scan16. Results:
-- scan14 Rafael Belliard 1992 Donruss #107 Braves: read as "Rafael
-  Leonidas", 1991, no team (surname dropped, year wrong).
-- scan15 Greg Harris 1992 Donruss #113 Red Sox: read as "Greg Allen" and
-  FILED BY ITSELF (a wrongly filed card, the safety bar broken in real use).
-- scan16 Michael Jordan 1993 Fleer Ultra #30 Bulls: only the number read.
-- scan13 many cards, 5 fronts then 5 backs (Milacki, Hardaway, Mills,
-  Harris, Belliard): 4 items, 2 blank, Milacki year 1991. Expected 5.
-Truth for the bench: Harris middle name Allen, Belliard middle Leonidas.
+Written by the planning session on 2026-12-07 at the owner's request. It
+replaces the coordinator's draft. The coordinator runs it task by task and
+hands each task to the model named. Nothing here is built yet.
 
-Decisions (made by the main session):
-- Patch rounds are not enough. Each stage gets its own measured check on
-  the owner's photos: find the card, turn it upright, read the text, pick
-  the fields, decide sure or not, file or hold.
-- A1. Turn: read all four turns of each side at reduced size, keep the turn
-  with the most confident text; never trust the phone's turn or card shape.
-- A2. Name: the name is the text printed as a name on the card. The front
-  name line and the back heading are compared word by word; the surname is
-  the last word of the back heading; words are never dropped to make a
-  name; a name that is on one side only is unsure.
-- A3. Player list: a bundled list of professional players (open public
-  data, no key, no sign up, licence checked, source and date recorded) is
-  used only to confirm and complete a name that was read, and to give the
-  sport. It never invents a card.
-- A4. Year: a year printed with the maker on the front or in the
-  copyright line wins; the last stat season plus one is a fallback and is
-  never sure by itself; a stat season never beats a printed year.
-- A5. Team and position from the front's team line.
-- A6. Filing: a card files by itself only when player, year, brand and
-  number are each confirmed twice (front and back, or card and player
-  list or catalog). One confirmation means Review.
-- A7. The owner's scans 8 to 16 are the first gate; web sets stay as the
-  second. Odd numbered owner scans tune, even numbered hold out.
+### What the owner saw (live e1edff8, photos in `/agent/reading-bench/owner-live/`)
+- scan14 Rafael Belliard, 1992 Donruss #107, Atlanta Braves: read as "Rafael
+  Leonidas", 1991, no team.
+- scan15 Greg Harris, 1992 Donruss #113, Boston Red Sox: read as "Greg Allen"
+  and FILED BY ITSELF at 0.8. A wrongly filed card in real use.
+- scan16 Michael Jordan, 1993 Fleer Ultra #30, Chicago Bulls: only the number.
+- scan13 many cards, 5 fronts then 5 backs (Milacki, Hardaway, Mills, Harris,
+  Belliard): 4 items, 2 blank, Milacki 1991. Expected 5 paired items.
+- Every patch round fixed the last photos and the next photos failed the same
+  way. The rules are brittle. That is the problem this plan is built against.
 
-Milestones:
-1. Trace: a stage by stage trace tool and report for the owner's 9 scans;
-   research of open player lists and licences. (Opus; Sonnet)
-2. Processing: turn, card finding on wide photos, cut out size. (Opus)
-3. Detection: A2 to A5 with the player list. (Opus)
-4. Filing rule A6, re-read of the owner's wrongly read items offered on
-   screen, independent review. (Opus; fresh Opus review)
-5. Walk-through on the owner's photos, backup, go live, report. (Opus)
-Run cap: 12 tasks or 3.5M delegated tokens.
+### What the evidence showed (measured 2026-12-07 on this server)
+The reader was run on scans 13 to 16 with the code as live.
+
+1. One card scans 14, 15, 16: the reader's text HOLDS THE ANSWER. The rules
+   lose it.
+   - scan14 front: "RAFAEL BELLIARD" (0.97), "BRAVES·SHORTSTOP" (0.98). Back:
+     "107" (1.00), "RAFAEL" / "LEONIDAS" / "BELLIARD" as three stacked lines
+     (1.00, 0.99, 1.00), "© 1991 LEAF, INC PRINTED IN U.S.A." (0.98),
+     "JOMRUSS°" (0.84), stat rows 1987 to 1991. The rules gave no player, no
+     number, no team and no brand in the bench run, and "Rafael Leonidas" with
+     1991 live. Same photo, two different wrong answers: small changes in the
+     input flip the result.
+   - scan15 front: "GREGHARRIS" (1.00, no space), "RED SOX·PITCHER" (1.00).
+     Back: "113", "GREG" / "ALLEN" / "HARRIS" stacked, "© 1991 LEAF, INC",
+     "JONRUSS°". The rules gave player "Greg Allen" marked sure.
+   - scan16 front: "934FLEER" (0.99), "UTRA" (0.93), "MICHAEL JORDAN" (0.99).
+     Back: "MICHAELJORDAN" (1.00), "CHICAGO", "ABULLS", "92-93". The rules gave
+     no player although the name is read on both sides.
+   - The one thing the text lacks: the front band "D O N R U S S 1 9 9 2" of
+     scan14 was not read at all in the whole card read. Read again as a strip
+     (top 14 percent of the photo, enlarged to 1600 wide) it gives "DONRUSS"
+     (1.00) and "992" or "92". So a strip pass recovers the maker word and
+     part of the year. Gold foil "ULTRA" is not recovered by strips or by
+     more contrast ("23AFLEER"); the whole card read ("UTRA") is the best.
+2. Why scan15 was filed live at 0.8 while the bench says 0.7: live, the
+   outside player lookup knew a "Greg Allen" and added 0.15. The bench stubs
+   that lookup, so the bench could not see the failure. Anything the bench
+   cannot measure must never help a card file.
+3. Many cards scan 13: here the PICTURE WORK fails first. The card finder
+   found 2 of 5 fronts (one of them cut: "ARRIS") and 4 of 5 backs on the dark
+   glossy desk. Where a back was found its text is good ("ROBERT" "MILACKI"
+   "101", "RAFAEL" "LEONIDAS" "BELLIARD" "107", "WILLIAM MERVIN MILLS" "24").
+   Then the same rule failures follow ("Rafael Leonidas", "Robert Milacki",
+   both marked sure, year 1991). 80 s for the scan.
+4. A 40 line trial of a card finder built on OpenCV (already installed with
+   the reader) found 4 of 5 fronts and 5 of 5 backs of scan13 in 0.7 s per
+   photo with no tuning, each as a turned rectangle. It missed only the dark
+   borderless Hardaway front on the dark desk. Each card cut out and made
+   straight by it read well: "RAFAEL BELLIARD", "BRAVES·SHORTSTOP",
+   "BOBMILACKI", "ORIOLES·PITCHER", "TIM HARDAWAY", "GREG" "ALLEN" "HARRIS"
+   "113" and so on.
+5. Turn trial: each cut out card was read at 0, 90, 180 and 270 degrees. The
+   amount of text read is nearly the same at every turn (763, 703, 857, 833
+   on a back; 24, 25, 24, 25 on a front), because the reader reads turned
+   lines by itself. So "keep the turn with the most text" cannot choose the
+   turn. The direction the text lines run (already used in `turnWithTrust`)
+   is the signal to keep.
+6. Player lists: verified by download. See "The bundled player table".
+
+Could not be verified: the reader environment used here has numpy 2.5.5 and
+opencv 5.1.0.95; the live container pins 2.4.6 and 5.0.0.93. The old bench
+environment in the scratch folder was gone. Task 1 makes a lasting one.
+
+### Decisions (settled, the executors do not reopen them)
+
+D1. Observations first, decisions second. Today each rule picks a value and
+a sure mark in one step, with special cases inside (parse.ts is 3,222 lines;
+choosePlayer alone has six "if the front looks like this card" branches).
+New shape: small finders only REPORT what they saw (an observation: field,
+value, where it was printed, which read pass saw it). One general function
+decides value, sure or unsure, and filing for every field by the same rule.
+No finder may mark anything sure. This is what stops the overfit: a new card
+can add an observation kind, it cannot add a private path to "sure".
+
+D2. Sure means confirmed twice, independently. Observations are grouped by
+where they come from. The groups: front print, back heading, back body text
+(sentences and stat table), copyright line, maker logo word, the bundled
+player table. Two reads of the same spot are one sign, not two. A field is
+sure when one value has signs from two different groups, at least one of
+them printed on the card, and no printed sign says something else. The one
+exception, stated as a printing convention: the card number is printed once,
+so it is sure when two read passes of different size (whole card and corner
+enlarged) read the same number in a corner or after "No.". A guess (stat
+season plus one) can be the second sign but never the only one. A conflict
+between printed signs makes the field unsure and holds the card.
+
+D3. Confidence is computed, not tuned. Per key field (player, year, brand,
+number): 0 blank, 0.5 unsure, 1 sure. Confidence = 0.2 + 0.15 x the sum,
+plus 0.05 each for a sure team and a sure sport. A card that may not file by
+itself is capped at 0.70 (the review line stays 0.75). The outside player
+lookup, the key card list and the catalog never raise this number during
+reading (the catalog rules of S1a stay as they are and still cannot lift a
+held card).
+
+D4. A card files by itself only when all of this holds: player, year, brand
+and number are each sure; the player's surname is printed on both sides the
+app read (one card scan: both photos; many cards: a paired front and back);
+no hold reason; not a possible duplicate (existing rule). Everything else
+waits in Review with the reason in plain words. Harris: "Greg Allen" has no
+sign on the front, so it can never be sure and never files.
+
+D5. Card finding moves to OpenCV inside the reader worker (plain picture
+processing: edges, thresholds, outlines, rectangles; no model). It returns
+turned rectangles. Rules of the finder, each a physical fact and not a tuned
+constant: a card is a rectangle of 2.5 by 3.5; all cards in one photo are
+about the same size; a find twice the usual size is two cards; cards do not
+overlap. Cards with no visible border on a dark desk are found in a second
+step: a patch of print the size of the other cards that no found card
+explains. The old finder (`find-cards.ts`) stays only as the fallback when
+the new one finds nothing, and is removed once the new one is equal or
+better on every set.
+
+D6. Each card is cut out along its rectangle and made straight by the worker
+(perspective), so no neighbour text and no desk reaches the reader. One card
+scans use the same step: one card found means it is cut; none found means
+the whole photo is the card (a card that fills the photo).
+
+D7. Turn: the phone's turn and the card's shape are never trusted. The turn
+comes from the direction the text lines run, weighted by letters read (the
+existing `turnWithTrust`), on the cut out card. The turned read must then
+show its lines upright or the turn is "not trusted" and the picture is
+stored as taken. The amount of text is never used to choose a turn
+(evidence 5). A card whose print runs across the long side (1992 Donruss
+backs) is upright when its text is upright, so its picture is stored wide.
+
+D8. Front or back is chosen from the text (stat table, copyright line, birth
+and height lines, many lines), never from the order of the photos. A one
+card scan whose "front" photo is the back is swapped.
+
+D9. Reading passes, in this order, each only on the upright cut out card:
+(1) whole card at 1200; (2) upright re-read when turned; (3) back: four
+corners enlarged (existing); (4) top strip and bottom strip (14 percent of
+the height each, enlarged to 1600 wide, the top strip also squeezed to 0.4
+width for spaced letters); (5) the name line enlarged, only when the front
+name was read under 0.9 or without its space. Printing convention behind
+(4): maker, year and name are printed in the border bands of most cards.
+Every line keeps which pass read it. Foil text the reader cannot read stays
+unread and unsure; no pass is added for one card.
+
+D10. Time budget. One card scan: target 30 s, hard stop 45 s. Many cards:
+20 s per card, 150 s for five cards on two photos. When time runs out the
+optional passes are dropped in reverse order of D9 and the trace says so.
+One reader job at a time (3.9 GB RAM), as now.
+
+D11. Name. A printed name is a row of words; none is ever dropped to make a
+name.
+- Signs: the front name line; the back heading, where stacked one word lines
+  in large capitals in one column are joined in reading order ("RAFAEL",
+  "LEONIDAS", "BELLIARD" is one heading of three words); the back body text
+  using the surname; the player table.
+- The name shown is the front's form (first and last word of what the front
+  prints). The back heading confirms it when the front's words are found in
+  the heading in the same order and the last word is the same.
+- A name without its space ("GREGHARRIS", "MICHAELJORDAN") is split only by
+  words read elsewhere on the card or by the player table.
+- A back heading with middle names and no front name: shown as first and
+  last word only when exactly one table row has that surname and those given
+  names; otherwise shown whole as read ("Rafael Leonidas Belliard"), unsure.
+- A different first name on the two sides with the same surname (BOB,
+  ROBERT): the front's form is shown; it counts as agreed when the table
+  lists both for one player, else the surname is agreed and the name unsure.
+- A name on one side only, with no table row, is unsure.
+
+D12. Year. Signs: a year printed with the maker on the front or in a set
+line; the copyright year, turned into the card year by the maker table's
+stated convention (for example Leaf and Donruss around 1990: card year is
+the copyright year plus one); a two year season next to the maker ('93-94:
+the first year); the stat table's last season plus one (a guess). The
+player table's first and last season only check: a year outside them makes
+the year unsure and holds the card; it never sets a year. A year from body
+text (a birth date, "in 1983", a licensor's line) is no sign.
+
+D13. Brand and set come from the existing maker and product table, fed as
+observations. A logo word read with one or two letters wrong ("JONRUSS",
+"UTRA") confirms a maker or product another sign already gives; it never
+proposes one. Number, team and sport reuse today's finders, reporting
+observations (front team line with the position word, last club in the stat
+table, corner number, league and stat words, the table's sport).
+
+D14. Many cards: every side found is read alone, classed front or back, and
+paired one to one by the surname words (then maker and year). A tie pairs
+nothing. When exactly one front and one back stay unpaired they are paired
+"by elimination", unsure and held. Counts are compared: 5 backs and 4 fronts
+gives a plain note on the scan ("5 backs, 4 fronts found"), and the lone
+side waits in Review. A find with no print is no item.
+
+D15. The bundled player table confirms and completes, it never invents. See
+the next section.
+
+D16. Against overfit, binding for every task:
+- A rule needs a stated printing convention or two examples from unrelated
+  cards (different maker or sport). The rule's comment names them. A test
+  lists every observation kind with its reason.
+- No constant may be chosen to make one card pass. A new threshold needs a
+  sentence saying what physical or printing fact sets it.
+- Every change is judged on ALL sets and splits, before and after. No set
+  may lose right fields in total. Held back sets show totals only; nobody
+  reads their text or tunes on them.
+- A change that fixes one card and nothing general is not merged; the card
+  stays in Review, which is the safe result.
+- parse.ts must get smaller, not larger: each task that replaces a finder
+  deletes the old one.
+
+D17. Fable is not needed after this plan. Reviews are done by a fresh Opus.
+
+### What happens to each owner failure
+| Failure | Cause found | Fix and the general principle |
+|---|---|---|
+| Belliard read as "Rafael Leonidas" | heading on three lines, last word dropped | D11: a name is never made by dropping words; stacked heading joined; front form confirmed by the back |
+| Harris "Greg Allen" filed | same, plus the outside lookup added confidence | D2, D3, D4: sure needs two groups; lookups add nothing; surname on both sides to file |
+| Jordan: only the number | name on both sides rejected by special cases; glued name on the back | D11: glued names split by words read elsewhere or the table; D1 no private paths |
+| Year 1991 for 1992 cards | stat row or copyright year taken as the card year | D12: maker convention for the copyright year; a guess is never the only sign |
+| Team missing | front team line not used | D13: front team line with position word is a printed sign |
+| Brand missing on Donruss fronts | spaced band not read | D9 pass 4: border strips |
+| Foil "ULTRA" | reader cannot read foil | D13: a near miss confirms, never proposes; else honest blank |
+| scan13: 4 items for 5 | finder lost cards on the dark desk | D5, D6, D14: rectangles, same size, count check |
+| Back stored sideways | turn taken from weak signs | D7: text direction, checked by the turned read |
+| Bench did not show the live failure | lookup stubbed in the bench | D3: nothing unmeasured may help a card file; task 1 feeds the bench as the queue does |
+
+### The bundled player table (owner said yes)
+Sources, each fetched and checked on 2026-12-07, no key, no sign up:
+- Baseball: Chadwick Baseball Bureau Register,
+  `github.com/chadwickbureau/register`, files `data/people-0.csv` to
+  `people-f.csv` (16 files, about 4.2 MB each, 528,405 people). Licence in
+  its README: Open Data Commons Attribution License 1.0. It asks for credit
+  and that the licence notice stays with the data (section 4.2 allows the
+  notice in a file next to it). Kept: the 23,803 people with a first MLB
+  season. Columns used: name_last, name_first, name_given, name_suffix,
+  name_nick, birth_year, mlb_played_first, mlb_played_last. Checked rows:
+  Greg Harris twice (given names "Greg Allen" born 1955, and "Gregory Wade"
+  born 1963, both pitching 1988 to 1995), Rafael Belliard (given "Rafael
+  Leonidas"), Bob Milacki (given "Robert"), Ken Griffey Sr. and Jr.
+- Basketball, hockey, football: Wikidata, public query service
+  `query.wikidata.org/sparql`, licence CC0 (no conditions). Counted today:
+  people with a Basketball Reference NBA id (P2685) 9,745; with an NHL.com
+  id (P3522) 14,046 or a Hockey Reference id (P3598) 8,845; with a Pro
+  Football Reference id (P3561) 28,918. Fields: label, family name, given
+  names, birth name, nickname, birth year, work period start and end (often
+  empty; Michael Jordan has 1984 and 2003).
+- Looked at and not used: nflverse players (CC BY 4.0, 26,512 rows, starts
+  in 1974, so older football is missing; Wikidata covers it with a simpler
+  licence); Lahman (CC BY-SA 3.0, share alike; Chadwick has the same people
+  with given names).
+
+Shape: one file `data/players/players.tsv.gz`, one row per player: sport,
+last name, first name, given names, nicknames, suffix, birth year, first
+season, last season. About 77,000 rows, about 3.5 MB as text and about
+1.3 MB zipped (an estimate; the build prints the real size; stop and report
+above 3 MB zipped). Built by `scripts/build-players.ts`, run by hand, never
+by tests, the image build or the app. `data/players/README.md` records each
+source address, the date fetched, row counts, the licence and its notice.
+The Dockerfile copies `data/` into the image.
+
+Use in the app (`src/lib/free/players.ts`):
+- Loaded on the first scan after a start, never by a page; kept in memory
+  once; target under 30 MB; measured in the task.
+- Look up by exact surname (case, accents and punctuation aside). No
+  spelling repair, no nearest name.
+- A row matches a read name when every read given word is the row's first
+  name, one of its given names or one of its nicknames. Initials match
+  nothing.
+- Confirm: at least one row matches (in the card's sport and around the
+  card's year when those are known). That is one sign for the name as read.
+- Complete: only the three ways in D11 (split a glued name, drop middle
+  names, take the front's form of the first name), and only when exactly one
+  row matches after sport and year. Two Greg Harris rows confirm the name
+  "Greg Harris" and complete nothing. Two Ken Griffey rows never add Jr. or
+  Sr.
+- A surname alone is never given a first name. A card with no name read gets
+  no player from the table. The table never gives a year.
+- Sport from the table only when every matching row has the same sport; it
+  is one sign.
+- First and last season check the year (D12). Without seasons: birth year
+  plus 17 to birth year plus 48.
+
+### Measurement: the gate for every task
+`npm run bench:all` (task 1) runs every set one after the other and prints
+one table. Sets: default (`tests/fixtures/real-cards`), `web` tune and
+holdout, `web-phone` tune and holdout, `owner-live` tune and holdout, and
+`owner-exam` when it exists. Per set and split:
+- many cards scans: items made, cards expected, missing, extra; per photo
+  cards found against cards in the photo;
+- fields right, wrong, blank; sure fields; WRONG SURE fields;
+- cards filed by themselves; WRONGLY FILED;
+- answer in the text: for tune cards only, whether the reader's text holds
+  the surname, the number and a maker word (this splits reader misses from
+  rule misses);
+- seconds per card.
+
+The safety bar, which every task must hold on every set and split: zero
+wrong sure fields, zero wrongly filed cards. Also: no set loses right fields
+in total against the table before the task; a sure mark may be given up for
+safety, a right field may not turn wrong. The owner's own photos are the
+first gate and their table is what the owner is shown.
+
+Truth to add (task 1), in `/agent/reading-bench/owner-live/answers.json`:
+- live14-belliard: baseball, 1992, Donruss, set Donruss (may be blank),
+  #107, Rafael Belliard, Atlanta Braves. Back heading has the middle name
+  Leonidas.
+- live15-harris: baseball, 1992, Donruss, set Donruss (may be blank), #113,
+  Greg Harris, Boston Red Sox. Back heading has the middle name Allen.
+- live16-jordan: basketball, 1993, Fleer, set Ultra (may be blank), #30,
+  Michael Jordan, Chicago Bulls.
+- live13-many: many cards, photos `scan13-0-source.jpg` (5 fronts) and
+  `scan13-1-source.jpg` (5 backs), 5 cards: Bob Milacki 1992 Donruss #101
+  Baltimore Orioles; Tim Hardaway 1993 Fleer Ultra #65 Golden State
+  Warriors; Billy Mills 1991 Impel #24 (sport other); Greg Harris #113;
+  Rafael Belliard #107.
+
+Split. The coordinator's odd and even split is overruled: the owner's 16
+scans show the same six cards again and again, so any split of them tunes
+on the exam. Decided: scans 5 and 7 stay held back as before; 8 to 16 are
+tune (13 to 16 were read for this plan). The real exam is a new set
+`/agent/reading-bench/owner-exam/`: cards the owner has not scanned before.
+It is measured as it arrives, shows totals only, and nobody reads its text
+or photos' reader output. When a newer batch of at least 10 cards arrives,
+the older exam cards move to tune. Standing rule from now on: every owner
+scan is copied into the bench (task 2) before any fix is made for it; cards
+of a kind not seen before go to `owner-exam`, repeats go to `owner-live`
+tune.
+
+Targets (misses are reported, not chased with special cases):
+- After milestone 2: scan13 finds 5 and 5 sides; on owner tune cards the
+  surname and the number are in the text for every card.
+- After milestone 3: scans 14, 15, 16 give player, year, brand and number
+  right (Ultra may stay blank); scan13 gives 5 items for 5 cards, each
+  paired, at least 4 with player and number right; no field wrong anywhere.
+- After milestone 4: at least 5 of the owner's 11 one card scans file by
+  themselves (2 of 9 today), none wrongly.
+
+### How the run works
+- Branch `work/product`. Small commits, each ending with the two lines
+  `Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>` and
+  `Claude-Session: https://claude.ai/code/session_018iGo14Cb2Z69V2m1Np1sss`.
+  Executors never push and never deploy. Only the go-live steps do.
+- Run cap: 28 runs in total (13 tasks, 9 reviews, at most 6 repeats) or
+  7.0M delegated tokens, whichever comes first. At 80 percent of either the
+  coordinator tells the owner.
+- Reviews: work by Haiku is reviewed by Sonnet, work by Sonnet by Opus,
+  work by Opus by a fresh Opus that did not write it. A review gets the
+  diff and the plan's decisions, not the writer's summary.
+- Stop rule: a task that fails its acceptance twice stops. The coordinator
+  reports what failed and waits. A wrong sure field or a wrongly filed card
+  in any after table stops the run at once. A held back total that drops
+  stops the task; nobody looks into the held back cards.
+- After each task the coordinator runs the checks itself and keeps the
+  before and after table.
+
+Common block (the coordinator pastes it at the top of every brief):
+
+```
+You work on Card Vault in /agent/crd, branch work/product. Read CLAUDE.md
+and, in docs/PLAN.md, the section "Reading rebuild (owner request
+2026-12-07)": the decisions D1 to D17 there are settled, do not reopen them.
+Owner rules, all hard: no AI or language models of any kind, local or
+hosted (the existing text reader stays; rules, tables, plain picture
+processing are fine). No keys, no sign up, no paid services. Tests make no
+outside calls and spend no limited free calls. Screens never say "AI".
+Plain words on screens. No em dashes or en dashes anywhere (code comments,
+docs, screens, commit messages). Exact dependency versions, no new
+dependency without a stated reason.
+Overfit rules: every rule needs a stated printing convention or two
+examples from unrelated cards, named in its comment. No constant chosen to
+make one card pass. Never read or print the text of held back cards. A
+change that only fixes one card is not made; that card waits in Review.
+Server: 12 old cores, 3.9 GB RAM, shared with the live site. Run `free -m`
+first. One heavy job at a time (reader, bench, build, tests). Never touch
+Docker. Never push. Never deploy. No servers on ports the live site uses.
+Reader for the bench: OCR_PYTHON and OCR_MODELS_DIR as printed by
+`cat /agent/reading-bench/READER.txt`. Node is in
+/home/ops-agent/.local/node/bin.
+Checks before every commit: `npm run check`, `npm run build`,
+`npm run bench:all` (all sets and splits; zero wrong sure fields and zero
+wrongly filed cards everywhere; no set loses right fields in total against
+the table from before your task). Real reader tests are opt in
+(OCR_TEST_PYTHON), one file at a time.
+Commit in small commits on work/product, each message ending with:
+Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_018iGo14Cb2Z69V2m1Np1sss
+If acceptance cannot be met without breaking a rule above, stop and report;
+do not add a special case.
+Report: what you changed (files), the before and after bench table, the
+checks you ran and their results, seconds per card, anything you could not
+verify, commit hashes.
+```
+
+### Milestone 0: stop the wrong filing, build the measure
+
+**Task 1. Bench truth, lasting reader, one table for all sets.** Model:
+Sonnet. Depends on: nothing. Files: `scripts/reading-scoreboard.ts` (new),
+`scripts/reading-bench.ts`, `src/lib/free/bench/*`, `package.json` (script
+`bench:all`), `/agent/reading-bench/owner-live/answers.json`,
+`/agent/reading-bench/READER.txt`, `/agent/reading-bench/ocrenv`,
+`tests/fixtures/real-cards/` (live14, live15, live16 photos and recorded
+text), `docs/STATUS.md`. Decided: the truth entries and the split above; the
+table columns above; the bench feeds one card photos through the same
+function the scan queue uses (`readForRecognition` in
+`src/lib/images/store.ts`), not its own re-encode.
+Brief:
+```
+Goal: one command that measures reading on every set, and the owner's new
+scans in it.
+1. Make a lasting reader environment at /agent/reading-bench/ocrenv
+   (python3 venv; this server has no ensurepip: fetch get-pip.py; install
+   the exact versions in ocr/requirements.txt where a wheel for this Python
+   exists, else the nearest, and write every version that differs into
+   READER.txt). Models: run ocr/fetch_models.py into
+   /agent/reading-bench/ocrmodels. Write /agent/reading-bench/READER.txt
+   with the two export lines.
+2. Add the truth entries listed under "Truth to add" in the plan to
+   /agent/reading-bench/owner-live/answers.json (scans 14, 15, 16 as cards,
+   split tune; scan 13 as a many cards scan, split tune, with photoCards
+   [5, 5]). Look at every many cards photo already in the file (scan 8 and
+   8again) and add photoCards for them too; scan 6 has photos in the
+   folder but no entry: say so in the report, do not guess its truth. List
+   your counts in the report so the coordinator can check them by eye.
+3. Add scans 14, 15, 16 as fixtures in tests/fixtures/real-cards with
+   recorded reader text, the way live10 to live12 were added (see
+   tests/fixtures/README.md).
+4. Make the bench give one card photos to the recognizer exactly as the
+   scan queue does (src/lib/scans/process.ts uses readForRecognition).
+   Report whether scan14 then gives the live result ("Rafael Leonidas",
+   1991) or the earlier bench result (no player, 1992).
+5. Write scripts/reading-scoreboard.ts and `npm run bench:all`: runs the
+   bench for the default set, web, web-phone, owner-live and, when the
+   folder exists, owner-exam, one after the other, never two at once, and
+   prints one table per set and split with: items made, expected, missing,
+   extra; per photo cards found against photoCards; fields right, wrong,
+   blank; sure; wrong sure; filed; wrongly filed; for tune only "answer in
+   the text" (surname, number, a maker word found in the reader's lines);
+   seconds per card. `--out <file>` writes the numbers as JSON. Held back
+   splits print totals only, as now.
+6. Run it. Save the JSON as /agent/reading-bench/results/before.json and
+   put the table into docs/STATUS.md under a new heading "Reading rebuild:
+   before". The owner-live tune set is expected to FAIL the bar (Harris
+   wrong and sure). Do not fix anything.
+Acceptance: bench:all runs to the end in one go; numbers for the old sets
+equal docs/STATUS.md "Review 7 fixes" (default 0 wrong sure, 0 wrong, 4 of
+11; web tune 4 of 8, holdout 1 of 7; web-phone tune 2 of 8, holdout 0 of 7;
+owner-live holdout 2 of 2) or the report explains each difference; check
+and build pass.
+```
+Review: Opus checks the table's arithmetic against two cards counted by
+hand, and that held back text is never printed. Report: the before table.
+
+**Task 2. Every owner scan goes into the bench.** Model: Haiku. Depends on:
+1. Files: `scripts/add-owner-scan.mjs` (new), `docs/STATUS.md`. Decided: the
+standing rule under "Split".
+Brief:
+```
+Goal: a small script the coordinator runs after each owner scan.
+`node scripts/add-owner-scan.mjs --from <folder with the scan's stored
+photos> --scan <number> --to owner-live|owner-exam` copies the photos as
+scan<number>-<index>-<role>.jpg into /agent/reading-bench/<set>/ and adds
+an entry to that set's answers.json with every answer field null and
+"needsTruth": true. It never overwrites a file. bench:all must skip
+entries with needsTruth and print how many it skipped. Add four lines to
+docs/STATUS.md under "Reading rebuild" stating the standing rule from the
+plan (every owner scan is added before any fix; new kinds of card go to
+owner-exam, which nobody reads or tunes on). Test with a temp folder, not
+with real sets. Acceptance: check passes; a test covers copy, no
+overwrite, and the skipped count.
+```
+Review: Sonnet reads the diff. Report: how to run it.
+
+**Task 3. Safety guard now.** Model: Opus. Depends on: 1. Files:
+`src/lib/free/recognizer.ts`, its tests. Decided: this is a guard on filing
+only, no reading rule changes; D3 and D4 in their smallest form.
+Brief:
+```
+Goal: no card files by itself on a name the card does not show on both
+sides, starting with the next go-live. Do not touch parse.ts.
+In FreeRecognizer.cardFromText: (a) the outside player lookup (`facts`)
+adds nothing to the confidence; (b) a card may reach the review line
+(0.75) only when the last word of the player's name, in capitals without
+punctuation, is found in the text read from the front AND in the text read
+from the back, as a whole word or as the end of a word of the same line
+("GREGHARRIS" ends with HARRIS). Otherwise cap the confidence at 0.70 and
+mark the player unsure. Many cards: the same, on the paired front and
+back; an unpaired side is already held.
+Tests: recorded text of live15 (Harris) gives player unsure and below the
+line; a made-up card whose surname is on both sides still files.
+Acceptance: bench:all shows zero wrongly filed on every set; owner-live
+tune no longer has a sure wrong player from scan 15; cards filed by
+themselves on the other sets do not drop by more than the cards whose
+surname is truly on one side only (list them); check and build pass.
+```
+Review: fresh Opus reads the diff and tries three made-up cards against
+the guard. Report: before and after table, cards no longer filed and why.
+
+**Go-live A (the guard).** Run by the coordinator, in this order:
+1. On `work/product`: `npm run check`, `npm run build`, `npm run bench:all`
+   pass the safety bar. Review of task 3 is clean.
+2. Write down the live commit (e1edff8, tag product7-live) as the way back.
+3. Back up: `sudo server-backup run`, then a copy of the live database and
+   photos into `/root/cardvault-db-backups/reading-a-<UTC time>/` the same
+   way as for product7-live. Check the copy exists and is not empty. Note
+   the count of items and scans in the live database.
+4. Merge `work/product` into `live` (no force), push `live`.
+5. Deploy through Coolify only: the POST in `docs/HANDOVER.md`, then ask
+   the deployment address until it says `finished`. `failed`: stop, redeploy
+   the commit from step 2, report.
+6. Health: `https://cards.moadab.com/api/health` says ok and the reader is
+   "ready" or "waiting".
+7. Data: item and scan counts equal step 3; the newest item opens with its
+   photos.
+8. Tag `reading-a-live`, push the tag, update `docs/STATUS.md`.
+9. The one item the old reader filed wrongly ("Greg Allen", scan 15) is
+   moved back to Review through the app's own actions, after the backup,
+   and the owner is told.
+10. Tell the owner (status block below). Way back: revert the merge on
+    `live` with a new commit, push, deploy through Coolify; data is only
+    restored when step 7 failed.
+
+Owner sees: the before table on his photos, and Harris waiting in Review.
+
+### Milestone 1: the player table
+
+**Task 4. Build and bundle the player table.** Model: Sonnet. Depends on:
+nothing (may run while task 3 is reviewed, never during a bench run).
+Files: `scripts/build-players.ts`, `data/players/players.tsv.gz`,
+`data/players/README.md`, `src/lib/free/players.ts`,
+`src/lib/free/players.test.ts`, `Dockerfile` (copy `data`), `ocr/README.txt`
+or `docs/SPEC.md` (one line naming the bundled data and licences). Decided:
+the whole section "The bundled player table".
+Brief:
+```
+Goal: the bundled player table and its lookup, exactly as the plan's
+section "The bundled player table" says. Read that section first.
+1. scripts/build-players.ts, run by hand only. Baseball: download the 16
+   Chadwick files (people-0.csv to people-f.csv) from
+   raw.githubusercontent.com/chadwickbureau/register/master/data/ into a
+   scratch folder outside the repo; keep rows with mlb_played_first.
+   Basketball, hockey, football: the Wikidata query service, people with
+   P2685; with P3522 or P3598; with P3561. Page the queries (5,000 rows a
+   page), a plain client name in the User-Agent with no personal details,
+   two seconds between calls, results kept in the scratch folder so a
+   second run does not fetch again. Surname: the family name when Wikidata
+   has one, else the last word of the label ("Jr.", "Sr.", "II", "III",
+   "IV" go to the suffix). Write data/players/players.tsv.gz with the
+   columns in the plan, sorted, so a rebuild with the same input gives the
+   same bytes. Print rows per sport and the file size. Stop and report if
+   the zipped file is over 3 MB or a sport has under 80 percent of the
+   counts in the plan.
+2. data/players/README.md: each source address, the date fetched, rows
+   kept, the licence name, the licence address and, for Chadwick, the
+   credit and licence notice the ODC Attribution License asks for.
+3. src/lib/free/players.ts: load on first use (never at import), keep in
+   memory once; `matchName(words, { sport, year })` returning the matching
+   rows; `confirm` and `complete` exactly by the plan's rules (exact
+   surname, given words against first, given and nick names, no initials,
+   no spelling repair, completion only with exactly one row). Surnames of
+   more than one word ("Van Slyke", "De La Rosa"): try the last one, two
+   and three read words as the surname.
+4. Tests (no network, they read the checked in file): Greg Harris gives two
+   rows and no completion; "Greg Allen Harris" gives exactly the 1955 row
+   and completes to "Greg Harris"; "Rafael Leonidas Belliard" completes to
+   "Rafael Belliard"; "Robert Milacki" completes to "Bob Milacki";
+   "Ken Griffey" in 1990 gives two rows, no suffix added; "R. Belliard"
+   confirms nothing; "Belliard" alone gets no first name; "MICHAELJORDAN"
+   splits to "Michael Jordan" in basketball; a name not in the table
+   returns nothing; loading adds under 30 MB (print the number).
+5. Dockerfile: copy data/ into the runtime image next to scripts.
+Do not wire it into the recognizer; task 7 does that.
+Acceptance: the tests above pass; check and build pass; bench:all is
+unchanged (nothing uses the table yet); the README is complete.
+```
+Review: Opus reads the README against the two licences, the matching code
+against the plan's rules, and spot checks 20 rows per sport. Report: rows
+per sport, sizes, memory, any source that did not answer.
+
+### Milestone 2: see the card (finding, cutting, turning, reading)
+
+**Task 5. The new card finder and the cut.** Model: Opus. Depends on: 1.
+Files: `ocr/worker.py`, `src/lib/free/ocr-worker.ts`,
+`src/lib/free/find-quads.ts` and test (new), `tests/fixtures/finder/` (new,
+recorded candidates), `scripts/reading-trace.ts` (new, finder part).
+Decided: D5 and D6; pixel work in the worker, choosing in TypeScript so the
+normal tests can replay it.
+Brief:
+```
+Goal: find every card in a photo as a turned rectangle, and cut each one
+out straight. Plain picture processing only (OpenCV is already in the
+worker's Python).
+Worker (ocr/worker.py), two new jobs next to the read job, same safety
+rules (only files in the job folder, no network, size limits):
+- "find": on a copy at most 1200 px long, build several masks (Otsu and a
+  few fixed brightness levels; closed Canny edges with the outside flood
+  filled away), take outer outlines, and return for each outline its
+  smallest turned rectangle (four corners in photo fractions), its area
+  share, how much of the rectangle the outline fills, its side ratio,
+  whether it touches the photo's edge, and which mask found it. Also
+  return a coarse grid (64 cells on the long side) of how much fine detail
+  each cell has.
+- "warp": given four corners, write the card as a straight PNG
+  (perspective, long side at most 1600, never enlarged above 2x).
+TypeScript (find-quads.ts) chooses the cards from the candidates by these
+facts only: a card's sides are 2.5 to 3.5 (ratio 0.714; accept what a
+tilted photo can make of that and say in a comment how you got the
+range); the outline fills its rectangle; cards in one photo are about the
+same size (drop finds far from the middle size, split a find of twice the
+middle size along its long side); cards do not overlap (keep the better
+of two that do); a card cut by the photo's edge is kept when the rest
+fits. Second step for cards with no visible border: a patch of detail in
+the grid, of about the middle card size, that no chosen card covers,
+becomes a find marked "weak". A weak find is kept later only when print
+is read on it.
+A trial of the first step alone found 4 of 5 fronts and 5 of 5 backs of
+owner scan 13 in 0.7 s a photo; the miss was the borderless Hardaway
+front, which the second step is for. The trial code is not kept; write it
+fresh.
+scripts/reading-trace.ts --photos <files> --sheet <out.jpg>: draws the
+finds on the photo and writes a sheet of the cut cards, for the tune sets
+only.
+Normal tests replay recorded candidate lists (record them from the owner
+tune photos and the multi fixtures); real photos run only with
+OCR_TEST_PYTHON.
+Do not wire it into the recognizer; task 6 does that.
+Acceptance, on the tune photos, per photo against photoCards: scan 13
+finds 5 and 5 (at least 9 of 10 without the second step, no extra find);
+scan 8, scan 8again and the multi fixtures: every card found, no extra; one card photos of scans 9 to 12 and 14 to 16: one card or "fills
+the photo", never two; under 2 s a photo; the worker's memory does not
+grow by more than 150 MB during a find; check and build pass; bench:all
+unchanged.
+```
+Review: the coordinator looks at the trace sheet of every tune photo; the
+code review comes with task 6. Report: found against expected per photo,
+old finder against new, seconds.
+
+**Task 6. One pipeline: cut, turn, side, passes, time, trace.** Model:
+Opus. Depends on: 5. Files: `src/lib/free/pipeline.ts` (new),
+`src/lib/free/ocr.ts`, `src/lib/free/recognizer.ts`, `src/lib/free/multi.ts`
+(side choice only), `src/lib/free/cut-out.ts`, `src/lib/scans/process.ts`
+and `src/lib/images/store.ts` (only what storing the cut picture needs),
+`scripts/reading-trace.ts`, recorded fixtures. Decided: D6 to D10; parse.ts
+is not touched.
+Brief:
+```
+Goal: every side of every card goes through the same stages, each with a
+measured result: find, cut straight, read, turn, choose front or back,
+extra passes, all inside a time budget, all written to a trace.
+1. pipeline.ts: `readSides(photos, mode)` returns one record per card
+   side: where it was found, the cut picture, the turn and whether it is
+   trusted, front or back and the signs for it, the text lines with the
+   pass that read each, seconds per stage, and what was skipped for time.
+2. One card scans use the finder too: exactly one card found is cut out;
+   none found means the whole photo is the card. Many cards: every find;
+   the old finder is asked only when the new one finds nothing.
+3. Turn exactly by D7: direction of the text lines (the existing
+   turnWithTrust), then the turned read must show its lines upright, else
+   "not trusted" and the picture stays as taken. Remove the code that
+   compares amounts of text between quarter turns (a trial showed 763,
+   703, 857, 833 for the four turns of one back: it cannot decide).
+4. Front or back from the text only (D8), also for one card scans: when
+   the photo sent as the front reads as a back and the other as a front,
+   swap them. Keep the "front twice" rule.
+5. Passes by D9, in that order, dropped from the end when the budget of
+   D10 runs out. The spaced letter bands and the corner reads that exist
+   stay; the border strips are new (top and bottom 14 percent, enlarged
+   to 1600 wide, top also squeezed to 0.4 width; a strip line replaces a
+   whole card line at the same place only when it has more letters at the
+   same or higher confidence, and both are kept in the trace).
+6. The stored pictures of a card use the same cut and turn (the cut record
+   gains the four corners; the worker's warp makes the picture).
+7. scripts/reading-trace.ts prints the stages for a tune card or tune
+   scan and refuses held back ids.
+8. Record the reader text again for the tune fixtures.
+Acceptance: per photo finds as in task 5, now through the bench; on owner
+tune cards "answer in the text" is true for the surname and the number of
+every card, and the maker word is in the text of scan 14's front
+("DONRUSS"); one card scans take 45 s at most and the middle one 30 s or
+less; scan 13 takes 150 s or less; safety bar holds on every set; no set
+loses right fields; turn: the trace sheet of every tune card shows it
+upright (the coordinator checks by eye); check and build pass.
+```
+Review: fresh Opus on the diffs of tasks 5 and 6 together, with the trace
+sheets; the worker change is read for safety (paths, sizes, no network).
+Report: table before and after, seconds per stage, passes dropped
+for time.
+
+Owner sees (no go-live): one picture sheet of his own photos with every
+card cut out and upright, and "found 5 of 5, 5 of 5" for scan 13.
+
+### Milestone 3: detect the details (observations and one decision rule)
+
+**Task 7. Observations and the decision rule; the name.** Model: Opus.
+Depends on: 4, 6. Files: `src/lib/free/evidence.ts` and test (new),
+`src/lib/free/name.ts` and test (new), `src/lib/free/parse.ts` (choosePlayer
+and its helpers removed), `src/lib/free/recognizer.ts`,
+`src/lib/recognition/types.ts` (hold reasons), tests. Decided: D1 to D4,
+D11, D15.
+Brief:
+```
+Goal: the general decision rule, and the player name as its first user.
+1. evidence.ts: the observation type (field, value, group: front print,
+   back heading, back body, copyright line, logo word, player table; the
+   pass and place; "guess" or "printed"), and one `decide(observations)`
+   for all fields exactly by D2: value, sure or unsure, conflict. Two
+   reads of the same place are one sign. Confidence by D3. `mayFile` by
+   D4. A test lists every observation kind with its printing convention
+   or its two unrelated example cards; the test fails for a kind without
+   one.
+2. name.ts replaces choosePlayer by D11. Name signs: front name line;
+   back heading with stacked one word lines joined in reading order; back
+   body text using the surname; the player table (players.ts) by its
+   confirm and complete rules. No word is ever dropped to make a name. No
+   branch may test for one card's look.
+3. recognizer.ts: the player's value and sure mark come from decide();
+   the outside lookup and the key card list add no confidence; the guard
+   of task 3 becomes D4's rule. Year, brand, number, team and sport keep
+   their present finders for now, wrapped so that each present "sure"
+   becomes two observations only where the old code truly had two signs,
+   else one.
+4. Tests on recorded text: live14 gives "Rafael Belliard" sure; live15
+   "Greg Harris" sure; live16 "Michael Jordan" sure; a back heading
+   "RAFAEL LEONIDAS BELLIARD" with no front and no table row stays whole
+   and unsure; BOB on the front and ROBERT on the back give "Bob Milacki"
+   sure with the table and surname agreed, name unsure without it; a
+   surname alone stays alone.
+Acceptance: owner-live tune: the player is right on every card of scans
+9 to 12 and 14 to 16 and never wrong on any set; zero wrong sure, zero
+wrongly filed everywhere; no set loses right fields; held back totals do
+not drop; parse.ts is shorter than before; check and build pass.
+```
+Review: fresh Opus, with the plan's D1 to D4 and D11 as the checklist, and
+ten made-up name cases of its own. Report: table before and after, lines
+removed from parse.ts.
+
+**Task 8. Year, brand and set through the rule.** Model: Opus. Depends on:
+7. Files: `src/lib/free/year.ts` and test (new), `src/lib/free/parse.ts`
+(findCardYear and helpers removed, brand finders report observations),
+maker table. Decided: D12, D13.
+Brief:
+```
+Goal: year, brand and set as observations decided by decide().
+Year signs by D12: a year printed with the maker on the front or in a set
+line; the copyright year turned into the card year by the maker table
+(add a "copyright to card year" entry per maker and span of years, each
+with a comment naming the convention and two cards that show it; where
+the table has no entry the copyright year is one unsure sign); a two year
+season next to the maker; the stat table's last season plus one, marked
+guess. The player table's seasons only check (outside them: unsure and
+held, hold reason "year outside the player's seasons"). Years in body
+text, birth lines and licensor lines are no sign.
+Brand and set by D13: logo words, copyright maker and product words
+report observations; a word one or two letters off ("JONRUSS", "UTRA")
+confirms what another sign gives and proposes nothing. "LEAF, INC" names
+a maker family (Donruss or Leaf): the logo word or the front band picks.
+Tests on recorded text: live14 and live15 give 1992 Donruss sure (the
+copyright line, the front band from the strip pass, the stat table);
+live16 gives 1993 Fleer, set Ultra unsure or blank; Milacki 1992; Mills
+1991 Impel.
+Acceptance: no wrong year or brand on any set; on owner-live tune the
+year and brand are right for scans 9 to 12 and 14 to 16; zero wrong sure,
+zero wrongly filed; no set loses right fields; held back totals do not
+drop; parse.ts is shorter; check and build pass.
+```
+Review: fresh Opus, D12 and D13 as the checklist. Report: table, the maker
+conventions added and their examples.
+
+**Task 9. Number, team, sport through the rule; clean up.** Model: Sonnet.
+Depends on: 8. Files: `src/lib/free/parse.ts`, `src/lib/free/evidence.ts`,
+tests. Decided: D2's number exception, D13.
+Brief:
+```
+Goal: the last three fields report observations and are decided by
+decide(); nothing in parse.ts marks a field sure any more.
+Number: corner number and "No." marker; sure only when the whole card
+read and the enlarged corner read agree (D2's exception). Numbers on the
+front never count. Team: the front team line (nickname with a position
+word), the last club in the stat table, team words on the back; the
+existing team table resolves city and nickname by sport and year. Sport:
+the team's sport, stat and league words, the player table's sport.
+Remove code in parse.ts that is now unused. Add nothing new for one card.
+Acceptance: live14 team Atlanta Braves, live15 Boston Red Sox, live16
+Chicago Bulls, numbers 107, 113, 30; zero wrong sure, zero wrongly filed;
+no set loses right fields; held back totals do not drop; a grep shows no
+"sure" written outside evidence.ts; check and build pass.
+```
+Review: together with task 10. Report: table, lines removed.
+
+**Task 10. Many cards: pair and count.** Model: Opus. Depends on: 9. Files:
+`src/lib/free/multi.ts`, `src/lib/free/recognizer.ts`, tests. Decided: D14.
+Brief:
+```
+Goal: a many cards scan gives one item per card, each front with its
+back, by D14. Pair on the surname words from name.ts (then maker and
+year), one to one, a tie pairs nothing; exactly one front and one back
+left over are paired "by elimination", unsure and held; counts of fronts
+and backs are compared and a difference is said on the scan in plain
+words; a weak find with no print is no item; a paired card is decided by
+decide() like a one card scan.
+Acceptance: scan 13 gives 5 items for 5 cards, each paired, at least 4
+with player and number right, none wrong; scan 8 and scan 8again give 3
+for 3 as now; the multi fixtures no worse; zero wrong sure,
+zero wrongly filed, no extra item filed; 150 s or less for scan 13;
+check and build pass.
+```
+Review: fresh Opus on tasks 9 and 10. Report: items against cards per
+scan, seconds.
+
+Owner sees (no go-live): the before and after table on his own photos.
+
+### Milestone 4: file or hold, then live
+
+**Task 11. Filing, the words in Review, read again.** Model: Sonnet.
+Depends on: 10. Files: `src/lib/items/from-recognition.ts`, Review and item
+screens, scan screen, `src/lib/scans/process.ts`, tests. Decided: D4; plain
+words; nothing filed by the owner is ever changed.
+Brief:
+```
+Goal: the owner sees why a card waits, and can have his old scans read
+again.
+1. Filing uses mayFile from evidence.ts only. Each "Check this" shows its
+   reason in plain words taken from the evidence ("Name read on one side
+   only", "Year read once", "Front and back show different years", "5
+   backs, 4 fronts found").
+2. "Read again" on a scan whose items all still wait in Review: the scan's
+   stored photos are read with the current reader and the waiting items
+   are replaced; items the owner confirmed or edited are never touched;
+   one entry in the Manage history so one Undo takes it back.
+3. Phone first (360 px), existing components, no raw colours, 44 px
+   targets, no "AI" on any screen.
+Acceptance: tests for the three points; a walk through on a private
+preview port (not a live port) at 390 px with scans 13 to 16: Harris
+waits or is right, never wrong and filed; Read again and its Undo work;
+safety bar holds; at least 5 of the owner's 11 one card scans file by
+themselves or the report says which sign each of the others lacks; check
+and build pass.
+```
+Review: Opus on the diff and the screens. Report: table, screenshots, the
+list of cards that wait and why.
+
+**Task 12. Walk through and independent review.** Model: fresh Opus.
+Depends on: 11. Files: none unless a fix is needed (then small commits,
+same rules).
+Brief:
+```
+Goal: an honest last look before go-live. You did not write this code.
+Read the plan's decisions D1 to D17. Review the whole diff from e1edff8
+to the branch head against them: any path to "sure" outside decide(), any
+rule made for one card, any constant without a stated reason, any outside
+call in tests, any "AI" wording, any em or en dash. Run check, build,
+bench:all, and the real reader tests one file at a time. On a private
+preview port send scans 13 to 16 as the owner did and compare with the
+truth. Try to make a wrong card file: five made-up cases through the
+recorded text tests.
+Report: findings by weight, the final table against "before", seconds per
+card, what you could not check. Fix only what is small and certain; list
+the rest.
+```
+Review: the coordinator reads the report; a finding that touches the
+safety bar goes back to the task that owns it (counts as a repeat).
+
+**Go-live B (the rebuild).** The same steps as go-live A in the same
+order, with these differences: step 1 also needs task 12's report with no
+open finding on the safety bar; the backup folder is
+`reading-b-<UTC time>`; the way back is tag `reading-a-live`; step 9 is
+left out; the tag is `reading-b-live`. The coordinator cannot scan on the
+live site (it has no login), so the owner is asked to scan one card and to
+tap Read again on his scans of 7 December. After the owner says it is
+good: merge `live` into `main` and push `main`.
+
+**Task 13. After live: the exam set.** Model: Sonnet. Depends on: go-live
+B and the owner's new scans. Files: bench truth only, `docs/STATUS.md`.
+Brief:
+```
+Goal: the first honest exam. The coordinator has added the owner's new
+scans to /agent/reading-bench/owner-exam with task 2's script and filled
+the truth from the cards' own print. Run bench:all. Put the owner-exam
+totals in docs/STATUS.md as the exam result of this rebuild. Do not print
+or read the exam cards' text, do not change any rule. Report totals only.
+```
+Review: none. Report: the totals.
+
+### Task list
+| # | Task | Model | Needs | Review |
+|---|---|---|---|---|
+| 1 | Bench truth, lasting reader, one table | Sonnet | | Opus |
+| 2 | Every owner scan into the bench | Haiku | 1 | Sonnet |
+| 3 | Safety guard on filing | Opus | 1 | fresh Opus |
+| A | Go-live A | coordinator | 3 | |
+| 4 | Player table | Sonnet | | Opus |
+| 5 | Card finder and cut | Opus | 1 | coordinator by eye, code with 6 |
+| 6 | One pipeline: cut, turn, side, passes, trace | Opus | 5 | fresh Opus (5 and 6) |
+| 7 | Decision rule and the name | Opus | 4, 6 | fresh Opus |
+| 8 | Year, brand, set | Opus | 7 | fresh Opus |
+| 9 | Number, team, sport, clean up | Sonnet | 8 | with 10 |
+| 10 | Many cards: pair and count | Opus | 9 | fresh Opus (9 and 10) |
+| 11 | Filing, Review words, read again | Sonnet | 10 | Opus |
+| 12 | Walk through and independent review | fresh Opus | 11 | coordinator |
+| B | Go-live B | coordinator | 12 | |
+| 13 | Exam set | Sonnet | B | |
+
+### What the coordinator tells the owner
+After each milestone and each go-live, one block in this shape, plain
+words, no file names:
+
+```
+READING REBUILD  [###-------] milestone 1 of 4
+CHECKS     tests pass, build pass, no wrong sure field, no wrongly filed card
+YOUR CARDS before: 2 of 9 filed alone, scan 13 gave 4 of 5
+           now:    <numbers from the table>
+MODELS     Haiku 1, Sonnet 2, Opus 3, Fable 0
+USAGE      1.4M of 7.0M tokens, 7 of 28 runs
+DONE       <what he can see or try>
+NEXT       <next milestone in one line>
+NEEDS YOU  <nothing, or the one thing>
+Say: status · details · pause · undo · step by step
+```
+
+Milestone 0: the before table and "Harris now waits in Review" (live).
+Milestone 1: "the app now carries a list of about 77,000 professional
+players, used only to check a name the card shows". Milestone 2: the
+picture sheet of his cards, cut out and upright, with found counts.
+Milestone 3: before and after on his photos, field by field. Milestone 4:
+live; "scan a card, and tap Read again on your four scans from 7
+December".
+
+### Needs the owner
+1. Approval of this plan (one approval, then it runs to the end with the
+   two go-lives).
+2. About ten cards he has not scanned yet, of different makers, years and
+   sports, each scanned one at a time, plus one many cards scan. They
+   become the exam nobody tunes on. Any time before milestone 4 is fine;
+   the run does not wait for them.
