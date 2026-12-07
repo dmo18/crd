@@ -4,12 +4,16 @@
  *   --split <name>  run only the cards of that split ("tune", "holdout", or
  *                   "all" for cards without a split, like the owner's cards)
  *   --card <id>     run only that card (one id; may be given more than once)
+ *   --dir <folder>  use only the cards of that folder (its answers.json and
+ *                   photos); without it: tests/fixtures/real-cards plus the
+ *                   folder in READING_BENCH_DIR, if any
  *   --show-text     print the reader lines and their positions per card
  * Reader text of held back cards is never printed: --show-text and the
  * per-card lines are refused or left out for the "holdout" split.
  */
 export type BenchArgs = {
   out?: string;
+  dir?: string;
   split?: string;
   cards: string[];
   showText: boolean;
@@ -29,6 +33,10 @@ export function parseBenchArgs(argv: string[]): BenchArgs {
     switch (a) {
       case "--out":
         args.out = value(i, a);
+        i++;
+        break;
+      case "--dir":
+        args.dir = value(i, a);
         i++;
         break;
       case "--split": {

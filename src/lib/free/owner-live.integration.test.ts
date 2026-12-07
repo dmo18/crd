@@ -1,7 +1,7 @@
 import fs from "node:fs";
-import { afterAll, describe, it } from "vitest";
+import { afterAll, describe, expect, it } from "vitest";
 import {
-  LIVE_MANY_RECORDING, LIVE_SINGLES, liveManyPhotos, liveSingleFiles, liveSinglePhotos, updatingOcr, type MultiRecording, type RecordedOcr,
+  LIVE_MANY_RECORDING, LIVE_NEW_SINGLES, LIVE_SINGLES, liveManyPhotos, liveSingleFiles, liveSinglePhotos, updatingOcr, type MultiRecording, type RecordedOcr,
 } from "../../../tests/helpers/ocr-fixture";
 import { checkLiveMany, checkLiveSingle } from "../../../tests/helpers/owner-live";
 import { findCardShapes, type CardShape } from "./find-cards";
@@ -71,4 +71,19 @@ describe.skipIf(!inner)("real text reader: the owner's live scans of 2026-11-25"
     }
     checkLiveMany(items);
   }, 600_000);
+});
+
+describe.skipIf(!inner)("real text reader: the owner's scans 14 to 16 (2026-12-07)", () => {
+  // Only records the reader's text (UPDATE_OCR=1); what the rules make of it is measured by the bench.
+  for (const id of LIVE_NEW_SINGLES) {
+    it(`${id}: one card, read without error`, async () => {
+      const { reader, reads } = recording();
+      const items = await new FreeRecognizer({ reader, lookup: async () => null }).recognize({ mode: "single", photos: await liveSinglePhotos(id) });
+      expect(items).toHaveLength(1);
+      if (updatingOcr) {
+        const rec: RecordedOcr = { front: reads[0], back: reads[1] };
+        fs.writeFileSync(liveSingleFiles(id).recording, `${JSON.stringify(rec, null, 1)}\n`);
+      }
+    }, 180_000);
+  }
 });

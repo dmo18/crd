@@ -179,3 +179,26 @@ describe("checkBar", () => {
     expect(bar([]).pass).toBe(false);
   });
 });
+
+import { FIELDS, answerInText, fieldTotals } from "./score";
+
+describe("answerInText", () => {
+  const answer: Answer = { sport: "baseball", year: 1992, brand: "Upper Deck", setName: null, cardNumber: "113", player: "Greg Harris", team: null };
+  it("finds a glued name, a number as a word and a maker word", () => {
+    expect(answerInText(answer, ["GREGHARRIS", "113", "DECK"])).toEqual({ surname: true, number: true, maker: true });
+  });
+  it("reports what the lines lack", () => {
+    expect(answerInText(answer, ["GREG ALLEN", "1130", "NOTHING"])).toEqual({ surname: false, number: false, maker: false });
+  });
+  it("counts a field the answer leaves blank as held", () => {
+    expect(answerInText({ ...answer, player: null, cardNumber: null, brand: null }, [])).toEqual({ surname: true, number: true, maker: true });
+  });
+});
+
+describe("fieldTotals", () => {
+  it("adds right, wrong and blank over all fields", () => {
+    const marks = (m: "right" | "wrong" | "blank") => Object.fromEntries(FIELDS.map((f) => [f, m])) as CardMarks;
+    const t = fieldTotals(summarize([marks("right"), marks("blank")]));
+    expect(t).toEqual({ right: FIELDS.length, wrong: 0, blank: FIELDS.length });
+  });
+});

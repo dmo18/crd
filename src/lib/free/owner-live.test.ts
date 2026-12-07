@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { LIVE_SINGLES, liveManyPhotos, liveSinglePhotos, recordedLiveMany, recordedLiveSingle } from "../../../tests/helpers/ocr-fixture";
+import { LIVE_NEW_SINGLES, LIVE_SINGLES, liveManyPhotos, liveSinglePhotos, recordedLiveMany, recordedLiveSingle } from "../../../tests/helpers/ocr-fixture";
 import { checkLiveMany, checkLiveSingle } from "../../../tests/helpers/owner-live";
 import { looksLikeBack, repeatedSides, type SideRead } from "./multi";
 import type { OcrResult, ReadOptions, TextReader } from "./ocr";
+import { answerInText } from "./bench/score";
 import { FreeRecognizer } from "./recognizer";
 
 /**
@@ -65,4 +66,23 @@ describe("the owner's many-cards scan 8, recorded", () => {
     }).recognize({ mode: "multi", photos });
     checkLiveMany(items);
   });
+});
+
+describe("the owner's scans 14 to 16, recorded reader text", () => {
+  // The truth is in the bench set (owner-live answers.json); here only what the reader's text holds.
+  const WANT: Record<(typeof LIVE_NEW_SINGLES)[number], { player: string; number: string }> = {
+    live14: { player: "Rafael Belliard", number: "107" },
+    live15: { player: "Greg Harris", number: "113" },
+    live16: { player: "Michael Jordan", number: "30" },
+  };
+  for (const id of LIVE_NEW_SINGLES) {
+    it(`${id}: the text of both sides holds the surname and the number`, () => {
+      const { front, back } = recordedLiveSingle(id);
+      const lines = [...front.lines, ...back.lines].map((l) => l.text);
+      const held = answerInText({ sport: null, year: null, brand: null, setName: null, team: null, cardNumber: WANT[id].number, player: WANT[id].player }, lines);
+      expect(held).toEqual({ surname: true, number: true, maker: true });
+      expect(front.lines.length).toBeGreaterThan(0);
+      expect(back.lines.length).toBeGreaterThan(0);
+    });
+  }
 });

@@ -11,6 +11,7 @@
     "test": "vitest run",
     "db:generate": "drizzle-kit generate",
     "bench:reading": "tsx scripts/reading-bench.ts",
+    "bench:all": "tsx scripts/reading-scoreboard.ts",
     "secret": "node scripts/secret.mjs",
     "set-password": "node scripts/set-password.mjs",
     "check": "npm run lint && npm run typecheck && npm test"

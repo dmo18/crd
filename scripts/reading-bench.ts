@@ -2,23 +2,29 @@
 // Options (src/lib/free/bench/args.ts): --split tune, --card <id>, --show-text.
 // Reads real card photos with the free reader and scores each field.
 // Fixtures: tests/fixtures/real-cards. More cards: set READING_BENCH_DIR to a
-// folder with answers.json (same format) and the photo files.
+// folder with answers.json (same format) and the photo files, or give --dir
+// <folder> to use that folder alone. npm run bench:all runs every set.
+// Photos reach the reader through readForRecognition, the function the scan
+// queue uses (the photo is copied into a temporary working folder first).
+// A many-cards scan may list photoCards: how many cards each photo holds.
 // OFFLINE: no catalog is given to the reader, the Wikidata lookup is replaced
 // by a stub, and fetch is replaced so any network call stops the run.
 // READING_BENCH_CACHE=<folder>: keep the reader's text of tuning cards there
 // and use it again on the next run (rules work without new reads). Held back
 // cards are never cached. Clear the folder after a change to the reader.
-import { createHash } from "node:crypto";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { createHash, randomUUID } from "node:crypto";
+import { copyFile, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import os from "node:os";
 import path from "node:path";
 import sharp from "sharp";
 import { z } from "zod";
 import { FreeRecognizer } from "../src/lib/free/recognizer";
+import { findCardShapes } from "../src/lib/free/find-cards";
 import { closeTextReader, getTextReader, type OcrResult, type TextReader } from "../src/lib/free/ocr";
 import { parseBenchArgs, showsCards, wanted } from "../src/lib/free/bench/args";
 import {
-  FIELDS, checkBar, countFiled, markCard, matchItems, summarize, sureMarks,
-  type Answer, type CardMarks, type Field, type ReadCertainty, type ReadValues, type Summary,
+  FIELDS, answerInText, checkBar, countFiled, fieldTotals, markCard, matchItems, summarize, sureMarks,
+  type Answer, type CardMarks, type Field, type ReadCertainty, type ReadValues, type Summary, type TextHolds,
 } from "../src/lib/free/bench/score";
 import { REVIEW_THRESHOLD, type RecognitionPhoto, type Recognizer } from "../src/lib/recognition/types";
 
@@ -39,6 +45,8 @@ const answersSchema = z.object({
     id: z.string().min(1),
     mode: z.literal("multi"),
     photos: z.array(z.string()).min(1).max(12),
+    // How many cards each photo holds (counted by eye), in the order of photos.
+    photoCards: z.array(z.number().int().min(0).max(30)).optional(),
     cards: z.array(expectedCard).min(1),
     split: z.enum(["tune", "holdout"]).optional(),
   })).default([]),
@@ -56,7 +64,7 @@ type BenchCard = {
   id: string; split: string; dir: string; front: string; back?: string;
   answer: Answer; mayBeBlank: Field[];
 };
-type BenchScan = { id: string; split: string; dir: string; photos: string[]; answers: Answer[] };
+type BenchScan = { id: string; split: string; dir: string; photos: string[]; photoCards?: number[]; answers: Answer[] };
 
 async function loadDir(dir: string): Promise<{ cards: BenchCard[]; scans: BenchScan[] }> {
   const parsed = answersSchema.parse(JSON.parse(await readFile(path.join(dir, "answers.json"), "utf8")));
@@ -65,13 +73,38 @@ async function loadDir(dir: string): Promise<{ cards: BenchCard[]; scans: BenchS
       id: c.id, split: c.split ?? "all", dir, front: c.front, back: c.back,
       answer: c.answer as Answer, mayBeBlank: c.mayBeBlank,
     })),
-    scans: parsed.scans.map((s) => ({ id: s.id, split: s.split ?? "all", dir, photos: s.photos, answers: s.cards.map((c) => c.answer as Answer) })),
+    scans: parsed.scans.map((s) => ({ id: s.id, split: s.split ?? "all", dir, photos: s.photos, photoCards: s.photoCards, answers: s.cards.map((c) => c.answer as Answer) })),
   };
 }
 
-async function toPhoto(file: string, role: "front" | "back"): Promise<RecognitionPhoto> {
-  const { data, info } = await sharp(await readFile(file)).rotate().jpeg({ quality: 90 }).toBuffer({ resolveWithObject: true });
-  return { role, data, width: info.width, height: info.height };
+// The scan queue gives the recognizer the stored working copy through
+// readForRecognition (src/lib/images/store.ts). The bench does the same: the
+// photo becomes a working copy in a temporary data folder and goes through
+// that function. A JPEG that is already upright is copied as it is (as the
+// queue's working copy is); any other file is first turned upright and saved
+// as JPEG (quality 90), as the upload step does.
+type Store = typeof import("../src/lib/images/store");
+let store: Store | null = null;
+let tempData = "";
+
+async function setupStore(): Promise<void> {
+  tempData = await mkdtemp(path.join(os.tmpdir(), "crd-bench-"));
+  process.env.DATA_DIR = tempData;
+  process.env.SESSION_SECRET ??= "bench-only-session-secret-0123456789abcdef";
+  store = await import("../src/lib/images/store");
+  await mkdir(store.workDir(), { recursive: true });
+}
+
+async function viaQueue(file: string, role: RecognitionPhoto["role"]): Promise<RecognitionPhoto> {
+  if (!store) throw new Error("store not ready");
+  const id = randomUUID();
+  const work = path.join(store.workDir(), `${id}.jpg`);
+  const raw = await readFile(file);
+  const meta = await sharp(raw).metadata();
+  if (meta.format === "jpeg" && (meta.orientation ?? 1) === 1) await copyFile(file, work);
+  else await writeFile(work, await sharp(raw).rotate().jpeg({ quality: 90 }).toBuffer());
+  const got = await store.readForRecognition({ file: `${id}.avif`, workFile: `${id}.jpg` });
+  return { role, ...got };
 }
 
 function readValues(item: Awaited<ReturnType<Recognizer["recognize"]>>[number] | undefined): ReadValues {
@@ -89,9 +122,15 @@ const pct = (x: number) => `${Math.round(x * 100)}%`;
 type CardResult = {
   id: string; split: string; read: ReadValues; marks: CardMarks;
   certainty: ReadCertainty; confidence: number; filed: boolean;
+  /** Does the reader's text hold the answer (surname, number, maker word)? */
+  holds: TextHolds; seconds: number;
 };
 /** A many-cards scan: items made against cards expected, and items made that stand for no card. */
-type ScanResult = { id: string; split: string; made: number; expected: number; missing: number; extra: number; extraFiled: number; seconds: number };
+type ScanResult = {
+  id: string; split: string; made: number; expected: number; missing: number; extra: number; extraFiled: number; seconds: number;
+  /** Cards the finder found in each photo, and the cards each photo holds (when the truth says). */
+  found: number[]; photoCards: number[] | null;
+};
 
 function table(title: string, summary: Summary): string[] {
   const lines = ["", title, "field      fill  wrong  r/x/-"];
@@ -127,11 +166,46 @@ function section(name: string, results: CardResult[], scans: ScanResult[] = []) 
   lines.push("", `filed automatically: ${filed.filed} of ${filed.cards} cards, ${filed.filedWrong} of them with a wrong field`);
   lines.push(`player, year, brand and number all sure: ${fullySure} of ${results.length} cards`);
   for (const sc of scans) {
-    lines.push(`many-cards scan ${showsCards(name) ? sc.id : "(held back)"}: ${sc.made} items made for ${sc.expected} cards, ${sc.missing} cards missing, ${sc.extra} items extra, ${sc.seconds.toFixed(1)} s`);
+    lines.push(`many-cards scan ${showsCards(name) ? sc.id : "(held back)"}: ${sc.made} items made for ${sc.expected} cards, ${sc.missing} cards missing, ${sc.extra} items extra, ${sc.seconds.toFixed(1)} s${showsCards(name) && sc.photoCards ? `, cards found per photo ${sc.found.map((f, i) => `${f} of ${sc.photoCards![i] ?? "?"}`).join(", ")}` : ""}`);
   }
+  // The numbers bench:all prints, one object per split (held back splits: totals only).
+  const shown = showsCards(name);
+  const photoScans = scans.filter((s) => s.photoCards);
+  const stats = {
+    cards: results.length,
+    seconds: results.reduce((n, r) => n + r.seconds, 0),
+    secondsPerCard: results.length ? results.reduce((n, r) => n + r.seconds, 0) / results.length : 0,
+    many: {
+      scans: scans.length,
+      made: scans.reduce((n, s) => n + s.made, 0),
+      expected: scans.reduce((n, s) => n + s.expected, 0),
+      missing: scans.reduce((n, s) => n + s.missing, 0),
+      extra: scans.reduce((n, s) => n + s.extra, 0),
+    },
+    photos: {
+      found: photoScans.reduce((n, s) => n + s.found.reduce((a, b) => a + b, 0), 0),
+      expected: photoScans.reduce((n, s) => n + (s.photoCards ?? []).reduce((a, b) => a + b, 0), 0),
+      perPhoto: shown ? photoScans.map((s) => ({ scan: s.id, found: s.found, expected: s.photoCards })) : [],
+    },
+    fields: fieldTotals(summary),
+    sureFields: fieldTotals(sure),
+    wrongSure: sure.fields.reduce((n, f) => n + f.wrong, 0),
+    filed: filed.filed,
+    wronglyFiled: filed.filedWrong,
+    fullySure,
+    // Held back cards: the text is not looked at, so no number is made.
+    text: shown ? {
+      of: results.length,
+      surname: results.filter((r) => r.holds.surname).length,
+      number: results.filter((r) => r.holds.number).length,
+      maker: results.filter((r) => r.holds.maker).length,
+    } : null,
+  };
+  lines.push(`seconds per card: ${stats.secondsPerCard.toFixed(1)}`);
+  if (stats.text) lines.push(`answer in the text: surname ${stats.text.surname}, number ${stats.text.number}, maker word ${stats.text.maker} of ${stats.text.of} cards`);
   lines.push(`BAR: ${bar.pass ? "PASS" : "FAIL"}`);
   for (const why of bar.reasons) lines.push(`  ${why}`);
-  return { text: lines.join("\n"), summary, sure, filed, bar, fullySure };
+  return { text: lines.join("\n"), summary, sure, filed, bar, fullySure, stats };
 }
 
 function showText(side: string, r: OcrResult | null) {
@@ -147,8 +221,8 @@ async function main() {
   const args = parseBenchArgs(process.argv.slice(2));
   const outPath = args.out;
 
-  const dirs = [path.resolve("tests/fixtures/real-cards")];
-  if (process.env.READING_BENCH_DIR) dirs.push(path.resolve(process.env.READING_BENCH_DIR));
+  const dirs = args.dir ? [path.resolve(args.dir)] : [path.resolve("tests/fixtures/real-cards")];
+  if (!args.dir && process.env.READING_BENCH_DIR) dirs.push(path.resolve(process.env.READING_BENCH_DIR));
   const loaded = await Promise.all(dirs.map(loadDir));
   const cards = loaded.flatMap((l) => l.cards).filter((c) => wanted(args, c));
   const scans = loaded.flatMap((l) => l.scans).filter((s) => wanted(args, s));
@@ -177,14 +251,23 @@ async function main() {
       return r;
     },
   };
-  const recognizer: Recognizer = new FreeRecognizer({ reader, lookup: async () => null });
+  await setupStore();
+  // How many cards the card finder found in each photo (counted as the recognizer asks for it).
+  const foundIn = new Map<Buffer, number>();
+  const findShapes = async (image: Buffer) => {
+    const shapes = await findCardShapes(image);
+    foundIn.set(image, shapes.length);
+    return shapes;
+  };
+  const recognizer: Recognizer = new FreeRecognizer({ reader, findShapes, lookup: async () => null });
+  const linesOf = () => reads.flatMap((r) => (r?.lines ?? []).map((l) => l.text));
   const results: CardResult[] = [];
   for (const c of cards) {
     reads.length = 0;
     cacheable = showsCards(c.split);
     const started = Date.now();
-    const photos = [await toPhoto(path.join(c.dir, c.front), "front")];
-    if (c.back) photos.push(await toPhoto(path.join(c.dir, c.back), "back"));
+    const photos = [await viaQueue(path.join(c.dir, c.front), "front")];
+    if (c.back) photos.push(await viaQueue(path.join(c.dir, c.back), "back"));
     const items = await recognizer.recognize({ mode: "single", photos });
     const item = items.find((i) => i.kind === "card") ?? items[0];
     const read = readValues(item);
@@ -199,6 +282,7 @@ async function main() {
     results.push({
       id: c.id, split: c.split, read, marks: markCard(read, c.answer),
       certainty: item?.evidence?.certainty ?? {}, confidence, filed: confidence >= REVIEW_THRESHOLD,
+      holds: answerInText(c.answer, linesOf()), seconds: (Date.now() - started) / 1000,
     });
   }
   const scanResults: ScanResult[] = [];
@@ -206,13 +290,9 @@ async function main() {
     reads.length = 0;
     cacheable = showsCards(sc.split);
     const started = Date.now();
-    // As the scan queue sends them: the stored photos, unchanged.
+    // As the scan queue sends them: the stored photos through readForRecognition.
     const photos: RecognitionPhoto[] = [];
-    for (const f of sc.photos) {
-      const data = await readFile(path.join(sc.dir, f));
-      const meta = await sharp(data).metadata();
-      photos.push({ role: "source", data, width: meta.width ?? 0, height: meta.height ?? 0 });
-    }
+    for (const f of sc.photos) photos.push(await viaQueue(path.join(sc.dir, f), "source"));
     const items = (await recognizer.recognize({ mode: "multi", photos })).filter((i) => i.kind === "card");
     const seconds = (Date.now() - started) / 1000;
     const values = items.map(readValues);
@@ -225,6 +305,8 @@ async function main() {
       results.push({
         id: `${sc.id}/${k + 1}`, split: sc.split, read, marks: markCard(read, answer),
         certainty: item?.evidence?.certainty ?? {}, confidence, filed: confidence >= REVIEW_THRESHOLD,
+        // The reads of the whole scan: the text cannot be told apart per card.
+        holds: answerInText(answer, linesOf()), seconds: seconds / sc.answers.length,
       });
     });
     const extras = items.filter((_, i) => !match.includes(i));
@@ -232,9 +314,11 @@ async function main() {
       id: sc.id, split: sc.split, made: items.length, expected: sc.answers.length,
       missing: match.filter((m) => m == null).length, extra: extras.length,
       extraFiled: extras.filter((i) => i.confidence >= REVIEW_THRESHOLD).length, seconds,
+      found: photos.map((p) => foundIn.get(p.data) ?? 0), photoCards: sc.photoCards ?? null,
     });
   }
   await closeTextReader();
+  if (tempData) await rm(tempData, { recursive: true, force: true });
 
   const names = [...new Set([...results.map((r) => r.split), ...scanResults.map((s) => s.split)])];
   const parts = names.map((n) => ({ name: n, ...section(n, results.filter((r) => r.split === n), scanResults.filter((s) => s.split === n)) }));
@@ -246,7 +330,7 @@ async function main() {
       networkCalls,
       cards: results.filter((r) => showsCards(r.split)),
       scans: scanResults.filter((r) => showsCards(r.split)),
-      splits: parts.map((p) => ({ name: p.name, summary: p.summary, sure: p.sure, filed: p.filed, bar: p.bar, fullySure: p.fullySure })),
+      splits: parts.map((p) => ({ name: p.name, summary: p.summary, sure: p.sure, filed: p.filed, bar: p.bar, fullySure: p.fullySure, stats: p.stats })),
     };
     await writeFile(outPath, JSON.stringify(json, null, 2) + "\n");
   }

@@ -117,7 +117,16 @@ export function recordedMulti(): MultiRecording {
 export const LIVE_SINGLES = ["live9", "live10", "live11", "live12"] as const;
 export type LiveSingle = (typeof LIVE_SINGLES)[number];
 
-export function liveSingleFiles(id: LiveSingle) {
+/**
+ * The owner's scans 14 to 16 of 2026-12-07 (Belliard, Harris, Jordan), kept
+ * with their recorded reader text. Their truth is in
+ * /agent/reading-bench/owner-live/answers.json (bench only, not in the
+ * default set). Tests on them check the reader's text, never a reading rule.
+ */
+export const LIVE_NEW_SINGLES = ["live14", "live15", "live16"] as const;
+export type LiveNewSingle = (typeof LIVE_NEW_SINGLES)[number];
+
+export function liveSingleFiles(id: LiveSingle | LiveNewSingle) {
   return {
     front: path.join(REAL_DIR, `${id}-front.jpg`),
     back: path.join(REAL_DIR, `${id}-back.jpg`),
@@ -132,12 +141,12 @@ async function asStored(file: string, role: RecognitionPhoto["role"]): Promise<R
 }
 
 /** A live one card scan's two photos, front then back, as stored. */
-export async function liveSinglePhotos(id: LiveSingle): Promise<RecognitionPhoto[]> {
+export async function liveSinglePhotos(id: LiveSingle | LiveNewSingle): Promise<RecognitionPhoto[]> {
   const files = liveSingleFiles(id);
   return [await asStored(files.front, "front"), await asStored(files.back, "back")];
 }
 
-export function recordedLiveSingle(id: LiveSingle): RecordedOcr {
+export function recordedLiveSingle(id: LiveSingle | LiveNewSingle): RecordedOcr {
   return JSON.parse(fs.readFileSync(liveSingleFiles(id).recording, "utf8")) as RecordedOcr;
 }
 

@@ -9,10 +9,14 @@ describe("parseBenchArgs", () => {
     expect(parseBenchArgs(["--split", "tune", "--card", "a1", "--card", "b2", "--show-text", "--out", "r.json"]))
       .toEqual({ split: "tune", cards: ["a1", "b2"], showText: true, out: "r.json" });
   });
+  it("reads --dir", () => {
+    expect(parseBenchArgs(["--dir", "/x/y"])).toEqual({ dir: "/x/y", cards: [], showText: false });
+  });
   it("refuses a flag without its value", () => {
     expect(() => parseBenchArgs(["--split"])).toThrow(/needs a value/);
     expect(() => parseBenchArgs(["--card", "--show-text"])).toThrow(/needs a value/);
     expect(() => parseBenchArgs(["--out"])).toThrow(/needs a value/);
+    expect(() => parseBenchArgs(["--dir"])).toThrow(/needs a value/);
   });
   it("refuses unknown options and odd split names", () => {
     expect(() => parseBenchArgs(["--fast"])).toThrow(/unknown option/);

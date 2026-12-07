@@ -196,3 +196,40 @@ export function matchItems(answers: Answer[], reads: ReadValues[]): (number | nu
   }
   return out;
 }
+
+/** Right, wrong and blank fields added up over all fields of a summary. */
+export function fieldTotals(summary: Summary): { right: number; wrong: number; blank: number } {
+  return {
+    right: summary.fields.reduce((n, f) => n + f.right, 0),
+    wrong: summary.fields.reduce((n, f) => n + f.wrong, 0),
+    blank: summary.fields.reduce((n, f) => n + f.blank, 0),
+  };
+}
+
+export type TextHolds = { surname: boolean; number: boolean; maker: boolean };
+
+const lettersOnly = (s: string) => normalizeText(s).replace(/ /g, "");
+
+/**
+ * "Answer in the text": does what the reader returned hold the answer? It
+ * splits reader misses from rule misses. Loose on purpose (an upper bound):
+ * - surname: the answer's last word (letters only) is inside one line with
+ *   its spaces taken out, so a glued "GREGHARRIS" counts;
+ * - number: some line has the card number as a whole word (a stat table
+ *   holds many numbers, so a short number may be found by luck);
+ * - maker: some line holds a word of the answer's brand (3 letters or more),
+ *   spaces taken out. Fields the answer leaves blank count as held.
+ */
+export function answerInText(answer: Answer, lines: string[]): TextHolds {
+  const flat = lines.map(lettersOnly);
+  const words = lines.map((l) => normalizeText(l).split(" "));
+  const surnameWords = answer.player == null ? [] : normalizeText(String(answer.player)).split(" ");
+  const surname = (surnameWords[surnameWords.length - 1] ?? "").replace(/ /g, "");
+  const number = answer.cardNumber == null ? null : cardNumberText(answer.cardNumber).toLowerCase();
+  const brandWords = answer.brand == null ? [] : normalizeText(String(answer.brand)).split(" ").filter((w) => w.length >= 3);
+  return {
+    surname: surname === "" || flat.some((l) => l.includes(surname)),
+    number: number === null || words.some((w) => w.includes(number)),
+    maker: brandWords.length === 0 || brandWords.some((b) => flat.some((l) => l.includes(b))),
+  };
+}
