@@ -2430,3 +2430,50 @@ year or brand is printed once; many cards scans depend on fine margins and
 take about 2 minutes; outside links and guide prices need the owner's own
 check; no slab photos from the owner to test against yet. Judge reading on
 the owner's own photos in `/agent/reading-bench/owner-live/`.
+
+## Reading rebuild (owner request 2026-12-07): how a scan is processed and detected
+
+Owner scanned on 2026-12-07 (live e1edff8); photos in
+`/agent/reading-bench/owner-live/` scan13 to scan16. Results:
+- scan14 Rafael Belliard 1992 Donruss #107 Braves: read as "Rafael
+  Leonidas", 1991, no team (surname dropped, year wrong).
+- scan15 Greg Harris 1992 Donruss #113 Red Sox: read as "Greg Allen" and
+  FILED BY ITSELF (a wrongly filed card, the safety bar broken in real use).
+- scan16 Michael Jordan 1993 Fleer Ultra #30 Bulls: only the number read.
+- scan13 many cards, 5 fronts then 5 backs (Milacki, Hardaway, Mills,
+  Harris, Belliard): 4 items, 2 blank, Milacki year 1991. Expected 5.
+Truth for the bench: Harris middle name Allen, Belliard middle Leonidas.
+
+Decisions (made by the main session):
+- Patch rounds are not enough. Each stage gets its own measured check on
+  the owner's photos: find the card, turn it upright, read the text, pick
+  the fields, decide sure or not, file or hold.
+- A1. Turn: read all four turns of each side at reduced size, keep the turn
+  with the most confident text; never trust the phone's turn or card shape.
+- A2. Name: the name is the text printed as a name on the card. The front
+  name line and the back heading are compared word by word; the surname is
+  the last word of the back heading; words are never dropped to make a
+  name; a name that is on one side only is unsure.
+- A3. Player list: a bundled list of professional players (open public
+  data, no key, no sign up, licence checked, source and date recorded) is
+  used only to confirm and complete a name that was read, and to give the
+  sport. It never invents a card.
+- A4. Year: a year printed with the maker on the front or in the
+  copyright line wins; the last stat season plus one is a fallback and is
+  never sure by itself; a stat season never beats a printed year.
+- A5. Team and position from the front's team line.
+- A6. Filing: a card files by itself only when player, year, brand and
+  number are each confirmed twice (front and back, or card and player
+  list or catalog). One confirmation means Review.
+- A7. The owner's scans 8 to 16 are the first gate; web sets stay as the
+  second. Odd numbered owner scans tune, even numbered hold out.
+
+Milestones:
+1. Trace: a stage by stage trace tool and report for the owner's 9 scans;
+   research of open player lists and licences. (Opus; Sonnet)
+2. Processing: turn, card finding on wide photos, cut out size. (Opus)
+3. Detection: A2 to A5 with the player list. (Opus)
+4. Filing rule A6, re-read of the owner's wrongly read items offered on
+   screen, independent review. (Opus; fresh Opus review)
+5. Walk-through on the owner's photos, backup, go live, report. (Opus)
+Run cap: 12 tasks or 3.5M delegated tokens.
