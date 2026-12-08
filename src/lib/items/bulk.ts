@@ -3,7 +3,7 @@ import { and, desc, eq, inArray, isNotNull, lt, type SQL } from "drizzle-orm";
 import { z } from "zod";
 import { getDb, type Db } from "@/db";
 import {
-  bulkOps, ITEM_KINDS, items, STATUS_FILTERS, locations, RARITY_TIERS, scans, SPORTS, valuations,
+  bulkOps, IMAGE_ROLES, images, ITEM_KINDS, items, STATUS_FILTERS, locations, RARITY_TIERS, scans, SPORTS, valuations,
   type BulkOpAction, type Item, type ItemStatus,
 } from "@/db/schema";
 import { formatCents } from "@/lib/money";
@@ -459,7 +459,7 @@ export function previewBulk(sel: Selection, action: BulkAction, db: Db = getDb()
 const undoSchema = z.object({
   v: z.literal(1),
   /** "import" for a spreadsheet import (src/lib/import), stored with action "set". */
-  kind: z.literal("import").optional(),
+  kind: z.enum(["import", "reread"]).optional(),
   /** "review" when the change was made from the Review screen; Undo is then offered there. */
   from: z.literal("review").optional(),
   items: z.array(z.tuple([z.number().int().positive(), z.record(z.string(), z.unknown())])),
@@ -467,6 +467,9 @@ const undoSchema = z.object({
   created: z.array(z.number().int().positive()).optional(),
   /** Places an import made: undo removes those it leaves empty and unchanged. */
   locations: z.array(z.object({ id: z.number().int().positive(), name: z.string() })).optional(),
+  /** "Read again" (src/lib/scans/reread.ts): the scan's photos as they were, [image id, item id or null, role], and the scan's own counts. */
+  photos: z.array(z.tuple([z.number().int().positive(), z.number().int().positive().nullable(), z.enum(IMAGE_ROLES)])).optional(),
+  scan: z.object({ id: z.number().int().positive(), itemCount: z.number().int().min(0), recognizer: z.string().nullable() }).optional(),
 });
 const TIME_COLUMNS = new Set(["updatedAt", "deletedAt", "soldAt"]);
 const toJson = (old: Columns) =>
@@ -584,7 +587,7 @@ export type UndoResult = {
   summary: string;
   ids: number[];
   /** What the change was: a delete, an import or another change. */
-  kind: "delete" | "import" | "change";
+  kind: "delete" | "import" | "change" | "reread";
 };
 
 export function undoBulk(opId: number, db: Db = getDb(), now: Date = new Date()): UndoResult | Fail {
@@ -615,6 +618,12 @@ export function undoBulk(opId: number, db: Db = getDb(), now: Date = new Date())
     for (let i = 0; i < allIds.length; i += CHUNK) {
       for (const r of tx.select().from(items).where(inArray(items.id, allIds.slice(i, i + CHUNK))).all()) rows.set(r.id, r);
     }
+    // "Read again": the new cards are taken away and the old ones put back together, or nothing is done.
+    // A new card the owner has confirmed, edited or deleted since is never taken away, so then nothing changes.
+    if (parsed.kind === "reread" && created.some((id) => {
+      const r = rows.get(id);
+      return !r || r.deletedAt != null || r.updatedAt.getTime() > at;
+    })) return { error: "Some of the new cards were confirmed or changed since, so this cannot be undone. Nothing was changed." };
     for (const [id, oldJson] of parsed.items) {
       const row = rows.get(id);
       if (!row) { skipped += 1; continue; }
@@ -664,9 +673,15 @@ export function undoBulk(opId: number, db: Db = getDb(), now: Date = new Date())
       }
       tx.delete(locations).where(eq(locations.id, place.id)).run();
     }
-    const kind = op.action === "delete" ? "delete" : parsed.kind === "import" ? "import" : "change";
+    // "Read again": the photos go back to the cards they belonged to, and the scan's own counts too.
+    for (const [imageId, itemId, role] of parsed.photos ?? []) {
+      if (itemId != null && !rows.get(itemId)) continue;
+      tx.update(images).set({ itemId, role }).where(eq(images.id, imageId)).run();
+    }
+    if (parsed.scan) tx.update(scans).set({ itemCount: parsed.scan.itemCount, recognizer: parsed.scan.recognizer }).where(eq(scans.id, parsed.scan.id)).run();
+    const kind = parsed.kind === "reread" ? "reread" : op.action === "delete" ? "delete" : parsed.kind === "import" ? "import" : "change";
     // Nothing left to put back (all put back by hand from Recently deleted): nothing is done, and the change stays as it was.
-    if (kind === "delete" && restored === 0) return { error: "Nothing to undo: these items were already put back from Recently deleted." };
+    if ((kind === "delete" || kind === "reread") && restored === 0) return { error: "Nothing to undo: these items were already put back from Recently deleted." };
     tx.update(bulkOps).set({ undoneAt: now }).where(eq(bulkOps.id, op.id)).run();
     return { restored, removed, skipped, summary: op.summary, ids, kind };
   }, { behavior: "immediate" });

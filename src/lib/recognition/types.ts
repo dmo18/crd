@@ -124,6 +124,13 @@ export type ReadEvidence = {
    * confirmed. See HOLD_REASONS.
    */
   hold?: HoldReason[];
+  /**
+   * Why each unsure field is unsure, as a short code the item layer turns into
+   * plain words (src/lib/items/why.ts). Kept on the item in firstSuggestion.
+   */
+  why?: Partial<Record<CertainField, WhyCode>>;
+  /** The reader's own answer from `mayFile` (evidence.ts): false means the card may not file by itself, whatever its confidence. */
+  mayFile?: boolean;
   /** Filled fields whose value did not come from reading the card (the key card list, Wikidata). */
   notRead?: CertainField[];
   /** Fields that were blank and were filled from the catalog's set list (rule D), not read from the card. */
@@ -145,6 +152,16 @@ export type ReadEvidence = {
  */
 export const HOLD_REASONS = ["reprint", "one_side", "hard_to_read", "error_check", "key_list_guess", "front_twice", "name_one_side", "signs_disagree"] as const;
 export type HoldReason = (typeof HOLD_REASONS)[number];
+
+/**
+ * Why a field is marked "Check this":
+ * - one_side: read on one side of the card only (the name, PLAN D4);
+ * - once: read in one place, with no second sign (PLAN D2);
+ * - differ: two places on the card say different things;
+ * - not_printed: the value did not come from the card's own print.
+ */
+export const WHY_CODES = ["one_side", "once", "differ", "not_printed"] as const;
+export type WhyCode = (typeof WHY_CODES)[number];
 
 /** Shown on the scan result and the item when both photos of a one card scan show the front. */
 export const FRONT_TWICE = "Both photos show the front. Add a photo of the back to get the year and number.";

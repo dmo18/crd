@@ -29,6 +29,7 @@ import { getPictureEngine, getTextReader, ReaderDownError, type OcrResult, type 
 import { parseCardText, parseProductText, teamFromList, type ParsedCard } from "./parse";
 import { lookupPlayer, type PlayerFacts } from "./wikidata";
 import { confidenceOf, mayFile } from "./evidence";
+import { whyForRead } from "@/lib/items/why";
 import { frontTwice, looksLikeBack, ONE_SIDE_NOTE, pairSides, repeatedSides, type SideRead } from "./multi";
 import { CUT_BLANK, cutOutCard, maskCard, untilt, type CardCut } from "./cut-out";
 import { hasPrint, readSides, type SideRecord, type SidesResult } from "./pipeline";
@@ -833,7 +834,8 @@ export class FreeRecognizer implements Recognizer {
       player: Boolean(item.player), year: item.year != null, brand: Boolean(item.brand), cardNumber: Boolean(item.cardNumber),
       team: Boolean(item.team), sport: Boolean(item.sport),
     };
-    item.confidence = confidenceOf(filled, certainty, mayFile(certainty, nameBothSides, hold));
+    const mayFileNow = mayFile(certainty, nameBothSides, hold);
+    item.confidence = confidenceOf(filled, certainty, mayFileNow);
     // Filled fields the card itself did not give (the key card list or Wikidata).
     const notRead = CERTAIN_FIELDS.filter((f) => {
       const value = item[f];
@@ -852,6 +854,10 @@ export class FreeRecognizer implements Recognizer {
     if (parsed.isReprint) evidence.reprint = true;
     if (hold.length > 0) evidence.hold = hold;
     if (notRead.length > 0) evidence.notRead = notRead;
+    // The words in Review and on the item page, and the filing answer, travel with the item (Task 11).
+    const whys = whyForRead({ certainty, hold, conflicts: parsed.conflicts, notRead });
+    if (Object.keys(whys).length > 0) evidence.why = whys;
+    evidence.mayFile = mayFileNow;
     if (parsed.rookieWord) evidence.rookieWord = true;
     if (parsed.serialRead) {
       const { text, line, weak, why } = parsed.serialRead;

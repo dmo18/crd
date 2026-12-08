@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { CATALOG_FIELDS, FIELD_SOURCES, SPORTS, type CatalogField, type FieldSource, type Item } from "@/db/schema";
-import { HOLD_REASONS } from "@/lib/recognition/types";
+import { HOLD_REASONS, WHY_CODES, type WhyCode } from "@/lib/recognition/types";
 
 /**
  * Where the value of each catalog field of an item came from, stored as JSON
@@ -95,6 +95,8 @@ export const firstSuggestionSchema = z.object({
   unsure: z.array(z.enum(CATALOG_FIELDS)).max(CATALOG_FIELDS.length).optional().catch(undefined),
   /** Why the card must wait for the owner whatever the catalog says (ReadEvidence.hold). */
   hold: z.array(z.enum(HOLD_REASONS)).max(HOLD_REASONS.length).optional().catch(undefined),
+  /** Why each field in `unsure` is unsure, as codes (src/lib/items/why.ts has the words). Items from before have none. */
+  why: z.partialRecord(z.enum(CATALOG_FIELDS), z.enum(WHY_CODES).optional().catch(undefined)).optional().catch(undefined),
   /** Filled fields the reader did not read on the card (key card list, Wikidata). */
   notRead: z.array(z.enum(CATALOG_FIELDS)).max(CATALOG_FIELDS.length).optional().catch(undefined),
   /**
@@ -128,6 +130,7 @@ export function buildFirstSuggestion(
   meta: {
     confidence: number | null; reader: string | null; at: Date; unsure?: readonly CatalogField[];
     hold?: readonly (typeof HOLD_REASONS)[number][]; notRead?: readonly CatalogField[]; uncut?: readonly UncutPhoto[];
+    why?: Partial<Record<CatalogField, WhyCode>>;
   },
 ): string {
   const fields: Record<string, unknown> = {};
@@ -135,10 +138,13 @@ export function buildFirstSuggestion(
   const unsure = CATALOG_FIELDS.filter((f) => isFilled(values[f]) && meta.unsure?.includes(f));
   const notRead = CATALOG_FIELDS.filter((f) => isFilled(values[f]) && meta.notRead?.includes(f));
   const hold = HOLD_REASONS.filter((h) => meta.hold?.includes(h));
+  // A reason is kept only for a field that is stored as unsure.
+  const why = Object.fromEntries(unsure.flatMap((f) => (meta.why?.[f] ? [[f, meta.why[f]]] : [])));
   return JSON.stringify({
     v: 1, fields, confidence: meta.confidence, reader: meta.reader ? meta.reader.slice(0, 40) : null, at: meta.at.getTime(),
     ...(unsure.length > 0 ? { unsure } : {}),
     ...(hold.length > 0 ? { hold } : {}),
+    ...(Object.keys(why).length > 0 ? { why } : {}),
     ...(notRead.length > 0 ? { notRead } : {}),
     ...(meta.uncut && meta.uncut.length > 0 ? { uncut: meta.uncut.slice(0, 4).map((u) => ({ id: u.id, w: u.w, h: u.h })) } : {}),
   });

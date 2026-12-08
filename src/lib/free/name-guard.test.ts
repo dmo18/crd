@@ -143,6 +143,7 @@ describe("the filing guard on a whole card", () => {
     expect(item).toMatchObject({ player: "John Sampleman", year: 1990, brand: "Score", cardNumber: "512" });
     expect(item.evidence?.certainty).toMatchObject({ player: "sure", year: "sure", brand: "sure" });
     expect(item.evidence?.hold ?? []).not.toContain("name_one_side");
+    expect(item.evidence?.mayFile).toBe(true);
     expect(item.confidence).toBeGreaterThanOrEqual(REVIEW_THRESHOLD);
   });
 
@@ -151,6 +152,9 @@ describe("the filing guard on a whole card", () => {
     expect(item.player).toBe("John Sampleman");
     expect(item.evidence?.certainty?.player).toBe("unsure");
     expect(item.evidence?.hold).toContain("name_one_side");
+    // The words in Review: the reason is stored with the item (Task 11), and mayFile said no.
+    expect(item.evidence?.why?.player).toBe("one_side");
+    expect(item.evidence?.mayFile).toBe(false);
     expect(item.confidence).toBeLessThan(REVIEW_THRESHOLD);
   });
 

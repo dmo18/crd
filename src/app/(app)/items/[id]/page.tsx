@@ -19,6 +19,9 @@ import { images, items, locations, type Item } from "@/db/schema";
 import { requireOwner } from "@/lib/auth/guard";
 import { confirmItemAction, restoreItemAction } from "@/lib/items/actions";
 import { daysLeft, timeLeftText } from "@/lib/items/bin";
+import { checkReasons } from "@/lib/items/why";
+import { ReadAgainButton } from "@/components/items/ReadAgainButton";
+import { canRereadScan } from "@/lib/scans/reread";
 import { checkNotice, confidenceLabel, valueSourceLabel } from "@/lib/items/labels";
 import { fieldsToCheck, offerTrim } from "@/lib/catalog/sources";
 import { holdReasons, linkedFacts } from "@/lib/catalog/pick";
@@ -134,6 +137,7 @@ export default async function ItemPage({ params }: { params: Promise<{ id: strin
   // Fields the reader was not sure of, still as it read them.
   const toCheck = item.kind === "card" ? fieldsToCheck(item) : [];
   const checkText = checkNotice(toCheck);
+  const checkWhy = Object.fromEntries(checkReasons(item).flatMap((r) => (r.why ? [[r.field, r.why]] : [])));
   const notes: [string, string][] = [];
   if (item.rarityNotes) notes.push(["About its rarity", item.rarityNotes]);
   if (item.conditionNotes) notes.push(["About its condition", item.conditionNotes]);
@@ -206,6 +210,7 @@ export default async function ItemPage({ params }: { params: Promise<{ id: strin
             <input type="hidden" name="id" value={item.id} />
             <Button type="submit" className="w-full">Looks right, confirm</Button>
           </form>
+          {item.scanId != null && canRereadScan(item.scanId, db) ? <ReadAgainButton scanId={item.scanId} /> : null}
         </div>
       ) : null}
 
@@ -256,7 +261,7 @@ export default async function ItemPage({ params }: { params: Promise<{ id: strin
       <section id="edit" className="flex scroll-mt-4 flex-col gap-3">
         <h2 className="text-lg font-semibold">Edit details</h2>
         <ItemForm
-          item={item} check={toCheck}
+          item={item} check={toCheck} checkWhy={checkWhy}
           locations={db.select({ id: locations.id, name: locations.name }).from(locations).orderBy(locations.name).all()}
         />
       </section>

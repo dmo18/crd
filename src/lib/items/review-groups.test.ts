@@ -34,7 +34,7 @@ const group = (id: number, differences: string[] = []) => {
 describe("Review groups", () => {
   it("ready: the four fields filled, nothing held back; Check this marks are listed", () => {
     const a = scanned({}, { unsure: ["year", "brand"] });
-    expect(group(a.id)).toEqual({ group: "ready", reasons: [], check: ["Year", "Brand"] });
+    expect(group(a.id)).toEqual({ group: "ready", reasons: [], check: ["Year", "Brand"], checkWhy: [] });
   });
 
   it("needs a look: a blank field, a hold, a contradiction or a disputed rookie mark", () => {

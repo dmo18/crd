@@ -5,6 +5,7 @@ import { liveItem } from "@/lib/items/live";
 import { shownValue } from "@/lib/items/value-line";
 import { parseFirstSuggestion } from "@/lib/catalog/sources";
 import { FRONT_TWICE } from "@/lib/recognition/types";
+import { rereadNote, untouchedWaiting } from "./reread";
 
 export type ItemSummary = {
   id: number;
@@ -46,6 +47,12 @@ export type ScanView = {
   /** The server's clock when this was read (ms), so the browser can time a scan without trusting its own clock. */
   serverTime: number;
   items: ItemSummary[];
+  /** "Read again" is offered: done, and every card still waits in Review, untouched. */
+  canReread?: boolean;
+  /** This scan is being read again right now (it stays "done" meanwhile). */
+  rereading?: boolean;
+  /** What the last "Read again" of this scan came to, in plain words, or null. */
+  rereadNote?: string | null;
 };
 
 /** How many items of each scan are in Recently deleted. Reads deleted rows on purpose (scan activity says so). */
@@ -106,6 +113,15 @@ export function summarize(rows: Item[], db: Db = getDb()): ItemSummary[] {
   }));
 }
 
+function rereadState(scan: Scan, rows: Item[], order: number[]) {
+  const rereading = scan.status === "done" && order.includes(scan.id);
+  return {
+    rereading,
+    canReread: scan.status === "done" && !rereading && rows.length > 0 && rows.every(untouchedWaiting),
+    rereadNote: rereadNote(scan.id),
+  };
+}
+
 export function getScanView(scanId: number, db: Db = getDb(), order: number[] = [], now: number = Date.now()): ScanView | null {
   const scan = db.select().from(scans).where(eq(scans.id, scanId)).get();
   if (!scan) return null;
@@ -117,6 +133,7 @@ export function getScanView(scanId: number, db: Db = getDb(), order: number[] = 
     queuePosition: scan.status === "queued" ? queuePositionOf(scan, order, db) : null,
     serverTime: now,
     items: summarize(rows, db),
+    ...rereadState(scan, rows, order),
   };
 }
 
@@ -155,6 +172,7 @@ export function scanViews(scanIds: number[], db: Db = getDb(), order: number[] =
     queuePosition: scan.status === "queued" ? position(scan.id) : null,
     serverTime: now,
     items: byScan.get(scan.id) ?? [],
+    ...rereadState(scan, itemRows.filter((r) => r.scanId === scan.id), order),
   }));
 }
 
