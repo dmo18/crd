@@ -2693,7 +2693,10 @@ function parseCardInner(front: Line[], back: Line[]): ParsedCard {
   const teamD = decide(teamObs, "team");
   obs.push(...teamObs);
   // A nickname alone is not enough: two places, the team's city, or a sign of its sport (league words, stat headers, a position, the maker).
-  const signed = teamD.value && !teamD.conflict ? TEAM_BY_NAME.get(teamD.value) : undefined;
+  // The stat table's last club alone never writes the team: a player traded
+  // between seasons is shown with his new club over the old club's row.
+  const lineSign = teamObs.some((o) => o.value === teamD.value && o.kind !== "stat_last_club");
+  const signed = teamD.value && !teamD.conflict && lineSign ? TEAM_BY_NAME.get(teamD.value) : undefined;
   const cityRead = (t: TeamDef) => lines.some((l) => CITY_RES.get(t.city)!.test(l.lz));
   const read = signed && (teamD.groups >= 2 || cityRead(signed) || (votes.get(signed.sport) ?? 0) > 0) ? { team: teamD.value!, sport: signed.sport }
     : team && supported(team) ? team : null;

@@ -26,7 +26,7 @@ describe("year, brand, set, number, team and sport on the owner's recorded scans
     expect(p.certainty).toMatchObject({ year: "sure", brand: "sure", cardNumber: "sure", team: "sure" });
   });
 
-  it("live16 Jordan: 1993 Fleer from '93-94FLEER', the set Ultra only confirmed (UTRA), Chicago Bulls from the stat table", () => {
+  it("live16 Jordan: 1993 Fleer from '93-94FLEER', the set Ultra only confirmed (UTRA); Chicago Bulls by the team finder (the stat table's club alone writes no team)", () => {
     const { front, back } = recordedLiveSingle("live16");
     const p = parseCardText(front, back);
     expect(p).toMatchObject({ year: 1993, brand: "Fleer", setName: null, cardNumber: "30", team: "Chicago Bulls", sport: "basketball" });
