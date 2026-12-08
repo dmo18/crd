@@ -47,6 +47,18 @@ rl.on("line", (raw) => {
   if (mode === "error") return send({ id: job.id, error: "read_failed" });
   const inDir = path.dirname(job.image) === jobDir;
   const { width, height } = pngSize(job.image);
+  if (job.op === "find") {
+    // One card shaped outline in the middle of the photo, and a flat grid.
+    return send({ id: job.id, width, height, finds: [
+      { mask: "otsu", corners: [[0.3, 0.6], [0.3, 0.2], [0.6, 0.2], [0.6, 0.6]], quad: null, area: 0.12, fill: 0.97, ratio: 0.714, edge: false, edgeRun: 0 },
+    ], grid: { cols: 4, rows: 4, cells: Array(16).fill(1) } });
+  }
+  if (job.op === "warp") {
+    // The cut is the given photo copied to the out file (a real PNG), only inside the job folder.
+    if (path.dirname(job.out) !== jobDir || job.corners?.length !== 4) return send({ id: job.id, error: "bad_out" });
+    fs.copyFileSync(job.image, job.out);
+    return send({ id: job.id, width, height });
+  }
   const mode600 = (fs.statSync(job.image).mode & 0o777).toString(8);
   const dirMode = (fs.statSync(jobDir).mode & 0o777).toString(8);
   if (mode === "sideways" && height > width) {

@@ -438,8 +438,8 @@ export class WorkerClient implements OcrEngine, PictureEngine {
     if (p && p.op === "find") {
       const found = Found.safeParse(value);
       if (found.success && found.data.id === p.id) {
-        const { id: _id, ...raw } = found.data;
-        return this.settle(p, { kind: "find", raw });
+        const { width, height, finds, grid } = found.data;
+        return this.settle(p, { kind: "find", raw: { width, height, finds, grid } });
       }
     }
     if (p && p.op === "warp" && p.out) {

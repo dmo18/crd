@@ -5,11 +5,20 @@ process. It reads one job at a time and never uses the network.
 
 Protocol, one JSON object per line:
 - The worker writes {"ready": true} once its models are loaded.
-- The app writes {"id": <int>, "image": "<path to a PNG in the job folder>"}.
+- The app writes {"id": <int>, "image": "<path to a PNG in the job folder>"}
+  (a read job; "op": "read" may be given).
 - The worker answers {"id": <int>, "width": w, "height": h, "lines": [...]},
   each line {"text", "score", "box": [[x, y] x 4], "turned"}, where "turned"
   means the line was printed upside down within its box (for sideways cards),
   or {"id": <int>, "error": "<short code>"}.
+- Card finder job: {"id", "op": "find", "image"}. Answer {"id", "width",
+  "height", "finds": [...], "grid": {"cols", "rows", "cells"}}: each find is
+  the smallest turned rectangle around one outline seen in one mask (see
+  find_candidates); the grid says how much fine detail each cell has.
+- Cut job: {"id", "op": "warp", "image", "corners": [[x, y] x 4] as photo
+  fractions in the order top left, top right, bottom right, bottom left of
+  the card, "out": "<path of a new PNG in the job folder>"}. The worker
+  writes the card there, made straight, and answers {"id", "width", "height"}.
 
 Settings come from the environment: CRD_OCR_JOB_DIR (the only folder images
 are read from, required), CRD_OCR_MODELS_DIR (default: RapidOCR's own models
@@ -66,6 +75,16 @@ MAX_LINES = 400
 MAX_TEXT = 200
 MAX_REQUEST = 4096
 MIN_SCORE = 0.5
+# Card finder: the size it works at, the most outlines it returns, the
+# smallest outline it reports (share of the photo), the grid's cells on the
+# long side.
+FIND_SIDE = 1200
+MAX_FINDS = 300
+MIN_FIND_AREA = 0.002
+GRID_CELLS = 64
+# Cut: longest side written, and never enlarged more than this.
+WARP_SIDE = 1600
+WARP_MAX_SCALE = 2.0
 
 
 def _models_dir() -> Path:
@@ -158,11 +177,19 @@ def read(engine: RapidOCR, img: np.ndarray) -> list:
     return out
 
 
-def _load(path_text: object, job_dir: Path):
-    if not isinstance(path_text, str) or len(path_text) > 1024:
+def _job_path(path_text: object, job_dir: Path):
+    """A .png path directly inside the job folder, or None."""
+    if not isinstance(path_text, str) or len(path_text) > 1024 or "\0" in path_text:
         return None
     path = Path(path_text).resolve()
-    if path.parent != job_dir or path.suffix != ".png" or not path.is_file():
+    if path.parent != job_dir or path.suffix != ".png":
+        return None
+    return path
+
+
+def _load(path_text: object, job_dir: Path):
+    path = _job_path(path_text, job_dir)
+    if path is None or not path.is_file():
         return None
     img = cv2.imread(str(path), cv2.IMREAD_COLOR)
     if img is None or img.ndim != 3:
@@ -171,6 +198,156 @@ def _load(path_text: object, job_dir: Path):
     if h < 1 or w < 1 or h > MAX_SIDE or w > MAX_SIDE:
         return None
     return img
+
+
+
+def _fix_polarity(mask: np.ndarray) -> np.ndarray:
+    """Cards are what differs from the desk, and the desk is what the photo's
+    edge mostly shows: when the edge is mostly marked, the mask is turned
+    round so the desk is unmarked."""
+    edge = np.concatenate([mask[0, :], mask[-1, :], mask[:, 0], mask[:, -1]])
+    if np.count_nonzero(edge) * 2 > edge.size:
+        return cv2.bitwise_not(mask)
+    return mask
+
+
+def _masks(gray: np.ndarray) -> list:
+    """(name, mask) pairs, each marking what may be cards."""
+    out = []
+    blur = cv2.GaussianBlur(gray, (5, 5), 0)
+    _t, otsu = cv2.threshold(blur, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
+    out.append(("otsu", _fix_polarity(otsu)))
+    for level in (80, 120, 160, 200):
+        _t, m = cv2.threshold(blur, level, 255, cv2.THRESH_BINARY)
+        out.append((f"level{level}", _fix_polarity(m)))
+    # Closed edges: outlines of things, whatever their brightness. The desk
+    # is what a flood from the photo's edge reaches; the rest is kept.
+    for lo, hi in ((30, 90), (60, 160)):
+        edges = cv2.Canny(blur, lo, hi)
+        edges = cv2.morphologyEx(edges, cv2.MORPH_CLOSE, cv2.getStructuringElement(cv2.MORPH_RECT, (5, 5)))
+        h, w = edges.shape
+        padded = cv2.copyMakeBorder(edges, 1, 1, 1, 1, cv2.BORDER_CONSTANT, value=0)
+        flood = padded.copy()
+        fill_mask = np.zeros((h + 4, w + 4), np.uint8)
+        cv2.floodFill(flood, fill_mask, (0, 0), 128)
+        inside = (flood[1:-1, 1:-1] != 128).astype(np.uint8) * 255
+        out.append((f"edges{lo}", inside))
+    cleaned = []
+    kernel = cv2.getStructuringElement(cv2.MORPH_RECT, (3, 3))
+    for name, m in out:
+        # A thin opening parts cards that lie close; it removes lines and
+        # specks, never a card.
+        cleaned.append((name, cv2.morphologyEx(m, cv2.MORPH_OPEN, kernel)))
+    return cleaned
+
+
+def _rect_corners(rect, w: int, h: int) -> list:
+    pts = cv2.boxPoints(rect)
+    return [[round(float(x) / w, 5), round(float(y) / h, 5)] for x, y in pts]
+
+
+def _quad(contour: np.ndarray, w: int, h: int):
+    """The outline's own four corners when it simplifies to four points
+    (a card seen at a slant is not a rectangle in the photo), else None."""
+    hull = cv2.convexHull(contour)
+    peri = cv2.arcLength(hull, True)
+    for eps in (0.01, 0.02, 0.03, 0.05):
+        approx = cv2.approxPolyDP(hull, eps * peri, True)
+        if len(approx) == 4:
+            return [[round(float(p[0][0]) / w, 5), round(float(p[0][1]) / h, 5)] for p in approx]
+    return None
+
+
+def _edge_run(contour: np.ndarray, w: int, h: int) -> float:
+    """Share of the outline's length lying on the photo's border: about 0
+    for a card that only touches it, a whole cut side for a card the
+    photo's edge cuts."""
+    pts = contour.reshape(-1, 2).astype(np.float64)
+    if len(pts) < 2:
+        return 0.0
+    nxt = np.roll(pts, -1, axis=0)
+    seg = np.hypot(*(nxt - pts).T)
+    total = float(seg.sum())
+    if total <= 0:
+        return 0.0
+    on = 0.0
+    for axis, limit, low in ((0, 1, True), (0, w - 2, False), (1, 1, True), (1, h - 2, False)):
+        a = pts[:, axis] <= limit if low else pts[:, axis] >= limit
+        b = nxt[:, axis] <= limit if low else nxt[:, axis] >= limit
+        on += float(seg[a & b].sum())
+    return min(1.0, on / total)
+
+
+def find_candidates(img: np.ndarray) -> dict:
+    """Outlines that may be cards, from several masks, and a detail grid.
+    Plain picture processing; the app chooses the cards (find-quads.ts)."""
+    ph, pw = img.shape[:2]
+    scale = min(1.0, FIND_SIDE / max(ph, pw))
+    small = cv2.resize(img, (max(1, round(pw * scale)), max(1, round(ph * scale))), interpolation=cv2.INTER_AREA) if scale < 1 else img
+    gray = cv2.cvtColor(small, cv2.COLOR_BGR2GRAY)
+    h, w = gray.shape
+    total = float(w * h)
+    finds = []
+    for name, mask in _masks(gray):
+        contours, _hier = cv2.findContours(mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+        for c in contours:
+            area = cv2.contourArea(c)
+            if area < MIN_FIND_AREA * total:
+                continue
+            rect = cv2.minAreaRect(c)
+            (rw, rh) = rect[1]
+            if rw < 2 or rh < 2:
+                continue
+            x, y, bw, bh = cv2.boundingRect(c)
+            finds.append({
+                "mask": name,
+                "corners": _rect_corners(rect, w, h),
+                "quad": _quad(c, w, h),
+                "area": round(rw * rh / total, 5),
+                "fill": round(min(1.0, area / (rw * rh)), 4),
+                "ratio": round(min(rw, rh) / max(rw, rh), 4),
+                "edge": bool(x <= 1 or y <= 1 or x + bw >= w - 1 or y + bh >= h - 1),
+                "edgeRun": round(_edge_run(c, w, h), 4),
+            })
+    finds.sort(key=lambda f: -f["area"])
+    # Fine detail per cell: mean strength of the Laplacian (print has much,
+    # a plain desk little), 0 to 255.
+    lap = np.abs(cv2.Laplacian(gray, cv2.CV_32F, ksize=3))
+    cell = max(w, h) / GRID_CELLS
+    cols = max(1, round(w / cell))
+    rows = max(1, round(h / cell))
+    grid = cv2.resize(lap, (cols, rows), interpolation=cv2.INTER_AREA)
+    cells = [int(v) for v in np.clip(np.rint(grid), 0, 255).astype(np.uint8).reshape(-1)]
+    return {"width": int(pw), "height": int(ph), "finds": finds[:MAX_FINDS], "grid": {"cols": int(cols), "rows": int(rows), "cells": cells}}
+
+
+def warp(img: np.ndarray, corners: object):
+    """The card inside four corners (photo fractions: top left, top right,
+    bottom right, bottom left), made straight. None when the corners are bad."""
+    if not isinstance(corners, list) or len(corners) != 4:
+        return None
+    ph, pw = img.shape[:2]
+    pts = []
+    for p in corners:
+        if not isinstance(p, list) or len(p) != 2 or not all(isinstance(v, (int, float)) and not isinstance(v, bool) for v in p):
+            return None
+        x, y = float(p[0]), float(p[1])
+        if not (-0.5 <= x <= 1.5 and -0.5 <= y <= 1.5):
+            return None
+        pts.append([x * pw, y * ph])
+    src = np.array(pts, dtype=np.float32)
+    top = np.linalg.norm(src[1] - src[0])
+    bottom = np.linalg.norm(src[2] - src[3])
+    left = np.linalg.norm(src[3] - src[0])
+    right = np.linalg.norm(src[2] - src[1])
+    ow, oh = max(top, bottom), max(left, right)
+    if ow < 8 or oh < 8:
+        return None
+    scale = min(WARP_MAX_SCALE, WARP_SIDE / max(ow, oh))
+    tw, th = max(1, round(ow * scale)), max(1, round(oh * scale))
+    dst = np.array([[0, 0], [tw - 1, 0], [tw - 1, th - 1], [0, th - 1]], dtype=np.float32)
+    m = cv2.getPerspectiveTransform(src, dst)
+    return cv2.warpPerspective(img, m, (tw, th), flags=cv2.INTER_AREA if scale < 1 else cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE)
 
 
 def _answer(obj: dict) -> None:
@@ -194,9 +371,27 @@ def serve() -> None:
             job_id = job.get("id") if isinstance(job, dict) else None
             if not isinstance(job_id, int) or isinstance(job_id, bool):
                 raise ValueError("bad id")
+            op = job.get("op", "read")
+            if op not in ("read", "find", "warp"):
+                _answer({"id": job_id, "error": "bad_op"})
+                continue
             img = _load(job.get("image"), job_dir)
             if img is None:
                 _answer({"id": job_id, "error": "bad_image"})
+                continue
+            if op == "find":
+                _answer({"id": job_id, **find_candidates(img)})
+                continue
+            if op == "warp":
+                out = _job_path(job.get("out"), job_dir)
+                if out is None or out.exists():
+                    _answer({"id": job_id, "error": "bad_out"})
+                    continue
+                card = warp(img, job.get("corners"))
+                if card is None or not cv2.imwrite(str(out), card):
+                    _answer({"id": job_id, "error": "bad_corners"})
+                    continue
+                _answer({"id": job_id, "width": int(card.shape[1]), "height": int(card.shape[0])})
                 continue
             lines = read(engine, img)
             _answer({"id": job_id, "width": int(img.shape[1]), "height": int(img.shape[0]), "lines": lines})
