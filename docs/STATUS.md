@@ -1,5 +1,11 @@
 # Status
 
+## Reading rebuild: standing rule for owner scans (2026-12-08, task 2)
+- Every owner scan is copied into the bench before any fix is made for it (PLAN "Split").
+- Cards of a kind not seen before go to `owner-exam` (nobody reads its text or tunes on it).
+- Repeats of known cards go to `owner-live` tune.
+- Entries with `needsTruth: true` are skipped by `bench:all` until their answers are typed in, and the run prints how many were skipped.
+
 ## Reading rebuild: where the run stopped (2026-12-07)
 - Task 1 done (commits 506b034, 0ee9110, b15bdbe). Before table in /agent/reading-bench/results/before.txt.
 - Next: Task 2 (Haiku), then Task 3 (Opus, filing guard, then go-live A). Then Milestones 1 to 4 as in docs/PLAN.md.

@@ -23,7 +23,7 @@ const SETS: { name: string; dir: string | null }[] = [
   { name: "owner-exam", dir: path.join(ROOT, "owner-exam") },
 ];
 
-type BenchJson = { networkCalls: number; splits: { name: string; stats: SplitStats }[] };
+type BenchJson = { networkCalls: number; skipped?: number; splits: { name: string; stats: SplitStats }[] };
 
 function runBench(setDir: string | null, out: string, verbose: boolean): Promise<void> {
   const args = ["tsx", "scripts/reading-bench.ts", "--out", out, ...(setDir ? ["--dir", setDir] : [])];
@@ -51,6 +51,7 @@ async function main() {
 
   const tmp = await mkdtemp(path.join(os.tmpdir(), "crd-scoreboard-"));
   const rows: TableRow[] = [];
+  let skippedTotal = 0;
   const started = Date.now();
   try {
     for (const set of SETS) {
@@ -62,6 +63,7 @@ async function main() {
       const out = path.join(tmp, `${set.name}.json`);
       await runBench(set.dir, out, verbose);
       const json = JSON.parse(await readFile(out, "utf8")) as BenchJson;
+      skippedTotal += json.skipped ?? 0;
       if (json.networkCalls > 0) throw new Error(`${set.name}: ${json.networkCalls} network calls`);
       for (const sp of json.splits) rows.push({ set: set.name, split: sp.name, stats: sp.stats });
       console.error(`${set.name} done in ${Math.round((Date.now() - t0) / 1000)} s`);
@@ -72,6 +74,7 @@ async function main() {
 
   const totals = safetyTotals(rows);
   console.log(formatTable(rows));
+  console.log(`\nneeds truth, not scored (skipped): ${skippedTotal} entries`);
   console.log(`\nSAFETY BAR: ${totals.wrongSure} wrong sure fields, ${totals.wronglyFiled} wrongly filed cards (both must be 0): ${totals.wrongSure === 0 && totals.wronglyFiled === 0 ? "PASS" : "FAIL"}`);
   console.log(`total ${Math.round((Date.now() - started) / 1000)} s`);
   if (outFile) await writeFile(outFile, JSON.stringify({ made: new Date().toISOString(), rows }, null, 2) + "\n");

@@ -22,6 +22,7 @@ import { FreeRecognizer } from "../src/lib/free/recognizer";
 import { findCardShapes } from "../src/lib/free/find-cards";
 import { closeTextReader, getTextReader, type OcrResult, type TextReader } from "../src/lib/free/ocr";
 import { parseBenchArgs, showsCards, wanted } from "../src/lib/free/bench/args";
+import { skipNeedsTruth } from "../src/lib/free/bench/truth";
 import {
   FIELDS, answerInText, checkBar, countFiled, fieldTotals, markCard, matchItems, summarize, sureMarks,
   type Answer, type CardMarks, type Field, type ReadCertainty, type ReadValues, type Summary, type TextHolds,
@@ -49,6 +50,7 @@ const answersSchema = z.object({
     photoCards: z.array(z.number().int().min(0).max(30)).optional(),
     cards: z.array(expectedCard).min(1),
     split: z.enum(["tune", "holdout"]).optional(),
+    needsTruth: z.boolean().optional(),
   })).default([]),
   cards: z.array(z.object({
     id: z.string().min(1),
@@ -57,6 +59,7 @@ const answersSchema = z.object({
     answer: z.object(Object.fromEntries(FIELDS.map((f) => [f, answerValue])) as Record<Field, typeof answerValue>),
     mayBeBlank: z.array(z.enum(FIELDS)).default([]),
     split: z.enum(["tune", "holdout"]).optional(),
+    needsTruth: z.boolean().optional(),
   })),
 });
 
@@ -66,14 +69,18 @@ type BenchCard = {
 };
 type BenchScan = { id: string; split: string; dir: string; photos: string[]; photoCards?: number[]; answers: Answer[] };
 
-async function loadDir(dir: string): Promise<{ cards: BenchCard[]; scans: BenchScan[] }> {
+async function loadDir(dir: string): Promise<{ cards: BenchCard[]; scans: BenchScan[]; skipped: number }> {
   const parsed = answersSchema.parse(JSON.parse(await readFile(path.join(dir, "answers.json"), "utf8")));
+  // Entries with needsTruth wait for their answers: they are skipped and counted.
+  const cardsKept = skipNeedsTruth(parsed.cards);
+  const scansKept = skipNeedsTruth(parsed.scans);
   return {
-    cards: parsed.cards.map((c) => ({
+    skipped: cardsKept.skipped + scansKept.skipped,
+    cards: cardsKept.kept.map((c) => ({
       id: c.id, split: c.split ?? "all", dir, front: c.front, back: c.back,
       answer: c.answer as Answer, mayBeBlank: c.mayBeBlank,
     })),
-    scans: parsed.scans.map((s) => ({ id: s.id, split: s.split ?? "all", dir, photos: s.photos, photoCards: s.photoCards, answers: s.cards.map((c) => c.answer as Answer) })),
+    scans: scansKept.kept.map((s) => ({ id: s.id, split: s.split ?? "all", dir, photos: s.photos, photoCards: s.photoCards, answers: s.cards.map((c) => c.answer as Answer) })),
   };
 }
 
@@ -224,6 +231,8 @@ async function main() {
   const dirs = args.dir ? [path.resolve(args.dir)] : [path.resolve("tests/fixtures/real-cards")];
   if (!args.dir && process.env.READING_BENCH_DIR) dirs.push(path.resolve(process.env.READING_BENCH_DIR));
   const loaded = await Promise.all(dirs.map(loadDir));
+  const skipped = loaded.reduce((n, l) => n + l.skipped, 0);
+  console.error(`needsTruth entries skipped: ${skipped}`);
   const cards = loaded.flatMap((l) => l.cards).filter((c) => wanted(args, c));
   const scans = loaded.flatMap((l) => l.scans).filter((s) => wanted(args, s));
   if (args.showText && cards.some((c) => !showsCards(c.split))) throw new Error("--show-text is not allowed on held back cards");
@@ -328,6 +337,7 @@ async function main() {
   if (outPath) {
     const json = {
       networkCalls,
+      skipped,
       cards: results.filter((r) => showsCards(r.split)),
       scans: scanResults.filter((r) => showsCards(r.split)),
       splits: parts.map((p) => ({ name: p.name, summary: p.summary, sure: p.sure, filed: p.filed, bar: p.bar, fullySure: p.fullySure, stats: p.stats })),
