@@ -247,7 +247,7 @@ describe("many cards: the stored crop is upright", () => {
 });
 
 describe("many cards: each cut-out as a one card photo (review fix 3)", () => {
-  it("cuts along the card's own outline (no neighbour shows) and stands a card lying on its side up", async () => {
+  it("cuts along the card's own outline (no neighbour shows) and stands a card lying on its side up by its trusted turn", async () => {
     // A card lying sideways (top to the left), and a blue card right beside it.
     const c = { x: 250, y: 250, w: 700, h: 500 };
     const base = await tablePhoto({ ...SIDEWAYS, red: "left" });
@@ -260,8 +260,8 @@ describe("many cards: each cut-out as a one card photo (review fix 3)", () => {
       async recognize() {
         return [{
           ...recognizedItemSchema.parse({ kind: "card", confidence: 0.9, player: "Test Player", box: sidewaysBox }),
-          // The text leans to a quarter turn without settling it.
-          fixes: [{ sourceIndex: 0, role: "front", ...fix({ turn: 90, turnTrusted: false }) }],
+          // The text lines settle a quarter turn (plan D7).
+          fixes: [{ sourceIndex: 0, role: "front", ...fix({ turn: 90, turnTrusted: true }) }],
           cuts: { front: { box: sidewaysBox, outline, tilt: 0 } },
         }];
       },
@@ -281,11 +281,17 @@ describe("many cards: each cut-out as a one card photo (review fix 3)", () => {
     expect(red.bottom).toBe(0);
   });
 
-  it("planFix: a quarter turn the text leans to is made when the card lies on its side", () => {
+  it("planFix: the card's shape never makes a turn the text did not settle (plan D7)", () => {
     const lying = { x: 0.1, y: 0.2, w: 0.8, h: 0.6 };
-    expect(planFix(fix({ turn: 270, turnTrusted: false, card: lying, cardTrusted: true }), 1000, 900)?.turn).toBe(270);
-    // Standing card, or a box not trusted: no turn.
+    expect(planFix(fix({ turn: 270, turnTrusted: false, card: lying, cardTrusted: true }), 1000, 900)?.turn ?? 0).toBe(0);
+    expect(planFix(fix({ turn: 270, turnTrusted: true, card: lying, cardTrusted: true }), 1000, 900)?.turn).toBe(270);
     expect(planFix(fix({ turn: 270, turnTrusted: false, card: { x: 0.2, y: 0.1, w: 0.5, h: 0.8 }, cardTrusted: true }), 1000, 900)?.turn ?? 0).toBe(0);
     expect(planFix(fix({ turn: 270, turnTrusted: false, card: lying, cardTrusted: false }), 1000, 900)).toBeNull();
+  });
+
+  it("planFix: a card read cut straight along its corners is stored as the same cut, turned when trusted (plan D6)", () => {
+    const corners: [number, number][] = [[0.1, 0.1], [0.5, 0.12], [0.48, 0.7], [0.08, 0.68]];
+    expect(planFix({ ...fix({ turn: 90, turnTrusted: true, cardTrusted: true }), corners }, 1000, 900)).toEqual({ turn: 90, box: null, corners });
+    expect(planFix({ ...fix({ turn: 90, turnTrusted: false, cardTrusted: true }), corners }, 1000, 900)).toEqual({ turn: 0, box: null, corners });
   });
 });

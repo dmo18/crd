@@ -20,7 +20,7 @@ import sharp from "sharp";
 import { z } from "zod";
 import { FreeRecognizer } from "../src/lib/free/recognizer";
 import { findCardShapes } from "../src/lib/free/find-cards";
-import { closeTextReader, getTextReader, type OcrResult, type TextReader } from "../src/lib/free/ocr";
+import { closeTextReader, getPictureEngine, getTextReader, type OcrResult, type TextReader } from "../src/lib/free/ocr";
 import { parseBenchArgs, showsCards, wanted } from "../src/lib/free/bench/args";
 import { skipNeedsTruth } from "../src/lib/free/bench/truth";
 import {
@@ -262,14 +262,13 @@ async function main() {
     },
   };
   await setupStore();
-  // How many cards the card finder found in each photo (counted as the recognizer asks for it).
-  const foundIn = new Map<Buffer, number>();
-  const findShapes = async (image: Buffer) => {
-    const shapes = await findCardShapes(image);
-    foundIn.set(image, shapes.length);
-    return shapes;
-  };
-  const recognizer: Recognizer = new FreeRecognizer({ reader, findShapes, lookup: async () => null });
+  // How many cards were found in each photo: the pipeline's own record (the
+  // new finder, or the old one where it was the fallback), as the queue runs it.
+  let foundIn: number[] = [];
+  const recognizer: Recognizer = new FreeRecognizer({
+    reader, findShapes: findCardShapes, pictures: getPictureEngine(), lookup: async () => null,
+    onSides: (r) => { foundIn = r.photos.map((p) => p.found); },
+  });
   const linesOf = () => reads.flatMap((r) => (r?.lines ?? []).map((l) => l.text));
   const results: CardResult[] = [];
   for (const c of cards) {
@@ -303,6 +302,7 @@ async function main() {
     // As the scan queue sends them: the stored photos through readForRecognition.
     const photos: RecognitionPhoto[] = [];
     for (const f of sc.photos) photos.push(await viaQueue(path.join(sc.dir, f), "source"));
+    foundIn = [];
     const items = (await recognizer.recognize({ mode: "multi", photos })).filter((i) => i.kind === "card");
     const seconds = (Date.now() - started) / 1000;
     const values = items.map(readValues);
@@ -324,7 +324,7 @@ async function main() {
       id: sc.id, split: sc.split, made: items.length, expected: sc.answers.length,
       missing: match.filter((m) => m == null).length, extra: extras.length,
       extraFiled: extras.filter((i) => i.confidence >= REVIEW_THRESHOLD).length, seconds,
-      found: photos.map((p) => foundIn.get(p.data) ?? 0), photoCards: sc.photoCards ?? null,
+      found: photos.map((_, i) => foundIn[i] ?? 0), photoCards: sc.photoCards ?? null,
     });
   }
   await closeTextReader();

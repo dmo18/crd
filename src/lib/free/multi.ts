@@ -26,24 +26,33 @@ const STAT_WORDS = new Set([
 /** A copyright or printing line: a back's. */
 const COPYRIGHT = /©|\(c\)\s*\d{2}|\bCOPYRIGHT\b|\bPRINTED\s+IN\b|\bLICENSED\b|\bALL\s+RIGHTS\b|\b(?:CORP|INC)\b\.?/i;
 
+/** The signs of a back, by name: what the side choice saw (plan D8, for the reading trace). */
+export type BackSign = "many lines" | "copyright line" | "running text" | "stat table" | "birth and height lines" | "half many lines";
+
+/** Which signs of a back the text read from one card shows (see looksLikeBack). */
+export function backSigns(read: OcrResult | null): BackSign[] {
+  if (!read) return [];
+  const lines = read.lines.map((l) => l.text).filter((t) => (t.match(/[\p{L}\p{N}]/gu) ?? []).length >= 3);
+  const out: BackSign[] = [];
+  if (lines.length >= BACK_LINES) out.push("many lines");
+  const all = lines.join("\n");
+  if (COPYRIGHT.test(all)) out.push("copyright line");
+  if (lines.some((t) => t.split(/\s+/).filter((w) => /^[a-z]{2,}[,.;]?$/.test(w)).length >= 4)) out.push("running text");
+  if (lines.some((t) => t.toUpperCase().split(/\s+/).filter((w) => STAT_WORDS.has(w)).length >= 3)) out.push("stat table");
+  if (/\b(?:HEIGHT|WEIGHT|BORN|BIRTHPLACE|HOMETOWN|COLLEGE|DRAFTED|ACQ|HT|WT|BATS|THROWS|SHOOTS)\b|\bDATE\s+OF\s+BIRTH\b/i.test(all)) out.push("birth and height lines");
+  if (lines.length >= BACK_LINES / 2) out.push("half many lines");
+  return out;
+}
+
 /**
  * Whether the text read from one card is its back. A back shows several of:
  * a copyright or printing line, running text (a short life story), a stat
  * table heading, height, weight, birth or school lines. A front shows a name,
- * a team and a logo, rarely more.
+ * a team and a logo, rarely more. So much text is a back whatever it says.
  */
 export function looksLikeBack(read: OcrResult | null): boolean {
-  if (!read) return false;
-  const lines = read.lines.map((l) => l.text).filter((t) => (t.match(/[\p{L}\p{N}]/gu) ?? []).length >= 3);
-  if (lines.length >= BACK_LINES) return true;
-  let signs = 0;
-  const all = lines.join("\n");
-  if (COPYRIGHT.test(all)) signs++;
-  if (lines.some((t) => t.split(/\s+/).filter((w) => /^[a-z]{2,}[,.;]?$/.test(w)).length >= 4)) signs++;
-  if (lines.some((t) => t.toUpperCase().split(/\s+/).filter((w) => STAT_WORDS.has(w)).length >= 3)) signs++;
-  if (/\b(?:HEIGHT|WEIGHT|BORN|BIRTHPLACE|HOMETOWN|COLLEGE|DRAFTED|ACQ|HT|WT|BATS|THROWS|SHOOTS)\b|\bDATE\s+OF\s+BIRTH\b/i.test(all)) signs++;
-  if (lines.length >= BACK_LINES / 2) signs++;
-  return signs >= BACK_SIGNS;
+  const signs = backSigns(read);
+  return signs.includes("many lines") || signs.length >= BACK_SIGNS;
 }
 
 /** One card found in one photo of the scan, as read on its own. */
@@ -137,6 +146,9 @@ export function pairScore(front: SideRead, back: SideRead, parsed?: Parsed): num
   return score >= 1 ? score : 0;
 }
 
+/** A glued name's surname has at least this many letters. */
+const GLUED_REST = 4;
+
 /** A front word this long at least may be the end or the start of a surname whose other part was lost. */
 const NAME_PART = 5;
 
@@ -151,6 +163,15 @@ function backSurnames(read: OcrResult | null, b: ParsedCard): string[] {
   const out = new Set<string>();
   for (const l of read?.lines ?? []) {
     const ws = l.text.trim().split(/\s+/);
+    // A name read without its space ("TIMHARDAWAY", owner scan 8; "GREGHARRIS",
+    // scan 15): one word of capitals that starts with a common given name; the
+    // rest, of GLUED_REST letters or more, is the surname. Two ways to split it
+    // give two surnames, and the back then names no one surely.
+    if (ws.length === 1 && /^\p{Lu}{6,}$/u.test(ws[0]!)) {
+      const w = ws[0]!.toLowerCase();
+      for (let k = 2; k <= w.length - GLUED_REST; k++) if (GIVEN_NAMES.has(w.slice(0, k))) out.add(key(w.slice(k)));
+      continue;
+    }
     if (ws.length < 2 || ws.length > 3 || !ws.every((w) => /^\p{Lu}[\p{L}'.-]*$/u.test(w))) continue;
     if (!GIVEN_NAMES.has(ws[0].toLowerCase())) continue;
     out.add(key(ws[ws.length - 1]));
@@ -234,11 +255,19 @@ export function pairSides(sides: SideRead[]): [number, number][] {
   return pairs.sort((x, y) => x[0] - y[0]);
 }
 
-/** Words that tell one card side from another: words of 4 letters or more, and numbers of 3 digits or more (stat lines). */
+/**
+ * Words that tell one card side from another: words of 4 letters or more,
+ * and numbers of 3 digits or more (stat lines). A line of two or three words
+ * of letters (a name line) also counts written together, as the reader often
+ * reads a name in large letters without its space ("BOBMILACKI" and "BOB
+ * MILACKI" on two photos of one front, owner scan 8; "GREGHARRIS", scan 15).
+ */
 function sideWords(read: OcrResult | null): Set<string> {
   const out = new Set<string>();
   for (const l of read?.lines ?? []) {
     for (const m of l.text.matchAll(/[\p{L}]{4,}|\d[\d.]{2,}/gu)) out.add(/\d/.test(m[0]) ? m[0].replace(/\.$/, "") : key(m[0]));
+    const words = l.text.trim().split(/\s+/);
+    if (words.length >= 2 && words.length <= 3 && words.every((w) => /^\p{L}+$/u.test(w))) out.add(key(words.join("")));
   }
   return out;
 }
@@ -312,6 +341,15 @@ export function repeatedSides(sides: SideRead[]): Map<number, number> {
     else out.set(i, k);
   }
   return out;
+}
+
+/**
+ * One card scan (plan D8): front or back is chosen from the text, never from
+ * the order of the photos. The photos are swapped when the one sent as the
+ * front reads as a back and the one sent as the back does not.
+ */
+export function swapSides(front: OcrResult | null, back: OcrResult | null): boolean {
+  return front != null && back != null && looksLikeBack(front) && !looksLikeBack(back);
 }
 
 /** One card scan: the share of the front's words the second photo must show too to be the front again. */

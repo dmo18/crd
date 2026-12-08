@@ -25,11 +25,12 @@ import {
 } from "@/lib/recognition/types";
 import { cardTilt, findCardShapes, type CardShape } from "./find-cards";
 import { keyCardsFor, matchKeyCard, normalizeBrand, normalizeName, type KeyCard } from "./key-cards";
-import { getTextReader, ReaderDownError, type OcrResult, type ReadOptions, type TextReader } from "./ocr";
+import { getPictureEngine, getTextReader, ReaderDownError, type OcrResult, type PictureEngine, type ReadOptions, type TextReader } from "./ocr";
 import { parseCardText, parseProductText, teamFromList, type ParsedCard } from "./parse";
 import { lookupPlayer, type PlayerFacts } from "./wikidata";
 import { frontTwice, looksLikeBack, ONE_SIDE_NOTE, pairSides, repeatedSides, type SideRead } from "./multi";
 import { CUT_BLANK, cutOutCard, maskCard, untilt, type CardCut } from "./cut-out";
+import { hasPrint, readSides, type SideRecord, type SidesResult } from "./pipeline";
 
 /** The details a back's read gives on its own. */
 const BACK_FIELDS = ["year", "brand", "setName", "cardNumber", "player", "team", "sport"] as const;
@@ -74,6 +75,14 @@ export type FreeDeps = {
   catalogTimeMs?: number;
   /** Milliseconds now; tests pass a fake clock. */
   clock?: () => number;
+  /**
+   * The worker's card finder and straight cut (plan D5, D6). Left out: the
+   * shared worker when the reader is the shared one too; with a reader of
+   * their own (tests) the old finder path, unless given. Null: the old path.
+   */
+  pictures?: PictureEngine | null;
+  /** Gets each scan's pipeline record (the reading trace and the bench). */
+  onSides?: (result: SidesResult) => void;
 };
 
 type CropSide = { photo: number; box: Box | null; text: OcrResult | null; cut?: CardCut };
@@ -101,6 +110,9 @@ function withCropTurns(card: ReadCard, own: CropSide, pairedBack?: CropSide): vo
   if (fixes.length) card.item.fixes = fixes;
   if (cuts.front || cuts.back) card.item.cuts = cuts;
 }
+
+/** A card side found in a photo, as read, with how it was cut. */
+type FoundSide = SideRead & { box: Box | null; cut?: CardCut; asBack?: boolean; weak?: boolean };
 
 /** A card's short side over its long side lies between these. */
 const CARD_ASPECT = [0.5, 0.9] as const;
@@ -327,6 +339,8 @@ export class FreeRecognizer implements Recognizer {
   private readonly catalog: Catalog | undefined;
   private readonly catalogTimeMs: number;
   private readonly clock: () => number;
+  private readonly pictures: PictureEngine | null;
+  private readonly onSides: FreeDeps["onSides"];
 
   constructor(deps: FreeDeps = {}) {
     this.reader = deps.reader ?? getTextReader();
@@ -339,6 +353,22 @@ export class FreeRecognizer implements Recognizer {
     this.catalog = deps.catalog;
     this.catalogTimeMs = deps.catalogTimeMs ?? CATALOG_TIME_MS;
     this.clock = deps.clock ?? Date.now;
+    this.pictures = deps.pictures !== undefined ? deps.pictures : deps.reader || deps.findBoxes || deps.findShapes ? null : getPictureEngine();
+    this.onSides = deps.onSides;
+  }
+
+  /** The pipeline (pipeline.ts) over this recognizer's reader, finders and clock. */
+  private async sides(photos: RecognitionPhoto[], mode: "single" | "multi", pictures: PictureEngine): Promise<SidesResult> {
+    const result = await readSides(photos, mode, {
+      read: (image, options) => this.read(image, options),
+      pictures,
+      findShapes: this.findShapes,
+      tilt: this.tilt,
+      clock: this.clock,
+      fatal: (err) => err instanceof RecognitionError,
+    });
+    this.onSides?.(result);
+    return result;
   }
 
   async recognize(request: RecognitionRequest): Promise<RecognizedItem[]> {
@@ -422,6 +452,7 @@ export class FreeRecognizer implements Recognizer {
   }
 
   private async single(photos: RecognitionPhoto[]): Promise<ReadCard> {
+    if (this.pictures) return this.singleCut(photos, this.pictures);
     const front = photos.find((p) => p.role === "front") ?? photos[0];
     const back = photos.find((p) => p.role === "back");
     const frontText = await this.read(front.data, { oneCard: true });
@@ -439,6 +470,42 @@ export class FreeRecognizer implements Recognizer {
   }
 
   /**
+   * One card scan through the pipeline: each photo's one card cut out
+   * straight (or the whole photo), read with the passes of plan D9; front and
+   * back chosen from the text, the photos swapped when the front photo reads
+   * as the back (plan D8). The front twice rule as before.
+   */
+  private async singleCut(photos: RecognitionPhoto[], pictures: PictureEngine): Promise<ReadCard> {
+    const frontPhoto = photos.find((p) => p.role === "front") ?? photos[0];
+    const backPhoto = photos.find((p) => p.role === "back");
+    const result = await this.sides(photos.filter((p) => p === frontPhoto || p === backPhoto), "single", pictures);
+    // Sides come back in the order of the photos given; their `photo` index is into that list.
+    const given = photos.filter((p) => p === frontPhoto || p === backPhoto);
+    let front = result.sides.find((s) => s.sentAs === "front") ?? null;
+    let back = result.sides.find((s) => s.sentAs === "back") ?? null;
+    if (result.swapped) [front, back] = [back, front];
+    const frontText = front?.text ?? null;
+    const backText = back?.text ?? null;
+    const twice = frontTwice(frontText, backText);
+    const card = await this.cardFromText(frontText, twice ? null : backText, { sourceIndex: 0, box: null }, { frontTwice: twice });
+    const fixes: PhotoFix[] = [];
+    const fixOf = (side: SideRecord | null, role: "front" | "back") => {
+      const fix = side?.text?.fix;
+      if (!side || !fix) return;
+      const sourceIndex = photos.indexOf(given[side.photo]!);
+      // A card cut straight: the stored picture is the same cut (plan D6), so the fix carries its corners.
+      fixes.push(side.corners
+        ? { ...fix, card: side.box, cardTrusted: true, lines: [], corners: side.corners, sourceIndex, role }
+        : { ...fix, sourceIndex, role });
+    };
+    fixOf(front, "front");
+    fixOf(back, "back");
+    if (fixes.length) card.item.fixes = fixes;
+    if (result.swapped) card.item.swapped = true;
+    return card;
+  }
+
+  /**
    * Many cards in one or more photos (12R.7). Each card found is cut out
    * along its own outline (the rest of the photo blanked, so no text of a
    * neighbouring card can reach it), turned upright and read on its own like
@@ -449,7 +516,16 @@ export class FreeRecognizer implements Recognizer {
    * the owner with a note; a back alone counts only with a name on it.
    */
   private async multi(photos: RecognitionPhoto[]): Promise<ReadCard[]> {
-    const sides: (SideRead & { box: Box | null; cut?: CardCut; asBack?: boolean })[] = [];
+    if (!this.pictures) return this.cardsOf(photos, await this.oldSides(photos));
+    const result = await this.sides(photos, "multi", this.pictures);
+    return this.cardsOf(photos, result.sides.map((s): FoundSide => ({
+      photo: s.photo, box: s.box, text: s.text, back: s.back, cut: s.cut, asBack: s.askedBack, weak: s.foundBy === "weak",
+    })));
+  }
+
+  /** Many cards, the old way (no picture worker given): the old finder, its cut-outs, each read on its own. */
+  private async oldSides(photos: RecognitionPhoto[]): Promise<FoundSide[]> {
+    const sides: FoundSide[] = [];
     for (const [index, photo] of photos.entries()) {
       let shapes: CardShape[] = [];
       try {
@@ -477,6 +553,11 @@ export class FreeRecognizer implements Recognizer {
         sides.push({ photo: index, box: shape.box, text, back: back || looksLikeBack(text), cut, asBack: back });
       }
     }
+    return sides;
+  }
+
+  /** The cards of a many-cards scan from its sides as read: repeats left out, fronts and backs paired. */
+  private async cardsOf(photos: RecognitionPhoto[], sides: FoundSide[]): Promise<ReadCard[]> {
 
     // Not a card, or a card already seen: a find with no print read on it
     // at all that is not card shaped or lies at the photo's edge (a piece of
@@ -485,8 +566,10 @@ export class FreeRecognizer implements Recognizer {
     // failed stays, as unread.
     const skip = new Set<number>();
     sides.forEach((s, i) => {
-      if (s.box === null || s.text === null || s.text.lines.some((l) => (l.text.match(/[\p{L}\p{N}]/gu) ?? []).length >= 3)) return;
-      if (!cardShaped(s.box, photos[s.photo])) skip.add(i);
+      if (s.box === null || hasPrint(s.text)) return;
+      // A weak find (a print patch, plan D5) is kept only when print is read on it.
+      if (s.weak) skip.add(i);
+      else if (s.text !== null && !cardShaped(s.box, photos[s.photo])) skip.add(i);
     });
     const found = sides.map((s, i) => ({ s, i })).filter((x) => x.s.box !== null && !skip.has(x.i));
     for (const [again] of repeatedSides(found.map((x) => x.s))) skip.add(found[again].i);
@@ -506,7 +589,8 @@ export class FreeRecognizer implements Recognizer {
     // detail the first one gave, the same, and more.
     for (const [, b] of pairs) {
       const back = sides[b];
-      if (!back.cut) continue;
+      // A card cut straight by the worker was already read at full size.
+      if (!back.cut || back.cut.corners) continue;
       try {
         const png = await cutOutCard(photos[back.photo].data, back.cut);
         const again = await this.read(await forReading(png), { back: true });

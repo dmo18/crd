@@ -2,8 +2,9 @@ import fs from "node:fs";
 import path from "node:path";
 import sharp from "sharp";
 import type { RecognitionPhoto } from "@/lib/recognition/types";
-import type { OcrResult, TextReader } from "@/lib/free/ocr";
+import type { OcrResult, PictureEngine, TextReader } from "@/lib/free/ocr";
 import type { CardShape } from "@/lib/free/find-cards";
+import { FinderRawSchema, type FinderRaw } from "@/lib/free/find-quads";
 
 /**
  * Card photo fixtures and their recorded text. The recording lets parsing
@@ -16,7 +17,8 @@ import type { CardShape } from "@/lib/free/find-cards";
 const DIR = path.join(process.cwd(), "tests", "fixtures", "cards");
 
 export type CardFixture = { name: string; front: string; back: string; recording: string; frontSize: [number, number]; backSize: [number, number] };
-export type RecordedOcr = { front: OcrResult; back: OcrResult };
+/** `reads`: every read in the order made (the pipeline reads each photo whole, then its cut card), for the replay. */
+export type RecordedOcr = { front: OcrResult; back: OcrResult; reads?: OcrResult[] };
 
 export const GRIFFEY: CardFixture = {
   name: "griffey-1990-topps",
@@ -91,7 +93,11 @@ export function recordedRealCard(id: RealCard): RecordedOcr {
  */
 export const MULTI_PHOTOS = [path.join(REAL_DIR, "multi-fronts.jpg"), path.join(REAL_DIR, "multi-backs.jpg")] as const;
 export const MULTI_RECORDING = path.join(REAL_DIR, "multi.ocr.json");
-export type MultiRecording = { shapes: CardShape[][]; reads: OcrResult[] };
+export type MultiRecording = {
+  shapes: CardShape[][]; reads: OcrResult[];
+  /** Recorded through the pipeline (task 6): the cards found in each photo; `shapes` is then empty. */
+  found?: number[];
+};
 
 export async function multiPhotos(): Promise<RecognitionPhoto[]> {
   const out: RecognitionPhoto[] = [];
@@ -162,4 +168,34 @@ export async function liveManyPhotos(): Promise<RecognitionPhoto[]> {
 
 export function recordedLiveMany(): MultiRecording {
   return JSON.parse(fs.readFileSync(LIVE_MANY_RECORDING, "utf8")) as MultiRecording;
+}
+
+/** The card finder's recorded candidates for one photo of the owner's scans (tests/fixtures/finder, task 5). */
+export function recordedFinder(name: string): FinderRaw {
+  const file = path.join(process.cwd(), "tests", "fixtures", "finder", `${name}.json`);
+  return FinderRawSchema.parse((JSON.parse(fs.readFileSync(file, "utf8")) as { raw: unknown }).raw);
+}
+
+/** The finder fixture names of a live scan's photos, in the order sent. */
+export function liveFinderNames(id: LiveSingle | LiveNewSingle | "live8"): string[] {
+  const n = id.replace("live", "scan");
+  return id === "live8" ? [0, 1, 2].map((i) => `${n}-${i}-source`) : [`${n}-0-front`, `${n}-1-back`];
+}
+
+/**
+ * The worker's picture jobs replayed: each find answers with the next
+ * recorded candidates, each cut with a small grey picture (the replayed
+ * reader does not look at it). No Python.
+ */
+export function replayPictures(raws: FinderRaw[]): PictureEngine & { cuts: [number, number][][] } {
+  let n = 0;
+  const cuts: [number, number][][] = [];
+  return {
+    cuts,
+    async find() { return raws[n++] ?? { width: 100, height: 100, finds: [], grid: { cols: 1, rows: 1, cells: [0] } }; },
+    async warp(_png, corners) {
+      cuts.push(corners);
+      return sharp({ create: { width: 250, height: 350, channels: 3, background: "#808080" } }).png().toBuffer();
+    },
+  };
 }

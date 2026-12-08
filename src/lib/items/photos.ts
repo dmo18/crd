@@ -57,7 +57,7 @@ export async function editPhoto(input: { itemId: number; imageId: number; edit: 
  * untouched photo as the original). Works on a scan's photo before it
  * belongs to an item.
  */
-export async function fixPhoto(row: ImageRow, fix: { turn: Turn; box: Box | null }, db: Db = getDb()): Promise<PhotoResult> {
+export async function fixPhoto(row: ImageRow, fix: { turn: Turn; box: Box | null; corners?: [number, number][] }, db: Db = getDb()): Promise<PhotoResult> {
   // The untouched photo is kept in the archive form, not as a full size JPEG (review fix 7).
   return changePhoto(row, db, (edge) => writeFixed(row, fix, edge), { archiveOriginal: true });
 }

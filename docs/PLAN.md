@@ -2555,6 +2555,21 @@ D6. Each card is cut out along its rectangle and made straight by the worker
 scans use the same step: one card found means it is cut; none found means
 the whole photo is the card (a card that fills the photo).
 
+D6a (coordinator, 2026-12-08, after the first task 6 bench; departs from D6
+for ONE CARD scans only). Evidence: with every one card side read only from
+its straight cut, right fields fell against task5.json on four sets
+(default 59 to 52, web tune 47 to 46, web holdout 39 to 37, web-phone holdout
+37 to 34), while zero wrong sure and zero wrongly filed held and owner-live
+tune rose (73 to 75, scan 13 found 5 and 5). So a one card scan keeps
+reading the whole photo exactly as before, as the proven base. The straight
+cut and the strip passes only add lines: a line is added where the base read
+has none, or replaces a base line only with more letters at the same or
+higher confidence. Turn (D7), side (D8), the swap, the time budget and the
+trace stay. Many cards scans use the finder and the cut fully. The cut keeps
+a margin of 3 percent of the card's long side on every side (clipped to the
+photo), so print along the card's edge is never cut (scan 10's back lost its
+edge copyright line).
+
 D7. Turn: the phone's turn and the card's shape are never trusted. The turn
 comes from the direction the text lines run, weighted by letters read (the
 existing `turnWithTrust`), on the cut out card. The turned read must then

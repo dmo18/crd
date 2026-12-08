@@ -83,7 +83,7 @@ async function fixScanPhotos(db: Db, rows: ImageRow[], item: RecognizedItem): Pr
       if (!plan) { note(row); continue; }
       const result = await fixPhoto(row, plan, db);
       if (!result.ok) log.warn("photo_fix_skipped", { scanId: row.scanId, imageId: row.id });
-      if (!result.ok || !plan.box) note(row);
+      if (!result.ok || (!plan.box && !plan.corners)) note(row);
       else cut.add(row.id);
     } catch (err) {
       log.warn("photo_fix_failed", { scanId: row.scanId, error: errorKind(err) });
@@ -200,6 +200,13 @@ export async function processScan(scanId: number, deps: ProcessDeps = {}): Promi
         // Not filtered by liveItem: the item was made a moment ago in this transaction.
         const only = tx.select({ id: items.id }).from(items).where(eq(items.scanId, scanId)).get();
         if (only) tx.update(images).set({ itemId: only.id }).where(eq(images.scanId, scanId)).run();
+        // The photo sent as the front showed the back, and the other the front (plan D8): their roles are swapped.
+        const front = photoRows.find((r) => r.role === "front");
+        const back = photoRows.find((r) => r.role === "back");
+        if (recognized[0]!.swapped && front && back) {
+          tx.update(images).set({ role: "back" }).where(eq(images.id, front.id)).run();
+          tx.update(images).set({ role: "front" }).where(eq(images.id, back.id)).run();
+        }
       }
       tx.update(scans).set({ status: "done", itemCount: recognized.length, recognizer: recognizer.name, finishedAt: at, error: null })
         .where(eq(scans.id, scanId)).run();

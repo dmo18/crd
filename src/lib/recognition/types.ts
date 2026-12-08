@@ -184,6 +184,12 @@ export type ReadFix = {
   card: Box | null;
   cardTrusted: boolean;
   lines: Box[];
+  /**
+   * The card's four corners in the photo (fractions, top left first,
+   * clockwise) when the card was cut out straight along them (plan D6). The
+   * stored picture is then the same straight cut, turned by `turn`.
+   */
+  corners?: [number, number][];
 };
 
 /**
@@ -200,7 +206,11 @@ export type PhotoFix = ReadFix & { sourceIndex: number; role: "front" | "back" }
  * picture that was read. Like `fixes`, never part of the zod schema.
  */
 export type CardCuts = { front?: CardCutRecord; back?: CardCutRecord };
-export type CardCutRecord = { box: Box; outline: [number, number][]; tilt: number };
+export type CardCutRecord = {
+  box: Box; outline: [number, number][]; tilt: number;
+  /** Set when the card was cut out straight along these four corners by the worker (plan D6); then box, outline and tilt only describe it. */
+  corners?: [number, number][];
+};
 
 export type RecognizedItem = z.infer<typeof recognizedItemSchema> & {
   catalog?: RecognizedCatalog; evidence?: ReadEvidence; backPhoto?: BackPhoto; fixes?: PhotoFix[]; cuts?: CardCuts;
@@ -209,6 +219,8 @@ export type RecognizedItem = z.infer<typeof recognizedItemSchema> & {
    * "back" for a card read from its back alone. Like `cuts`, never part of the zod schema.
    */
   cropSide?: "front" | "back";
+  /** One card scan: the photo sent as the front is the card's back and the other its front (plan D8). Never part of the zod schema. */
+  swapped?: boolean;
 };
 export type RecognizedItemInput = z.input<typeof recognizedItemSchema>;
 

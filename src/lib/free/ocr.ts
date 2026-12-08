@@ -4,7 +4,7 @@ import { z } from "zod";
 import type { Box, ReadFix } from "@/lib/recognition/types";
 import { cornerBoxes, cropBox, findCard, joinSpacedLetters, keepCornerLine, mapBox, overlapShare, spacedBands, toView } from "./card-picture";
 import { findSingleCard } from "./find-cards";
-import { ReaderDownError, WorkerClient, type OcrEngine, type ReaderStatus, type WorkerLine, type WorkerRead } from "./ocr-worker";
+import { ReaderDownError, WorkerClient, type OcrEngine, type PictureEngine, type ReaderStatus, type WorkerLine, type WorkerRead } from "./ocr-worker";
 
 /**
  * Reads printed text from card photos on the server, fully offline, with
@@ -28,6 +28,25 @@ export type OcrLine = {
   text: string; confidence: number; box: Box; source?: OcrSource;
   /** The same text was read again, alone, by a second read of its spot (a corner re-read): two reads agree. */
   twice?: boolean;
+  /** Which reading pass read this line (plan D9). Left out on reads made before the passes were named. */
+  pass?: ReadPass;
+};
+/**
+ * The reading passes of plan D9, in their order: "whole" the card at 1200,
+ * "upright" the re-read after a turn, "band" a band of spaced letters,
+ * "corner" a corner of a back enlarged, "strip" the top or bottom border
+ * strip, "name" the front's name line enlarged.
+ */
+export type ReadPass = "whole" | "upright" | "band" | "corner" | "strip" | "name";
+/** The passes that are dropped, last first, when a scan's time runs short (plan D10). */
+export type OptionalPass = "corners" | "strips" | "name";
+/** What one read did, pass by pass (for the reading trace, never logged). */
+export type ReadTrace = {
+  passes: { pass: ReadPass; seconds: number; reads: number; lines: number }[];
+  /** Optional passes not made because the scan's time ran short. */
+  skipped: OptionalPass[];
+  /** A line a later pass replaced, with the line that replaced it (plan D9: both are kept here). */
+  replaced: { pass: ReadPass; was: string; now: string }[];
 };
 export type OcrResult = {
   text: string;
@@ -39,7 +58,15 @@ export type OcrResult = {
   crops?: number;
   /** How to show the photo this was read from: its card box and the turn that makes it upright (S1b). */
   fix?: ReadFix;
+  /** Pass by pass, what this read did (for the reading trace). */
+  trace?: ReadTrace;
+  /**
+   * Where the line boxes sit: on the photo (turned by its camera mark) cut to
+   * `region` (null: the whole photo), then turned `turn` degrees clockwise.
+   */
+  view?: ReadView;
 };
+export type ReadView = { region: Box | null; turn: 0 | 90 | 180 | 270 };
 export type ReadOptions = {
   /**
    * Box labels and bulk boxes. The reader finds labels inside dark frames on
@@ -58,6 +85,21 @@ export type ReadOptions = {
   backIf?: (read: OcrResult) => boolean;
   /** A photo of one card (a one card scan): its card may also be found by the many-cards finder. */
   oneCard?: boolean;
+  /**
+   * The picture is one card already cut out and made straight (plan D6): no
+   * card is looked for in it, nothing is cropped and no text is dropped as
+   * another card's.
+   */
+  cut?: boolean;
+  /** Read the top and bottom border strips again enlarged (plan D9 pass 4). */
+  strips?: boolean;
+  /**
+   * Plan D9 pass 5: asked once, after the other passes, for the box of the
+   * front's name line when it should be read again enlarged (null: not needed).
+   */
+  nameLine?: (read: OcrResult) => Box | null;
+  /** Asked before each optional pass whether there is time for it (plan D10). Left out: always. */
+  allow?: (pass: OptionalPass) => boolean;
 };
 export interface TextReader {
   read(image: Buffer, options?: ReadOptions): Promise<OcrResult>;
@@ -73,10 +115,8 @@ const MIN_LINE_CHARS = 2;
 const TALL = 1.5;
 /** A photo is upside down when at least this share of its text was read turned over. */
 const UPSIDE_DOWN_SHARE = 0.7;
-/** The upright re-read of a sideways photo wins unless it scores below this share of the first read. */
+/** A cropped re-read (no turn) is kept unless it scores below this share of the first read. */
 const UPRIGHT_SHARE = 0.8;
-/** The other quarter turn wins only when it reads this many times what the first one did. */
-const OTHER_TURN_WINS = 1.5;
 /** The photo is kept at most this large for the crops (corners need the detail). */
 const BASE_EDGE = 2400;
 /** The card is cut out of the photo when it covers less than this share of it. */
@@ -93,6 +133,24 @@ const MAX_BANDS = 2;
 const BAND_HEIGHT = 96;
 const BAND_SQUEEZES = [0.25, 0.33] as const;
 const DECODE_OPTIONS = { failOn: "error", limitInputPixels: 30_000_000 } as const;
+/**
+ * Border strips (plan D9 pass 4). Printing convention: maker, year and name
+ * sit in the border bands of most cards (1992 Donruss "D O N R U S S 1 9 9 2"
+ * along the top, Topps and Fleer name and team boxes along the bottom). A
+ * band is under a seventh of the card's height, so each strip is that share.
+ * Strips are enlarged to this width (at most STRIP_MAX_UP times, as corners
+ * are), and the top strip is read once more squeezed to this share of its
+ * width so widely spaced letters stand close, as the reader expects.
+ */
+const STRIP_SHARE = 0.14;
+const STRIP_WIDTH = 1600;
+const STRIP_MAX_UP = 3;
+const STRIP_SQUEEZE = 0.4;
+/** The name line is read at this long side, enlarged at most this much (as corners are). */
+const NAME_EDGE = 1600;
+const NAME_MAX_UP = 3;
+/** A read line this sure counts as a clear read (the level the card box test uses). */
+const CLEAR_LINE = 0.6;
 
 const Settings = z.object({
   OCR_PYTHON: z.string().trim().min(1).max(1024).default("python3"),
@@ -123,7 +181,7 @@ export function readerSettings(source: Record<string, string | undefined> = proc
 }
 
 /** The real worker, started on first use. */
-export function pythonEngine(settings = readerSettings()): OcrEngine {
+export function pythonEngine(settings = readerSettings()): WorkerClient {
   return new WorkerClient({
     command: settings.python,
     // -I: ignore user site folders and PYTHON* settings; -B: write no .pyc files.
@@ -318,9 +376,9 @@ function placed(lines: OcrLine[], where: Region, source: OcrSource): OcrLine[] {
  * a failed re-read only loses that re-read, the best read so far stays.
  */
 export async function readWith(engine: OcrEngine, image: Buffer, options: ReadOptions = {}): Promise<OcrResult> {
-  const sink: { fix?: ReadFix } = {};
+  const sink: { fix?: ReadFix; trace?: ReadTrace; view?: ReadView } = {};
   const result = await readInner(engine, image, options, sink);
-  return sink.fix ? { ...result, fix: sink.fix } : result;
+  return { ...result, ...(sink.fix ? { fix: sink.fix } : {}), ...(sink.trace ? { trace: sink.trace } : {}), ...(sink.view ? { view: sink.view } : {}) };
 }
 
 /**
@@ -361,7 +419,22 @@ const STRAY_GAP = 0.15;
 /** Text this close to the photo's edge (share of its sides) touches it. */
 const EDGE_TOUCH = 0.02;
 
-async function readInner(engine: OcrEngine, image: Buffer, options: ReadOptions, sink: { fix?: ReadFix }): Promise<OcrResult> {
+async function readInner(engine: OcrEngine, image: Buffer, options: ReadOptions, sink: { fix?: ReadFix; trace?: ReadTrace; view?: ReadView }): Promise<OcrResult> {
+  const trace: ReadTrace = { passes: [], skipped: [], replaced: [] };
+  sink.trace = trace;
+  sink.view = { region: null, turn: 0 };
+  let clock = performance.now();
+  /** Ends a pass in the trace: its seconds since the last pass ended. */
+  const passDone = (pass: ReadPass, reads: number, lines: number) => {
+    const t = performance.now();
+    trace.passes.push({ pass, seconds: Math.round((t - clock) / 10) / 100, reads, lines });
+    clock = t;
+  };
+  const may = (pass: OptionalPass): boolean => {
+    if (!options.allow || options.allow(pass)) return true;
+    trace.skipped.push(pass);
+    return false;
+  };
   const base = await oriented(image);
   const pic = await part(base, { edge: LONG_EDGE });
   if (pic.width < 8 || pic.height < 8) return summarize([], 0);
@@ -377,33 +450,38 @@ async function readInner(engine: OcrEngine, image: Buffer, options: ReadOptions,
       return null;
     }
   };
-  let best = linesFrom(first);
+  let best = withPass(linesFrom(first), "whole");
   let passes = 1;
   let crops = 0;
+  passDone("whole", 1, best.length);
   // Product photos are read once; box labels are found inside their frames.
   if (options.thorough) return summarize(best, passes, crops);
 
   // 1. The card off the table, the right way up. A sideways photo (many 1980s
   // backs run across the long side) is turned, so boxes sit where they do on
   // the card and short words read better. The card is cut out only when it
-  // fills clearly less than the photo; no read text is ever cut off.
+  // fills clearly less than the photo; no read text is ever cut off. A card
+  // already cut out (options.cut) is only turned.
   const { turn, trusted: turnSure } = turnWithTrust(first);
   let card: Region | null = null;
   let found: Box | null = null;
-  try {
-    found = await findCard(base);
-    card = cropBox(found, best.filter((l) => l.confidence >= 0.6).map((l) => l.box));
-  } catch {
-    card = null;
-  }
-  let sure = best.filter((l) => l.confidence >= 0.6);
+  let sure = best.filter((l) => l.confidence >= CLEAR_LINE);
   const holdsText = (b: Box | null) => b != null && sure.length > 0 && sure.filter((l) => overlapShare(l.box, b) >= 0.9).length >= CARD_HOLDS_TEXT * sure.length;
-  let cardSure = holdsText(found);
+  let cardSure = false;
+  if (!options.cut) {
+    try {
+      found = await findCard(base);
+      card = cropBox(found, sure.map((l) => l.box));
+    } catch {
+      card = null;
+    }
+    cardSure = holdsText(found);
+  }
   // A one card photo whose card the plain finder missed (a small card on a
   // dark desk, glare): the many-cards finder, whose masks cope with those,
   // is asked when it sees exactly one card. Its box is then held to the same
   // test (it must hold the text); cutting the photo has its own conditions.
-  if (options.oneCard && !options.quick && !cardSure) {
+  if (options.oneCard && !options.quick && !options.cut && !cardSure) {
     try {
       const one = await findSingleCard(base);
       if (one && holdsText(one)) {
@@ -455,7 +533,7 @@ async function readInner(engine: OcrEngine, image: Buffer, options: ReadOptions,
   };
   sink.fix = fix;
   // Many cards from one photo come here already cut out: only the turn.
-  const worthCrop = !options.quick && card != null && card.w * card.h < CROP_AREA;
+  const worthCrop = !options.quick && !options.cut && card != null && card.w * card.h < CROP_AREA;
   let view = base;
   // Boxes of the first read, placed on the card picture: the first read may
   // have seen spaced letters that the second read skipped.
@@ -464,38 +542,44 @@ async function readInner(engine: OcrEngine, image: Buffer, options: ReadOptions,
     const region = worthCrop ? card! : undefined;
     const upright = await part(base, { region, turn, edge: LONG_EDGE, maxUp: region ? MAX_UP : 1 });
     const secondRead = await reread(upright.png);
-    const second = secondRead ? linesFrom(secondRead) : [];
+    const second = secondRead ? withPass(linesFrom(secondRead), turn ? "upright" : "whole") : [];
     if (secondRead) passes++;
-    // The new read is kept unless it read clearly less.
-    if (secondRead && score(second) >= UPRIGHT_SHARE * score(best)) {
+    // Plan D7: a turn is kept only when the turned read shows its own lines
+    // upright (the direction of its text lines says "no turn", trusted). The
+    // amount of text read never decides a turn: the reader reads turned lines
+    // by itself, so the four quarter turns of one back read 763, 703, 857 and
+    // 833 letters (evidence 5 of the reading rebuild). A crop with no turn is
+    // kept unless it read clearly less.
+    const upOk = secondRead != null && (turn
+      ? (() => { const again = turnWithTrust(secondRead); return again.turn === 0 && again.trusted; })()
+      : score(second) >= UPRIGHT_SHARE * score(best));
+    if (secondRead && upOk) {
+      // The turned read stands upright: the text lines settle the turn.
+      if (turn) fix.turnTrusted = true;
       firstOnView = firstOnView.flatMap((l) => {
         const box = toView(l.box, region, turn);
         return box ? [{ ...l, box }] : [];
       });
-      best = second;
+      // No read text is lost by the turn: a line the first read made where
+      // the turned read made none is kept, placed on the card. A line printed
+      // across the other way (a copyright line along a sideways back's long
+      // edge, owner scan 10) is read in the photo as it lies, not when turned.
+      const kept = turn
+        ? best.flatMap((l) => {
+          const box = toView(l.box, region, turn);
+          if (!box || second.some((m) => overlapShare(box, m.box) > 0.3 || overlapShare(m.box, box) > 0.3)) return [];
+          return [{ ...l, box }];
+        })
+        : [];
+      best = [...second, ...kept];
       view = (await part(base, { region, turn })).png;
+      sink.view = { region: region ?? null, turn };
     } else if (turn) {
-      // The upright re-read did not confirm the turn.
+      // The turned read did not show its lines upright: the turn is not
+      // trusted, and the text stays the photo's own read as it lies.
       fix.turnTrusted = false;
-      // A quarter turn the text did not settle (its lines lean both ways, as on
-      // a small sideways back cut from a photo of several cards) may be the
-      // other quarter turn: read that way once. It settles the turn of the
-      // stored picture when it reads as much as a turn must (UPRIGHT_SHARE of
-      // the photo as it lies) and clearly more than the first quarter turn
-      // (OTHER_TURN_WINS times). The text read stays the photo's own: a line
-      // printed across the other way (a copyright line along the long edge)
-      // would be lost in the turned read.
-      if (!turnSure && (turn === 90 || turn === 270)) {
-        const other = turn === 90 ? 270 : 90;
-        const otherRead = await reread((await part(base, { region, turn: other, edge: LONG_EDGE, maxUp: region ? MAX_UP : 1 })).png);
-        if (otherRead) passes++;
-        const s3 = otherRead ? score(linesFrom(otherRead)) : 0;
-        if (otherRead && s3 >= UPRIGHT_SHARE * score(best) && s3 >= OTHER_TURN_WINS * score(second)) {
-          fix.turn = other;
-          fix.turnTrusted = true;
-        }
-      }
     }
+    passDone(turn ? "upright" : "whole", secondRead ? 1 : 0, second.length);
   }
   if (options.quick) return summarize(best, passes, crops);
   const aspect = await sharp(view).metadata().then((m) => (m.width ?? 1) / (m.height ?? 1));
@@ -503,6 +587,7 @@ async function readInner(engine: OcrEngine, image: Buffer, options: ReadOptions,
   // 2. Bands of spaced letters ("D O N R U S S  1 9 9 2") read again, squeezed
   // to half their width, so the letters stand close as the reader expects.
   const seen = turn || worthCrop ? [...best, ...firstOnView] : firstOnView;
+  let bandReads = 0;
   for (const band of spacedBands(seen, aspect, MAX_BANDS)) {
     const scale = BAND_HEIGHT / Math.max(1, band.h * (await heightOf(view)));
     // Read at two squeezes; kept only when both read the same words, so a
@@ -513,27 +598,30 @@ async function readInner(engine: OcrEngine, image: Buffer, options: ReadOptions,
       const got = await reread(strip.png);
       // A failed re-read counts as reading nothing: the band is skipped.
       reads.push(got ? unpad(linesFrom(got), strip) : []);
-      if (got) crops++;
+      if (got) { crops++; bandReads++; }
     }
     // Same letters in the same order, spaces aside; the read that kept the
     // words apart ("DONRUSS" "1992", not "DONRUSS1992") is the one used.
     const letters = (ls: OcrLine[]) => [...ls].sort((a, b) => a.box.x - b.box.x).map((l) => l.text.toUpperCase().replace(/\s+/g, "")).join("");
     const words = (ls: OcrLine[]) => ls.reduce((n, l) => n + l.text.split(/\s+/).filter(Boolean).length, 0);
     if (reads.some((r) => r.length === 0) || new Set(reads.map(letters)).size !== 1) continue;
-    const got = placed(reads.reduce((a, b) => (words(b) > words(a) || (words(b) === words(a) && score(b) > score(a)) ? b : a)), band, "band");
+    const got = withPass(placed(reads.reduce((a, b) => (words(b) > words(a) || (words(b) === words(a) && score(b) > score(a)) ? b : a)), band, "band"), "band");
     if (score(got) <= score(best.filter((l) => insideBand(l.box, band)))) continue;
     best = [...best.filter((l) => !insideBand(l.box, band)), ...got];
   }
+  if (bandReads > 0) passDone("band", bandReads, best.filter((l) => l.pass === "band").length);
 
   // 3. On a back, each corner read again larger: the card number sits in one.
-  if (options.back || options.backIf?.(summarize(best, passes, crops))) {
+  if ((options.back || options.backIf?.(summarize(best, passes, crops))) && may("corners")) {
+    let cornerReads = 0;
     for (const corner of cornerBoxes()) {
       const zoomed = await part(view, { region: corner, edge: CORNER_EDGE, maxUp: CORNER_MAX_UP, pad: true });
       const got = await reread(zoomed.png);
       if (!got) continue;
       const read = unpad(linesFrom(got), zoomed);
       crops++;
-      for (const g of placed(read.filter((l) => keepCornerLine(l.text, l.box)), corner, "corner")) {
+      cornerReads++;
+      for (const g of withPass(placed(read.filter((l) => keepCornerLine(l.text, l.box)), corner, "corner"), "corner")) {
         // Already read as part of a longer line: nothing new. Read exactly the
         // same on its own both times: the two reads agree, which is noted.
         const plain = g.text.replace(/\s+/g, "");
@@ -546,8 +634,134 @@ async function readInner(engine: OcrEngine, image: Buffer, options: ReadOptions,
         best = [...best.filter((l) => overlapShare(l.box, g.box) <= 0.5), g];
       }
     }
+    passDone("corner", cornerReads, best.filter((l) => l.pass === "corner").length);
+  }
+
+  // 4. The top and bottom border strips, enlarged (plan D9 pass 4).
+  if (options.strips && may("strips")) {
+    const got = await readStrips(view, reread);
+    crops += got.reads;
+    for (const s of got.better) best = mergeLine(best, s, "strip", trace, false, false);
+    for (const s of got.add) best = mergeLine(best, s, "strip", trace, false, true);
+    passDone("strip", got.reads, best.filter((l) => l.pass === "strip").length);
+  }
+
+  // 5. The front's name line enlarged, when it was read unclearly or without its space (plan D9 pass 5).
+  const nameBox = options.nameLine?.(summarize(best, passes, crops)) ?? null;
+  if (nameBox && may("name")) {
+    // The line with its own height of room above and below, and half that to the sides.
+    const n = nameBox;
+    const x0 = Math.max(0, n.x - n.h / 2);
+    const y0 = Math.max(0, n.y - n.h);
+    const room: Region = { x: x0, y: y0, w: Math.min(1, n.x + n.w + n.h / 2) - x0, h: Math.min(1, n.y + n.h * 2) - y0 };
+    const zoomed = await part(view, { region: room, edge: NAME_EDGE, maxUp: NAME_MAX_UP, pad: true });
+    const got = await reread(zoomed.png);
+    if (got) {
+      crops++;
+      const read = withPass(placed(unpad(linesFrom(got), zoomed), room, "page"), "name")
+        .filter((l) => overlapShare(nameBox, l.box) > 0.5 || overlapShare(l.box, nameBox) > 0.5)
+        .sort((a, b) => letterCount(b.text) - letterCount(a.text) || b.confidence - a.confidence);
+      if (read[0]) best = mergeLine(best, read[0], "name", trace, true, false);
+    }
+    passDone("name", got ? 1 : 0, best.filter((l) => l.pass === "name").length);
   }
   return summarize(best, passes, crops);
+}
+
+/** Lines marked with the pass that read them. */
+function withPass(lines: OcrLine[], pass: ReadPass): OcrLine[] {
+  return lines.map((l) => ({ ...l, pass }));
+}
+
+function letterCount(text: string): number {
+  return (text.match(/[\p{L}\p{N}]/gu) ?? []).length;
+}
+
+/** Letters and digits only, in capitals: two reads of one spot compared with spaces and dots aside. */
+function plainLetters(text: string): string {
+  return text.toUpperCase().replace(/[^\p{L}\p{N}]/gu, "");
+}
+
+/**
+ * A line from a later pass merged into the read (plan D9). Where no line of
+ * the read sits, it is added when `add` says so. Where lines sit, it replaces them only when it
+ * has more letters and is read at the same or higher confidence than each.
+ * `spaced`: the same letters with more words also replace (a name read
+ * without its space, "GREGHARRIS", read again as "GREG HARRIS") when the
+ * line is a clear read. Replaced lines are kept in the trace.
+ */
+/**
+ * Lines of another read of the same card merged into a read (plan D6a): each
+ * is added where the read has no line, or replaces the read's lines at its
+ * place only with more letters at the same or higher confidence (mergeLine).
+ * Replaced lines go into the read's trace.
+ */
+export function mergeLines(read: OcrResult, extra: OcrLine[]): OcrResult {
+  const trace: ReadTrace = read.trace ?? { passes: [], skipped: [], replaced: [] };
+  let best = read.lines;
+  for (const l of extra) best = mergeLine(best, l, l.pass ?? "whole", trace, l.pass === "name", true);
+  if (best === read.lines) return read;
+  return { ...read, ...summarize(best, read.passes ?? 0, read.crops ?? 0), fix: read.fix, view: read.view, trace };
+}
+
+function mergeLine(best: OcrLine[], s: OcrLine, pass: ReadPass, trace: ReadTrace, spaced: boolean, add: boolean): OcrLine[] {
+  const same = best.filter((l) => overlapShare(l.box, s.box) > 0.5 || overlapShare(s.box, l.box) > 0.5);
+  if (same.length === 0) return add ? [...best, s] : best;
+  const had = same.reduce((n, l) => n + letterCount(l.text), 0);
+  const words = (t: string) => t.split(/[^\p{L}\p{N}]+/u).filter(Boolean).length;
+  const more = letterCount(s.text) > had && same.every((l) => s.confidence >= l.confidence);
+  const split = spaced && same.length === 1 && plainLetters(same[0]!.text) === plainLetters(s.text) &&
+    words(s.text) > words(same[0]!.text) && s.confidence >= CLEAR_LINE;
+  if (!more && !split) return best;
+  for (const l of same) trace.replaced.push({ pass, was: l.text, now: s.text });
+  return [...best.filter((l) => !same.includes(l)), s];
+}
+
+/**
+ * Pass 4: the top strip, the bottom strip and the top strip squeezed, each
+ * enlarged and read on its own (padded like the corners, so the reader does
+ * not blow a thin strip up). Lines come back placed on the card. A line of
+ * the squeezed strip counts only when the plain top strip read the same
+ * letters at that place, single letters included, so a letter squeezed out
+ * of shape never gets in (the same rule as the spaced bands). Returns the
+ * lines and how many reads were made.
+ */
+async function readStrips(view: Buffer, reread: (png: Buffer) => Promise<WorkerRead | null>): Promise<{ add: OcrLine[]; better: OcrLine[]; reads: number }> {
+  const width = (await sharp(view).metadata()).width ?? 1;
+  const scale = Math.min(STRIP_MAX_UP, STRIP_WIDTH / Math.max(1, width));
+  const top: Region = { x: 0, y: 0, w: 1, h: STRIP_SHARE };
+  const bottom: Region = { x: 0, y: 1 - STRIP_SHARE, w: 1, h: STRIP_SHARE };
+  let reads = 0;
+  // A band is printed inside the border: a line the strip's inner edge cuts
+  // is a piece of the card's body text (owner scan 9: "first", "life," and
+  // "199" cut from a back's story), never a band.
+  const clear = (l: OcrLine, inner: "bottom" | "top") => (inner === "bottom" ? l.box.y + l.box.h <= 1 - EDGE_TOUCH : l.box.y >= EDGE_TOUCH);
+  const readPiece = async (region: Region, squeeze: number, minChars: number[], inner: "bottom" | "top"): Promise<OcrLine[][]> => {
+    const pic = await part(view, { region, scale, squeeze, pad: true });
+    const got = await reread(pic.png);
+    if (!got) return minChars.map(() => []);
+    reads++;
+    return minChars.map((m) => withPass(placed(unpad(linesFrom(got, m), pic).filter((l) => clear(l, inner)), region, "page"), "strip"));
+  };
+  const [plainTop, topLines] = await readPiece(top, 1, [1, MIN_LINE_CHARS], "bottom");
+  const [bottomLines] = await readPiece(bottom, 1, [MIN_LINE_CHARS], "top");
+  const [squeezed] = await readPiece(top, STRIP_SQUEEZE, [MIN_LINE_CHARS], "bottom");
+  // Band print (maker, product, name, team) is set in capitals: a strip line
+  // counts with at least three letters and no small ones. A number alone in a
+  // strip is left to the corner pass and the whole read.
+  const bandLike = (l: OcrLine) => (l.text.match(/\p{L}/gu) ?? []).length >= 3 && !/\p{Ll}/u.test(l.text);
+  const agrees = (s: OcrLine) => {
+    const there = plainTop!
+      .filter((l) => Math.min(l.box.x + l.box.w, s.box.x + s.box.w) - Math.max(l.box.x, s.box.x) > 0.5 * Math.min(l.box.w, s.box.w))
+      .sort((a, b) => a.box.x - b.box.x)
+      .map((l) => plainLetters(l.text))
+      .join("");
+    return there.length > 0 && there === plainLetters(s.text);
+  };
+  // Where the whole read has nothing, only print both top reads agree on is
+  // added (two reads of one spot, as for the spaced bands); a single strip
+  // read only replaces a whole read line it betters.
+  return { add: squeezed!.filter(agrees).filter(bandLike), better: [...topLines!, ...bottomLines!].filter(bandLike), reads };
 }
 
 async function heightOf(png: Buffer): Promise<number> {
@@ -560,7 +774,7 @@ function insideBand(b: Box, band: Region): boolean {
   return mid >= band.y && mid <= band.y + band.h;
 }
 
-type Holder = { engine?: OcrEngine };
+type Holder = { engine?: WorkerClient };
 const STATE_KEY = Symbol.for("crd.free.ocr");
 type GlobalWithState = typeof globalThis & { [STATE_KEY]?: Holder };
 
@@ -569,7 +783,7 @@ function holder(): Holder {
   return (g[STATE_KEY] ??= {});
 }
 
-function engine(): OcrEngine {
+function engine(): WorkerClient {
   const h = holder();
   h.engine ??= pythonEngine();
   return h.engine;
@@ -590,6 +804,19 @@ export function getTextReader(): TextReader {
   return reader;
 }
 
+/**
+ * The shared worker's picture jobs (card finding and the straight cut, plan
+ * D5 and D6). The same worker as the text reader: one job at a time.
+ */
+const pictures: PictureEngine = {
+  find: (png) => engine().find(png),
+  warp: (png, corners) => engine().warp(png, corners),
+};
+
+export function getPictureEngine(): PictureEngine {
+  return pictures;
+}
+
 /** For the health check: is the reader worker up? Never starts it. */
 export function textReaderStatus(): ReaderStatus {
   return holder().engine?.status() ?? "waiting";
@@ -604,4 +831,4 @@ export async function closeTextReader(): Promise<void> {
 }
 
 export { ReaderDownError };
-export type { OcrEngine, ReaderStatus, WorkerLine, WorkerRead };
+export type { OcrEngine, PictureEngine, ReaderStatus, WorkerLine, WorkerRead };

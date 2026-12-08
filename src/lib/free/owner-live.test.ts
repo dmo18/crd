@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { LIVE_NEW_SINGLES, LIVE_SINGLES, liveManyPhotos, liveSinglePhotos, recordedLiveMany, recordedLiveSingle } from "../../../tests/helpers/ocr-fixture";
+import {
+  LIVE_NEW_SINGLES, LIVE_SINGLES, liveFinderNames, liveManyPhotos, liveSinglePhotos, recordedFinder, recordedLiveMany, recordedLiveSingle, replayPictures,
+} from "../../../tests/helpers/ocr-fixture";
 import { checkLiveMany, checkLiveSingle } from "../../../tests/helpers/owner-live";
 import { looksLikeBack, repeatedSides, type SideRead } from "./multi";
 import type { OcrResult, ReadOptions, TextReader } from "./ocr";
@@ -9,8 +11,9 @@ import { FreeRecognizer } from "./recognizer";
 /**
  * The owner's live scans of 2026-11-25 (owner scans 8 to 12), replayed from
  * the real reader's recorded output (tests/fixtures/real-cards/live*.ocr.json,
- * made by owner-live.integration.test.ts with UPDATE_OCR=1). No Python, no
- * network, no catalog, no Wikidata.
+ * made by owner-live.integration.test.ts with UPDATE_OCR=1) through the
+ * reading pipeline, with the card finder's recorded candidates
+ * (tests/fixtures/finder). No Python, no network, no catalog, no Wikidata.
  */
 
 /** Gives the recorded reads in the order they were made, asking backIf as the real reader does. */
@@ -28,8 +31,9 @@ function replay(reads: (OcrResult | null)[]): TextReader {
 describe("the owner's live one card scans, recorded", () => {
   for (const id of LIVE_SINGLES) {
     it(`${id}: read as expected`, async () => {
-      const { front, back } = recordedLiveSingle(id);
-      const items = await new FreeRecognizer({ reader: replay([front, back]), lookup: async () => null })
+      const { front, back, reads } = recordedLiveSingle(id);
+      const pictures = replayPictures(liveFinderNames(id).map(recordedFinder));
+      const items = await new FreeRecognizer({ reader: replay(reads ?? [front, back]), pictures, lookup: async () => null })
         .recognize({ mode: "single", photos: await liveSinglePhotos(id) });
       checkLiveSingle(id, items);
     });
@@ -40,12 +44,12 @@ describe("the owner's many-cards scan 8, recorded", () => {
   const rec = recordedLiveMany();
 
   it("finds the three cards in each photo, and nothing else (no notebook, no keyboard)", () => {
-    expect(rec.shapes.map((s) => s.length)).toEqual([3, 3, 3]);
+    expect(rec.found).toEqual([3, 3, 3]);
   });
 
   it("knows the same side photographed twice: the fronts of Milacki and Mills, the back of Hardaway", () => {
     let k = 0;
-    const sides: SideRead[] = rec.shapes.flatMap((s, photo) => s.map(() => {
+    const sides: SideRead[] = (rec.found ?? []).flatMap((n, photo) => Array.from({ length: n }, () => {
       const text = rec.reads[k++];
       return { photo, text, back: looksLikeBack(text) };
     }));
@@ -61,7 +65,8 @@ describe("the owner's many-cards scan 8, recorded", () => {
     const photos = await liveManyPhotos();
     const items = await new FreeRecognizer({
       reader: replay(rec.reads),
-      findShapes: async (image) => rec.shapes[photos.findIndex((p) => p.data === image)] ?? [],
+      pictures: replayPictures(liveFinderNames("live8").map(recordedFinder)),
+      findShapes: async () => [],
       lookup: async () => null,
     }).recognize({ mode: "multi", photos });
     checkLiveMany(items);

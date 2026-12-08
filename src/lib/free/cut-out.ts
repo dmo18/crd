@@ -1,5 +1,6 @@
 import sharp from "sharp";
 import type { Box } from "@/lib/recognition/types";
+import { getPictureEngine, type PictureEngine } from "./ocr";
 
 /**
  * One card cut out of a photo of several cards (12R.7), the same way for
@@ -15,6 +16,8 @@ export type CardCut = {
   outline: [number, number][];
   /** Degrees the cut-out was turned back to stand straight (0 when it was not). */
   tilt: number;
+  /** The card's four corners (fractions of the photo turned by its camera mark, top left first, clockwise): cut straight by the worker (plan D6). */
+  corners?: [number, number][];
 };
 
 const DECODE_OPTIONS = { failOn: "error", limitInputPixels: 30_000_000 } as const;
@@ -57,7 +60,30 @@ export async function untilt(data: Buffer, tilt: number, background: string): Pr
   return sharp(data, DECODE_OPTIONS).rotate(-tilt, { background }).png({ compressionLevel: 1 }).toBuffer();
 }
 
-/** The whole cut-out as stored: masked, then turned straight. PNG. */
+/** Photos are sent to the worker at most this long (its own limit is 4000 pixels a side). */
+export const WORKER_PHOTO_EDGE = 4000;
+
+/**
+ * The photo as the card finder and the straight cut see it: turned by its
+ * camera mark, at most WORKER_PHOTO_EDGE long, as PNG. Corners found on it
+ * are fractions of this picture, so the same corners fit the stored photo.
+ */
+export async function workerPhoto(data: Buffer): Promise<Buffer> {
+  return sharp(data, DECODE_OPTIONS)
+    .rotate()
+    .flatten({ background: "#ffffff" })
+    .resize(WORKER_PHOTO_EDGE, WORKER_PHOTO_EDGE, { fit: "inside", withoutEnlargement: true })
+    .png({ compressionLevel: 1 })
+    .toBuffer();
+}
+
+/** The card inside four corners, cut out straight by the worker (perspective; plan D6). PNG. */
+export async function warpCard(data: Buffer, corners: [number, number][], engine: PictureEngine = getPictureEngine()): Promise<Buffer> {
+  return engine.warp(await workerPhoto(data), corners);
+}
+
+/** The whole cut-out as stored: cut straight along its corners, or masked and turned straight. PNG. */
 export async function cutOutCard(data: Buffer, cut: CardCut): Promise<Buffer> {
+  if (cut.corners) return warpCard(data, cut.corners);
   return untilt(await maskCard(data, cut.box, cut.outline), cut.tilt, CUT_BLANK);
 }

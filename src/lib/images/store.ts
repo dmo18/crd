@@ -4,7 +4,7 @@ import path from "node:path";
 import sharp, { type Sharp } from "sharp";
 import { env } from "@/lib/env";
 import type { Box, CardCutRecord } from "@/lib/recognition/types";
-import { cutOutCard } from "@/lib/free/cut-out";
+import { cutOutCard, warpCard } from "@/lib/free/cut-out";
 import { applyEdit, type PhotoEdit } from "./edit";
 import { MANY_CARDS_EDGE, PHOTO_EDGE } from "./edges";
 
@@ -413,7 +413,7 @@ export async function writeEdited(photo: PhotoRef, edit: PhotoEdit, edge: number
  * the automatic fix after a scan: the caller records it exactly like a turn
  * and trim made by hand, so "Back to original" brings the photo back.
  */
-export async function writeFixed(photo: PhotoRef, fix: { turn: Turn; box: Box | null }, edge: number): Promise<StoredImage> {
+export async function writeFixed(photo: PhotoRef, fix: { turn: Turn; box: Box | null; corners?: [number, number][] }, edge: number): Promise<StoredImage> {
   const input = await readSource(photo);
   const id = crypto.randomUUID();
   const dir = uploadsDir();
@@ -424,7 +424,9 @@ export async function writeFixed(photo: PhotoRef, fix: { turn: Turn; box: Box | 
     const H = meta.height ?? 0;
     if (!W || !H) throw new ImageError("That photo could not be read.");
     let pixels: Buffer = input;
-    if (fix.box) {
+    // A card read cut straight along its corners is stored as the same straight cut (plan D6).
+    if (fix.corners) pixels = await warpCard(input, fix.corners);
+    else if (fix.box) {
       const left = Math.max(0, Math.min(W - 1, Math.floor(fix.box.x * W)));
       const top = Math.max(0, Math.min(H - 1, Math.floor(fix.box.y * H)));
       const width = Math.max(MIN_CROP_PX, Math.min(W - left, Math.round(fix.box.w * W)));

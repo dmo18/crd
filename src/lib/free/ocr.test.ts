@@ -333,8 +333,10 @@ describe("turnWithTrust (S1b)", () => {
     expect(turnWithTrust(read([line(tall, true, "AB")])).trusted).toBe(false);
   });
   it("reports the card box and the turn on the read, in the photo's own fractions", async () => {
+    let calls = 0;
     const engine: OcrEngine = {
-      async read() { return read([line(tall, true), line(tall, true)]); },
+      // The photo read sideways, then the turned read upright.
+      async read() { return calls++ === 0 ? read([line(tall, true), line(tall, true)]) : read([line(wide, false), line(wide, false)]); },
       status: () => "ready",
       async close() {},
     };
@@ -355,21 +357,29 @@ describe("a quarter turn the text did not settle (review 7: a small sideways bac
     return { calls: 0, async read() { return reads[Math.min(this.calls++, reads.length - 1)]!; }, status: () => "ready", close: async () => undefined } as OcrEngine & { calls: number };
   }
 
-  it("the other quarter turn is read once and settles the picture's turn when it reads clearly more than the first turn", async () => {
-    const engine = engineOf([sideways, garbled, upright]);
-    const result = await createTextReader(engine).read(await photo(500, 700));
-    expect(result.fix).toMatchObject({ turn: 270, turnTrusted: true });
-    // The text stays the photo's own read (a line printed the other way is not lost).
-    expect(result.text).toContain("PRO TOTALS 308");
-    expect(result.text).not.toContain("GOLDEN STATE WARRIORS");
-    expect(engine.calls).toBeGreaterThanOrEqual(3);
-  });
-
-  it("when the other turn reads no better, nothing is turned and the photo's own read stays", async () => {
-    const engine = engineOf([sideways, garbled, garbled]);
+  it("a turn whose turned read does not show its lines upright is not trusted, and the photo's own read stays (plan D7)", async () => {
+    const engine = engineOf([sideways, sideways, upright]);
     const result = await createTextReader(engine).read(await photo(500, 700));
     expect(result.fix).toMatchObject({ turn: 90, turnTrusted: false });
     expect(result.text).toContain("TIM HARDAWAY");
+    // No other quarter turn is tried: the amount of text never chooses a turn.
+    expect(engine.calls).toBe(2);
+  });
+
+  it("a turn whose turned read shows its lines upright is kept, even when it reads less (plan D7)", async () => {
+    const engine = engineOf([sideways, garbled, garbled]);
+    const result = await createTextReader(engine).read(await photo(500, 700));
+    expect(result.fix).toMatchObject({ turn: 90, turnTrusted: true });
+    expect(result.passes).toBe(2);
+  });
+
+  it("a line the turned read did not make is kept from the photo's own read (a copyright line printed the other way)", async () => {
+    const agree = { width: 500, height: 700, lines: [tall(10, true, "TIM HARDAWAY"), tall(60, true, "PRO TOTALS"), tall(110, true, "GOLDEN STATE"), wide(600, "© 1993 FLEER CORP.")] };
+    const engine = engineOf([agree, upright]);
+    const result = await createTextReader(engine).read(await photo(500, 700));
+    expect(result.fix).toMatchObject({ turn: 90, turnTrusted: true });
+    expect(result.text).toContain("GOLDEN STATE WARRIORS");
+    expect(result.text).toContain("© 1993 FLEER CORP.");
   });
 
   it("a trusted turn that the re-read confirms makes no extra read", async () => {
