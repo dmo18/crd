@@ -15,7 +15,7 @@
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
-import sharp from "sharp";
+import sharp, { type OverlayOptions } from "sharp";
 import { chooseCards, type FinderChoice } from "../src/lib/free/find-quads";
 import { findCardShapes, findSingleCard } from "../src/lib/free/find-cards";
 import { readerSettings } from "../src/lib/free/ocr";
@@ -159,7 +159,7 @@ async function main() {
   const gap = 8;
   const width = Math.max(...rows.map((r) => r.reduce((n, x) => n + x.w + gap, gap)));
   const height = rows.reduce((n, r) => n + Math.max(...r.map((x) => x.h)) + gap, gap);
-  const layers: sharp.OverlayOptions[] = [];
+  const layers: OverlayOptions[] = [];
   let top = gap;
   for (const r of rows) {
     let left = gap;

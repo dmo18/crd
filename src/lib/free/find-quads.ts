@@ -25,6 +25,8 @@ export const FinderCandidateSchema = z.object({
   fill: z.number().min(0).max(1),
   ratio: z.number().min(0).max(1),
   edge: z.boolean(),
+  /** Share of the outline lying on the photo's border. */
+  edgeRun: z.number().min(0).max(1),
 });
 
 export const FinderRawSchema = z.object({
@@ -77,6 +79,14 @@ const RATIO_MAX = 0.88;
  * rectangle by about 90 percent; a ragged mask edge loses a little more.
  */
 const MIN_FILL = 0.85;
+/**
+ * The smallest card: a many-cards photo holds at most 30 cards (the most a
+ * photo may list, photoCards in the bench and MAX_BOXES of the old
+ * finder), and cards laid out with gaps between them cover about half the
+ * photo, so one card is at least about 1/60 of it. Anything smaller is
+ * print on a card (a logo box, a stat table), not a card.
+ */
+const MIN_CARD = 1 / 60;
 /** A find covering nearly the whole photo is the photo (desk or a card that fills it), not a card on a desk. */
 const WHOLE_PHOTO = 0.9;
 /**
@@ -90,6 +100,13 @@ const SIZE_MAX_ONE = 1.6;
 const SIZE_MAX_TWO = 2.5;
 /** Cards do not overlap; outlines of neighbours may touch, which a turned rectangle turns into a sliver of overlap. */
 const MAX_OVERLAP = 0.1;
+/**
+ * Cut by the photo's edge: at least this share of the outline lies on the
+ * photo's border. A card is 2.5 by 3.5 (outline 12): a cut side a quarter
+ * of the short side long is 0.6 / 12 = 0.05. A card that only touches the
+ * edge with a corner or a slanted side puts far less there.
+ */
+const CUT_RUN = 0.05;
 /** A card cut by the photo's edge: its visible part is no larger than a card of the middle size (with the slant allowance). */
 const EDGE_SLACK = 1.2;
 /** Print has at least this many times the fine detail of the bare desk (same convention as the old finder, find-cards.ts). */
@@ -200,14 +217,51 @@ function shapeOk(c: FinderCandidate): boolean {
   return c.ratio >= RATIO_MIN && c.ratio <= RATIO_MAX && c.fill >= MIN_FILL;
 }
 
-/** The outline's own corners when they fill the rectangle as a card would, else the rectangle. */
+/**
+ * A card cut by the photo's edge: its turned rectangle can reach past the
+ * edge, where nothing can be seen, so how much the outline fills is
+ * measured against the part of the rectangle inside the photo.
+ */
+function seenFill(c: FinderCandidate, w: number, h: number): FinderCandidate {
+  const rect = toPx(c.corners as Pt[], w, h);
+  const whole = polyArea(rect);
+  const seen = overlapArea(rect, [[0, 0], [w, 0], [w, h], [0, h]]);
+  if (whole <= 0 || seen <= 0 || seen >= whole) return c;
+  return { ...c, fill: Math.min(1, (c.fill * whole) / seen) };
+}
+
+/**
+ * The outline's own four corners (a card seen at a slant is a trapezoid),
+ * used only when they hold the whole outline: four corners that cut a
+ * corner of the card off enclose less than the outline does. Else the
+ * turned rectangle, which always holds it.
+ */
 function cutCorners(c: FinderCandidate, w: number, h: number): Pt[] {
   const rect = toPx(c.corners as Pt[], w, h);
   if (!c.quad) return rect;
   const quad = toPx(c.quad as Pt[], w, h);
   const qa = polyArea(quad);
   const ra = polyArea(rect);
-  return ra > 0 && qa >= MIN_FILL * ra && qa <= ra * 1.02 ? quad : rect;
+  const outline = c.fill * ra;
+  return ra > 0 && qa >= outline && qa <= ra * 1.02 ? quad : rect;
+}
+
+/**
+ * Whether another card shaped find holds this one and is under
+ * SIZE_MAX_ONE times its size. Two cards are the same size and do not
+ * overlap, so the pair is one card and print on it (a picture frame, a
+ * name box): the outer one is the card, as print lies inside a card's edge.
+ * Only a holder inside the photo replaces a find inside the photo.
+ * A find about twice the size is two cards side by side instead (split
+ * below), never a holder.
+ */
+function holder(c: FinderCandidate, others: FinderCandidate[], w: number, h: number): boolean {
+  const px = toPx(c.corners as Pt[], w, h);
+  const own = polyArea(px);
+  // A holder cut by the photo's edge never replaces a find seen whole: its
+  // true size cannot be seen, so it may be the card plus desk or clutter.
+  return others.some((o) => o !== c && (c.edge || !o.edge) && o.area > c.area * 1.05 && o.area < c.area * SIZE_MAX_ONE &&
+    overlapArea(px, toPx(o.corners as Pt[], w, h)) >= (1 - MAX_OVERLAP) * own);
 }
 
 /** The two halves of a rectangle cut across its long side. */
@@ -237,9 +291,15 @@ function middleOf(values: number[]): number {
 export function chooseCards(raw: FinderRaw): FinderChoice {
   const { width: w, height: h } = raw;
   const photo = w * h;
-  const all = raw.finds.map((c, order) => ({ c, order })).filter(({ c }) => c.area < WHOLE_PHOTO);
-  const inside = all.filter(({ c }) => shapeOk(c) && !c.edge);
-  const base = inside.length > 0 ? inside : all.filter(({ c }) => shapeOk(c));
+  const all = raw.finds
+    .filter((c) => c.area < WHOLE_PHOTO && c.area >= MIN_CARD * SIZE_MIN)
+    .map((c) => ({ ...c, edge: c.edge && c.edgeRun >= CUT_RUN }))
+    .map((c, order) => ({ c: c.edge ? seenFill(c, w, h) : c, order }));
+  const shaped = all.filter(({ c }) => shapeOk(c) && c.area >= MIN_CARD);
+  const printOnCard = new Set(shaped.filter(({ c }) => holder(c, shaped.map((x) => x.c), w, h)).map((x) => x.order));
+  const kept = shaped.filter((x) => !printOnCard.has(x.order));
+  const inside = kept.filter(({ c }) => !c.edge);
+  const base = inside.length > 0 ? inside : kept;
   if (base.length === 0) return { cards: [], fillsPhoto: true, middle: 0 };
   // Every mask that saw a card adds its size, so the size most seen wins.
   const middle = middleOf(base.map(({ c }) => c.area));
@@ -250,14 +310,9 @@ export function chooseCards(raw: FinderRaw): FinderChoice {
 
   const pool: Cand[] = [];
   for (const { c, order } of all) {
+    if (printOnCard.has(order)) continue;
     const r = c.area / middle;
     const rect = toPx(c.corners as Pt[], w, h);
-    if (shapeOk(c)) {
-      if (r >= SIZE_MIN && r <= SIZE_MAX_ONE) {
-        pool.push({ px: cutCorners(c, w, h), area: c.area, how: c.edge ? "edge" : "mask", mask: c.mask, fill: c.fill, order });
-      }
-      continue;
-    }
     // Two cards side by side, long sides touching, make a rectangle of 5 by
     // 3.5 (ratio 0.7) or, end to end, 2.5 by 7 (ratio 0.36): either way the
     // halves across the long side are cards.
@@ -266,6 +321,12 @@ export function chooseCards(raw: FinderRaw): FinderChoice {
         const [s, l] = sides(half);
         const ratio = s / l;
         if (ratio >= RATIO_MIN && ratio <= RATIO_MAX) pool.push({ px: half, area: c.area / 2, how: "split", mask: c.mask, fill: c.fill, order });
+      }
+      continue;
+    }
+    if (shapeOk(c)) {
+      if (r >= SIZE_MIN && r <= SIZE_MAX_ONE) {
+        pool.push({ px: cutCorners(c, w, h), area: c.area, how: c.edge ? "edge" : "mask", mask: c.mask, fill: c.fill, order });
       }
       continue;
     }
@@ -399,7 +460,7 @@ function weakFinds(raw: FinderRaw, chosen: Cand[], middle: number): Cand[] {
     }
     if (edge) continue;
     const boxArea = (c1 - c0 + 1) * (r1 - r0 + 1) * cellArea;
-    // The patch must be of a card's size and mostly print, like a card.
+    // The patch must be of a card's size and shape.
     if (boxArea < SIZE_MIN * middle || boxArea > SIZE_MAX_ONE * middle) continue;
     const bw = (c1 - c0 + 1) * cw;
     const bh = (r1 - r0 + 1) * ch;
