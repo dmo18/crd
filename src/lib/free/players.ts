@@ -41,6 +41,8 @@ export interface MatchOptions {
 
 /** The card's name is only a name when it has a first word and a surname. */
 const MIN_PART = 2;
+// Longest single word tried as a glued name (a longer one is not a name).
+const MAX_GLUED = 40;
 const SUFFIX_WORDS = new Set(["jr", "sr", "ii", "iii", "iv", "v"]);
 // Printing convention: a set is issued around the season it shows (a 1990 set
 // shows the 1989 season and can be on sale in the winter before), so a card
@@ -116,19 +118,22 @@ function yearFits(r: PlayerRow, year: number): boolean {
   return (lo == null || year >= lo) && (hi == null || year <= hi);
 }
 
-function givenWordsMatch(r: PlayerRow, words: string[]): boolean {
-  const known = new Set<string>();
-  const add = (s: string) => {
-    const f = foldWord(s);
-    if (f) known.add(f);
-  };
-  add(r.first);
-  for (const g of r.given) add(g);
-  for (const n of r.nicks) {
-    add(n);
-    for (const w of n.split(" ")) add(w);
-  }
-  return words.every((w) => known.has(w));
+/**
+ * The first read word must be the row's first name, its first given name or
+ * a whole one word nickname (a middle name read first is not a match: "Louis
+ * Aaron" is not Hank Aaron). Later words may be any given name. A whole
+ * nickname matches as a whole read phrase ("Air Jordan"), never by one of its
+ * words.
+ */
+function givenWordsMatch(r: PlayerRow, words: string[], surname: string): boolean {
+  const nicks = new Set(r.nicks.map((n) => foldWord(n)).filter(Boolean));
+  if (nicks.has(words.join("")) || nicks.has(words.join("") + surname)) return true;
+  const first = foldWord(r.first);
+  const givens = r.given.map(foldWord).filter(Boolean);
+  const head = words[0];
+  if (!(head === first || head === givens[0] || nicks.has(head))) return false;
+  const known = new Set<string>([first, ...givens, ...nicks]);
+  return words.slice(1).every((w) => known.has(w));
 }
 
 function filtered(rows: PlayerRow[], opts: MatchOptions): PlayerRow[] {
@@ -140,7 +145,7 @@ function filtered(rows: PlayerRow[], opts: MatchOptions): PlayerRow[] {
 function rowsFor(surnameKey: string, given: string[]): PlayerRow[] {
   const lines = load().get(surnameKey);
   if (!lines) return [];
-  return lines.map(parseRow).filter((r) => givenWordsMatch(r, given));
+  return lines.map(parseRow).filter((r) => givenWordsMatch(r, given, surnameKey));
 }
 
 function readWords(words: string[]): string[] {
@@ -175,7 +180,8 @@ export function matchName(words: string[], opts: MatchOptions = {}): PlayerRow[]
       if (given.some((g) => g.length < MIN_PART)) continue; // initials match nothing
       take(rowsFor(w.slice(w.length - n).join(""), given));
     }
-  } else if (w.length === 1 && w[0].length >= 2 * MIN_PART) {
+  } else if (w.length === 1 && w[0].length >= 2 * MIN_PART && w[0].length <= MAX_GLUED && !load().has(w[0])) {
+    // A word that is already a surname in the table is a surname, not a glued name.
     const g = w[0];
     for (let i = MIN_PART; i <= g.length - MIN_PART; i++) take(rowsFor(g.slice(i), [g.slice(0, i)]));
   }
@@ -209,7 +215,10 @@ export interface Completion {
  * Greg Harris rows complete nothing; no suffix is ever added.
  */
 export function complete(words: string[], opts: MatchOptions = {}): Completion | null {
-  const rows = matchName(words, opts);
+  let rows = matchName(words, opts);
+  // With a year, a row with no birth year and no seasons cannot be checked
+  // against it, so it does not count toward "exactly one row".
+  if (opts.year != null) rows = rows.filter((r) => r.born != null || r.firstSeason != null || r.lastSeason != null);
   if (rows.length !== 1) return null;
   const r = rows[0];
   if (!r.first) return null;

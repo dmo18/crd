@@ -31,15 +31,13 @@ Empty means unknown. Accents in names are kept as the source has them.
   stays with the data, which section 4.2 allows in a file next to it):
 
   > The baseball rows of `players.tsv.gz` come from the Register of the
-  > Chadwick Baseball Bureau, https://github.com/chadwickbureau/register,
-  > Copyright the Chadwick Baseball Bureau. The data is made available under
-  > the Open Data Commons Attribution License v1.0
-  > (https://opendatacommons.org/licenses/by/1-0/). You are free to copy,
-  > distribute, use, modify, transform and build upon this data, as long as
-  > you attribute the Chadwick Baseball Bureau and keep this notice.
-  > The data is provided as is, with no warranty. Card Vault changed the
-  > data by keeping only some columns and people, and joining them into one
-  > table.
+  > Chadwick Baseball Bureau, https://github.com/chadwickbureau/register .
+  > This dataset is made available under the Open Data Commons Attribution
+  > License: http://opendatacommons.org/licenses/by/1.0/
+  > Card Vault changed the data by keeping only some columns and people, and
+  > joining them into one table. The data is provided as is, with no warranty.
+
+  The register has no LICENSE file; its README carries the sentence above.
 
 ### Basketball, hockey, football: Wikidata
 - Address: https://query.wikidata.org/sparql (public query service, plain
@@ -69,6 +67,18 @@ The file has 75,249 rows: 23,793 baseball, 9,456 basketball, 14,143 hockey,
 27,857 football. Before merging lines that are identical in every column the
 sources gave 23,803, 9,472, 14,149 and 27,877. Text about 3.0 MB, zipped
 about 0.75 MB.
+
+## If this app is ever shown to the public
+The ODC-By licence (section 4.3) asks for this credit line wherever the
+data or a work made from it is shown:
+
+> Contains information from Chadwick Baseball Bureau Register
+> (https://github.com/chadwickbureau/register) which is made available under
+> the ODC Attribution License (http://opendatacommons.org/licenses/by/1.0/)
+
+The baseball part must stay under ODC-By if the table is ever published, and
+it cannot be sublicensed. No share-alike duty applies: other parts of the app
+may keep their own licence. The Wikidata part (CC0) has no conditions.
 
 ## Looked at and not used
 - nflverse players (CC BY 4.0, 26,512 rows, starts in 1974, so older football

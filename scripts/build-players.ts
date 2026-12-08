@@ -1,5 +1,5 @@
 // Builds data/players/players.tsv.gz, the bundled player table.
-// RUN BY HAND ONLY: `npx tsx scripts/build-players.ts [--scratch <folder>]`.
+// RUN BY HAND ONLY: `npx tsx scripts/build-players.ts --scratch <folder>`.
 // It is never run by the app, the tests or the Dockerfile.
 //
 // Sources (no key, no sign up), see data/players/README.md:
@@ -42,7 +42,11 @@ function arg(name: string, fallback: string): string {
   const i = process.argv.indexOf(name);
   return i > 0 && process.argv[i + 1] ? process.argv[i + 1] : fallback;
 }
-const SCRATCH = arg("--scratch", "/tmp/claude-1001/-agent/2fbc3181-d23d-4927-9bb2-7155a42167d5/scratchpad/players-build");
+const SCRATCH = arg("--scratch", "");
+if (!SCRATCH) {
+  console.error("Give a scratch folder outside the repo: --scratch <folder>");
+  process.exit(1);
+}
 
 let lastCall = 0;
 async function politeGet(url: string, accept: string): Promise<string> {
@@ -142,7 +146,7 @@ const norm = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCa
 /** Splits a label into first name, surname and suffix. Surname: the family
  *  name when Wikidata has one and the label holds it, else the last word. */
 export function splitLabel(label: string, families: string[]): { first: string; last: string; suffix: string } | null {
-  const words = clean(label).split(" ").filter(Boolean);
+  const words = clean(label).split(" ").map((w) => w.replace(/,+$/, "")).filter(Boolean);
   let suffix = "";
   while (words.length > 1 && SUFFIXES.has(norm(words[words.length - 1]))) {
     suffix = suffix ? `${words.pop()} ${suffix}` : words.pop()!;
@@ -191,16 +195,18 @@ async function wikidata(sport: Sport, idClause: string): Promise<Row[]> {
     console.log(`${sport}: page ${i / IDS_PER_PAGE + 1} of ${Math.ceil(ids.length / IDS_PER_PAGE)}`);
     for (const b of await wdQuery(`wikidata/${sport}-${String(i / IDS_PER_PAGE).padStart(4, "0")}.json`, q)) {
       const label = b.label?.value ?? "";
-      const split = splitLabel(label, (b.fams?.value ?? "").split("|").filter(Boolean));
+      const split = splitLabel(label, (b.fams?.value ?? "").split("|").filter(Boolean).sort());
       if (!split || !split.last || /^Q\d+$/.test(label)) continue;
       const given = new Set<string>();
-      for (const g of [...(b.givs?.value ?? "").split("|"), ...(b.bns?.value ?? "").split("|")]) {
+      // The order of GROUP_CONCAT values is not fixed, so sort them (birth name first).
+      const sorted = (v?: string) => (v ?? "").split("|").sort();
+      for (const g of [...sorted(b.bns?.value), ...sorted(b.givs?.value)]) {
         for (const w of clean(g).split(" ")) if (w && !SUFFIXES.has(norm(w)) && norm(w) !== norm(split.last) && norm(w) !== norm(split.first)) given.add(w);
       }
       const year = (v?: string) => (v && /^-?\d{1,4}$/.test(v) && Number(v) > 0 ? v : "");
       out.push({
         sport, last: split.last, first: split.first, given: [...given].join(" "),
-        nicks: [...new Set((b.nks?.value ?? "").split("|").map(clean).filter(Boolean))].join("|"),
+        nicks: [...new Set((b.nks?.value ?? "").split("|").map(clean).filter(Boolean))].sort().join("|"),
         suffix: split.suffix, born: year(b.born?.value), firstSeason: year(b.start?.value), lastSeason: year(b.end?.value),
       });
     }

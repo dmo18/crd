@@ -4,6 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { z } from "zod";
 import { errorKind, log } from "@/lib/log";
+import { FinderRawSchema, type FinderRaw } from "./find-quads";
 
 /**
  * Talks to the text reader worker (ocr/worker.py, RapidOCR) running as one
@@ -26,6 +27,14 @@ export interface OcrEngine {
   read(png: Buffer): Promise<WorkerRead>;
   status(): ReaderStatus;
   close(): Promise<void>;
+}
+
+/** The worker's picture jobs (plain picture processing, no reading). */
+export interface PictureEngine {
+  /** Card outlines and a detail grid for one photo (PNG). */
+  find(png: Buffer): Promise<FinderRaw>;
+  /** The card inside four corners (photo fractions, top left first, clockwise), cut out straight, as PNG. */
+  warp(png: Buffer, corners: [number, number][]): Promise<Buffer>;
 }
 
 export type WorkerOptions = {
@@ -67,7 +76,25 @@ const Done = z.object({
 });
 const Failed = z.object({ id: z.number().int(), error: z.string().max(64) });
 
-type Pending = { id: number; resolve: (r: WorkerRead) => void; reject: (e: Error) => void; timer: ReturnType<typeof setTimeout> };
+const Warped = z.object({
+  id: z.number().int(),
+  width: z.number().int().positive().max(4000),
+  height: z.number().int().positive().max(4000),
+});
+const Found = FinderRawSchema.extend({ id: z.number().int() });
+
+/** A job for the worker: read text (default), find card outlines, or cut one card out straight. */
+type Job = { op: "read" } | { op: "find" } | { op: "warp"; corners: [number, number][] };
+type JobAnswer = { kind: "read"; read: WorkerRead } | { kind: "find"; raw: FinderRaw } | { kind: "warp"; png: Buffer };
+
+type Pending = {
+  id: number;
+  op: Job["op"];
+  out: string | null;
+  resolve: (r: JobAnswer) => void;
+  reject: (e: Error) => void;
+  timer: ReturnType<typeof setTimeout>;
+};
 
 const READ_FAILED = "Could not read text from the photo.";
 
@@ -113,7 +140,7 @@ function trackDir(dir: string) {
   process.on("exit", removeJobFolders);
 }
 
-export class WorkerClient implements OcrEngine {
+export class WorkerClient implements OcrEngine, PictureEngine {
   private child: ChildProcessWithoutNullStreams | null = null;
   private starting: Promise<ChildProcessWithoutNullStreams> | null = null;
   private ready = false;
@@ -145,8 +172,34 @@ export class WorkerClient implements OcrEngine {
   }
 
   /** Reads one PNG. Jobs run one after another, never two at once. */
-  read(png: Buffer): Promise<WorkerRead> {
-    const run = this.queue.then(() => this.runJob(png), () => this.runJob(png));
+  async read(png: Buffer): Promise<WorkerRead> {
+    const a = await this.enqueue(png, { op: "read" });
+    if (a.kind !== "read") throw readError();
+    return a.read;
+  }
+
+  /** Card outlines in one PNG photo (see ocr/worker.py, job "find"). */
+  async find(png: Buffer): Promise<FinderRaw> {
+    const a = await this.enqueue(png, { op: "find" });
+    if (a.kind !== "find") throw readError();
+    return a.raw;
+  }
+
+  /** One card cut out of a PNG photo and made straight (job "warp"). */
+  async warp(png: Buffer, corners: [number, number][]): Promise<Buffer> {
+    if (corners.length !== 4 || corners.some((p) => p.length !== 2 || !p.every(Number.isFinite))) throw new Error("Four corners are needed.");
+    const a = await this.enqueue(png, { op: "warp", corners });
+    if (a.kind !== "warp") throw readError();
+    return a.png;
+  }
+
+  /** The worker's process id while it runs (for memory checks in scripts), else null. */
+  workerPid(): number | null {
+    return this.child?.pid ?? null;
+  }
+
+  private enqueue(png: Buffer, job: Job): Promise<JobAnswer> {
+    const run = this.queue.then(() => this.runJob(png, job), () => this.runJob(png, job));
     this.queue = run.catch(() => undefined);
     return run;
   }
@@ -201,7 +254,7 @@ export class WorkerClient implements OcrEngine {
     this.idleTimer = timer;
   }
 
-  private async runJob(png: Buffer): Promise<WorkerRead> {
+  private async runJob(png: Buffer, job: Job): Promise<JobAnswer> {
     this.clearIdle();
     this.jobs++;
     try {
@@ -212,16 +265,22 @@ export class WorkerClient implements OcrEngine {
       const dir = this.jobDir!;
       const id = this.nextId++;
       const file = path.join(dir, `job-${id}.png`);
+      const out = job.op === "warp" ? path.join(dir, `cut-${id}.png`) : null;
       fs.writeFileSync(file, png, { mode: 0o600 });
       try {
-        return await new Promise<WorkerRead>((resolve, reject) => {
+        return await new Promise<JobAnswer>((resolve, reject) => {
           if (this.child !== child) return reject(new ReaderDownError());
           const timer = setTimeout(() => this.broken(), this.opts.jobTimeoutMs);
-          this.pending = { id, resolve, reject, timer };
-          child.stdin.write(`${JSON.stringify({ id, image: file })}\n`);
+          this.pending = { id, op: job.op, out, resolve, reject, timer };
+          const request =
+            job.op === "read" ? { id, image: file }
+            : job.op === "find" ? { id, op: "find", image: file }
+            : { id, op: "warp", image: file, corners: job.corners, out };
+          child.stdin.write(`${JSON.stringify(request)}\n`);
         });
       } finally {
         fs.rmSync(file, { force: true });
+        if (out) fs.rmSync(out, { force: true });
       }
     } finally {
       this.jobs--;
@@ -368,14 +427,33 @@ export class WorkerClient implements OcrEngine {
       else this.broken();
       return;
     }
-    const done = Done.safeParse(value);
     const p = this.pending;
-    if (done.success && p && done.data.id === p.id) {
-      this.pending = null;
-      clearTimeout(p.timer);
-      const { width, height, lines } = done.data;
-      p.resolve({ width, height, lines: lines as WorkerLine[] });
-      return;
+    if (p && p.op === "read") {
+      const done = Done.safeParse(value);
+      if (done.success && done.data.id === p.id) {
+        const { width, height, lines } = done.data;
+        return this.settle(p, { kind: "read", read: { width, height, lines: lines as WorkerLine[] } });
+      }
+    }
+    if (p && p.op === "find") {
+      const found = Found.safeParse(value);
+      if (found.success && found.data.id === p.id) {
+        const { id: _id, ...raw } = found.data;
+        return this.settle(p, { kind: "find", raw });
+      }
+    }
+    if (p && p.op === "warp" && p.out) {
+      const warped = Warped.safeParse(value);
+      if (warped.success && warped.data.id === p.id) {
+        let png: Buffer;
+        try {
+          png = fs.readFileSync(p.out);
+        } catch {
+          this.fail(readError());
+          return;
+        }
+        return this.settle(p, { kind: "warp", png });
+      }
     }
     const failed = Failed.safeParse(value);
     if (failed.success && p && failed.data.id === p.id) {
@@ -385,6 +463,12 @@ export class WorkerClient implements OcrEngine {
     }
     // Anything else means the worker and the app disagree: start over.
     this.broken();
+  }
+
+  private settle(p: Pending, answer: JobAnswer) {
+    this.pending = null;
+    clearTimeout(p.timer);
+    p.resolve(answer);
   }
 
   private fail(error: Error) {

@@ -5,6 +5,8 @@ node_modules
 .next
 data/*
 !data/players
+data/players/*
+!data/players/players.tsv.gz
 .env*
 !.env.example
 coverage

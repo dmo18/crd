@@ -66,6 +66,45 @@ describe("player table", () => {
     expect(any).not.toBeNull();
   });
 
+  it("a middle name read first does not complete", () => {
+    expect(matchName(["Wade", "Harris"], { sport: "baseball" })).toEqual([]);
+    expect(matchName(["Louis", "Aaron"], { sport: "baseball" })).toEqual([]);
+    expect(matchName(["Leonidas", "Belliard"], { sport: "baseball" })).toEqual([]);
+    expect(complete(["Wade", "Harris"])).toBeNull();
+  });
+
+  it("a surname alone is not split into a glued name", () => {
+    for (const w of ["Bradford", "Kenwood", "Mulholland"]) expect(complete([w])).toBeNull();
+    expect(matchName(["Bradford"])).toEqual([]);
+  });
+
+  it("a nickname matches only as a whole phrase", () => {
+    expect(name(complete(["Air", "Jordan"], { sport: "basketball" }))).toBe("Michael Jordan");
+    expect(matchName(["Air", "Smith"])).toEqual([]);
+    expect(matchName(["Chara", "Zdeno", "Big"])).toEqual([]);
+  });
+
+  it("Patrick Ewing Jr has the surname Ewing", () => {
+    const rows = matchName(["Patrick", "Ewing"], { sport: "basketball" });
+    expect(rows.length).toBeGreaterThan(0);
+    expect(rows.every((r) => !r.last.includes(","))).toBe(true);
+  });
+
+  it("rows with no dates do not count toward completion when a year is given", () => {
+    const all = matchName(["Joe", "Smith"], { sport: "basketball" });
+    const dated = all.filter((r) => r.born != null || r.firstSeason != null);
+    expect(all.length).toBeGreaterThan(dated.length);
+    const c = complete(["Joe", "Smith"], { sport: "basketball", year: 1996 });
+    expect(c === null ? true : c.row.born != null || c.row.firstSeason != null).toBe(true);
+    expect(confirm(["Joe", "Smith"], { sport: "basketball", year: 1996 })).not.toBeNull();
+  });
+
+  it("a very long word is quick", () => {
+    const t = performance.now();
+    expect(matchName(["a".repeat(100_000)])).toEqual([]);
+    expect(performance.now() - t).toBeLessThan(100);
+  });
+
   it("the file has rows for all four sports and no dash characters", () => {
     const text = gunzipSync(readFileSync(path.join(process.cwd(), "data", "players", "players.tsv.gz"))).toString("utf8");
     const sports = new Set(text.split("\n").filter(Boolean).map((l) => l.split("\t")[0]));

@@ -45,4 +45,7 @@ next-env.d.ts
 # local data (database and uploaded card photos)
 /data/*
 !/data/players/
+/data/players/*
+!/data/players/players.tsv.gz
+!/data/players/README.md
 !.env.example
