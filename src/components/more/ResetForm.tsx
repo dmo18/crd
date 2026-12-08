@@ -50,10 +50,10 @@ export function ResetForm({ now }: { now: Now }) {
         <h2 className="text-lg font-semibold">Everything was reset</h2>
         <ul className="list-disc pl-6 text-base" role="status">
           <li>{num(c.items)} {c.items === 1 ? "card" : "cards"} erased</li>
-          <li>{num(c.photos)} photo records and {num(c.filesRemoved)} photo files removed</li>
+          <li>{num(c.photos)} {c.photos === 1 ? "photo record" : "photo records"} and {num(c.filesRemoved)} {c.filesRemoved === 1 ? "photo file" : "photo files"} removed</li>
           <li>{num(c.scans)} {c.scans === 1 ? "scan" : "scans"} erased</li>
-          <li>{num(c.valuations + c.snapshots)} value records erased</li>
-          <li>{num(c.undoEntries)} undo entries and {num(c.activity)} activity entries erased</li>
+          <li>{num(c.valuations + c.snapshots)} {c.valuations + c.snapshots === 1 ? "value record" : "value records"} erased</li>
+          <li>{num(c.undoEntries)} {c.undoEntries === 1 ? "undo entry" : "undo entries"} and {num(c.activity)} {c.activity === 1 ? "activity entry" : "activity entries"} erased</li>
           <li>{num(c.wanted)} wanted {c.wanted === 1 ? "card" : "cards"} erased</li>
           {done.options.readerPhotos ? <li>{num(c.readerFiles)} reader check photos removed</li> : null}
           {done.options.catalog ? <li>{num(c.catalogRows)} stored catalog answers erased</li> : null}

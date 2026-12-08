@@ -257,7 +257,7 @@ export async function runReset(
   ].filter(Boolean).join(", ") || "none";
   recordAudit({
     event: "reset_all", outcome: "ok", ip: deps.who?.ip ?? "unknown", deviceId: deps.who?.deviceId ?? null,
-    detail: `${counts.items} items, ${counts.photos} photos, ${counts.scans} scans erased. Also ticked: ${ticked}`,
+    detail: `${counts.items} ${counts.items === 1 ? "item" : "items"}, ${counts.photos} ${counts.photos === 1 ? "photo" : "photos"}, ${counts.scans} ${counts.scans === 1 ? "scan" : "scans"} erased. Also ticked: ${ticked}`,
   }, { db, now });
 
   let warning: string | null = null;
