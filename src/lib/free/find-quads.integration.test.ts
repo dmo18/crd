@@ -49,6 +49,8 @@ describe.skipIf(!worker)("real card finder", () => {
   it(
     "finds every card of the many-cards photos, nothing extra, under 2 s a photo",
     async () => {
+      // Start the worker first (it loads its models), so only finds are timed.
+      await worker!.find(await sharp({ create: { width: 64, height: 64, channels: 3, background: "#202020" } }).png().toBuffer());
       for (const [file, want] of MANY) {
         if (!fs.existsSync(file)) continue;
         const png = await asPng(file);
