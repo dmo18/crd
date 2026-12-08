@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { createDb } from "@/db";
 import { buildFirstSuggestion, parseFirstSuggestion, sourcesFor } from "@/lib/catalog/sources";
 import { confidenceOf, mayFile, type Certainty } from "@/lib/free/evidence";
-import { recognizedItemSchema, type ReadEvidence } from "@/lib/recognition/types";
+import { recognizedItemSchema, type ReadEvidence, type RecognizedItem } from "@/lib/recognition/types";
 import { itemFromRecognition } from "./from-recognition";
 import { checkReasons, reasonText, whyForRead } from "./why";
 import { reviewGroupOf } from "./review-groups";
@@ -64,7 +64,7 @@ describe("stored on the item and shown", () => {
 
   it("travels from the reader's evidence through itemFromRecognition", () => {
     const evidence: ReadEvidence = { certainty: { player: "unsure", year: "sure" }, why: { player: "one_side" }, mayFile: false };
-    const r = recognizedItemSchema.parse({ kind: "card", confidence: 0.6, ...read });
+    const r: RecognizedItem = recognizedItemSchema.parse({ kind: "card", confidence: 0.6, ...read });
     r.evidence = evidence;
     const row = itemFromRecognition(r, { scanId: 1, locationId: null, valueSource: "sample", now: new Date(1000) });
     expect(parseFirstSuggestion(row.firstSuggestion)!.why).toEqual({ player: "one_side" });
@@ -74,7 +74,7 @@ describe("stored on the item and shown", () => {
 describe("filing uses mayFile only", () => {
   const read = { sport: "baseball", year: 1992, brand: "Donruss", cardNumber: "113", player: "Greg Harris" } as const;
   const file = (confidence: number, evidence?: ReadEvidence) => {
-    const r = recognizedItemSchema.parse({ kind: "card", confidence, ...read });
+    const r: RecognizedItem = recognizedItemSchema.parse({ kind: "card", confidence, ...read });
     if (evidence) r.evidence = evidence;
     return itemFromRecognition(r, { scanId: 1, locationId: null, valueSource: "sample", now: new Date(1000) }).status;
   };
