@@ -14,19 +14,29 @@ Rules (kept on every release):
 4. Going back: `git revert` the merge on `live` (a new commit, no rewriting history),
    push, deploy through Coolify. Restore data from the backup only if data was damaged.
 
+## Release numbers
+
+The footer of every page (and the sign in page) shows the release number, for example
+"Version 14.3 (0e61b13)": the number, then the first letters of the running commit.
+A new feature release raises the first number, a fix release raises the second. The
+number lives in `package.json` ("14.3.0" shows as "14.3"). Earlier releases got their
+numbers afterwards, in the order they went live.
+
 ## Published versions (newest first)
 
-| Tag | Commit | Commit date | What changed | Data backup before it |
+| Number | Tag | Commit | Commit date | What changed | Data backup before it |
 |---|---|---|---|---|
-| reading-a-live | 0e61b13 | 2026-12-08 | A card files by itself only when its surname is printed on both sides; the outside name lookup adds nothing | reading-a-20261208T0258 |
-| product7-live | e1edff8 | 2026-11-27 | Duplicates never filed silently, sort applies at once, plain export labels, set counts | pre-product7 |
-| product6-live | acfb0e6 | 2026-11-27 | Sets and checklists, Want marks, missing list | pre-product6 |
-| product5-live | 504cbcc | 2026-11-25 | Fixes for the owner's failed scans of 2026-11-25 | pre-product5 |
-| product4-live | d3cad77 | 2026-11-25 | Filters, Sold and Removed, Home breakdown | pre-product4 |
-| product3-live | 81166fe | 2026-11-25 | Batch scanning, Review in groups | pre-product3 |
-| product2-live | d3509db | 2026-11-25 | More sure marks, blank fields, bogus catalog suggestions | pre-product2 |
-| product1-live | 560336f | 2026-11-25 | Catalog matching, photo fixes, price guide, import | pre-product1 |
-| m12r-live | 9084b93 | 2026-11-16 | Local text reader replaces the old reader | pre-12r |
+| 14.2 | reading-a-live | 0e61b13 | 2026-12-08 | A card files by itself only when its surname is printed on both sides; the outside name lookup adds nothing | reading-a-20261208T0258 |
+| 14.1 | product7-live | e1edff8 | 2026-11-27 | Duplicates never filed silently, sort applies at once, plain export labels, set counts | pre-product7 |
+| 14.0 | product6-live | acfb0e6 | 2026-11-27 | Sets and checklists, Want marks, missing list | pre-product6 |
+| 13.2 | product5-live | 504cbcc | 2026-11-25 | Fixes for the owner's failed scans of 2026-11-25 | pre-product5 |
+| 13.1 | product4-live | d3cad77 | 2026-11-25 | Filters, Sold and Removed, Home breakdown | pre-product4 |
+| 13.0 | product3-live | 81166fe | 2026-11-25 | Batch scanning, Review in groups | pre-product3 |
+| 12.2 | product2-live | d3509db | 2026-11-25 | More sure marks, blank fields, bogus catalog suggestions | pre-product2 |
+| 12.1 | product1-live | 560336f | 2026-11-25 | Catalog matching, photo fixes, price guide, import | pre-product1 |
+| 12.0 | m12r-live | 9084b93 | 2026-11-16 | Local text reader replaces the old reader | pre-12r |
+| 11.0 | m11-live | 75d3dda | 2026-11-16 | The exact version of a card | crd-20261116T121934Z-before-m11 |
+| 10.0 | m10-live | 0b19b1d | 2026-11-16 | The card catalog | crd-20261116T100450Z-before-m10 |
 
 Tag names and dates are commit dates; the row order is the deploy order.
 
@@ -39,6 +49,10 @@ Tag names and dates are commit dates; the row order is the deploy order.
 
 These two are inert, so they are published together with the work that uses them
 (next release, "reading-b"), after the milestone review and a backup.
+
+## Next numbers
+- 14.3: the footer shows release numbers (this change, no other change).
+- 15.0: the reading rebuild ("reading-b").
 
 ## Reading rebuild release plan
 - reading-a (done): filing guard.
