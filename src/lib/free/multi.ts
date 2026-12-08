@@ -1,6 +1,6 @@
 import { GIVEN_NAMES } from "./given-names";
 import { normalizeBrand } from "./key-cards";
-import type { OcrResult } from "./ocr";
+import type { OcrLine, OcrResult } from "./ocr";
 import { parseCardText, type ParsedCard } from "./parse";
 
 /**
@@ -87,8 +87,17 @@ function capitalWords(read: OcrResult | null): Set<string> {
 
 /** The given name and the surname on one line of the back, next to each other or with one word between ("Frank E. Thomas"). */
 function namedTogether(read: OcrResult | null, given: string, surname: string): boolean {
-  for (const l of read?.lines ?? []) {
-    const ws = [...l.text.matchAll(/\p{L}[\p{L}'.-]*/gu)].map((m) => key(m[0].replace(/'s$/i, "")));
+  const lines = read?.lines ?? [];
+  // One printed line read as one box a word ("TIM" and "HARDAWAY" on a 1993-94
+  // Fleer Ultra back read enlarged): boxes level with each other, left to right.
+  const mid = (l: OcrLine) => l.box.y + l.box.h / 2;
+  const rows = lines.map((l) => lines
+    .filter((o) => Math.abs(mid(o) - mid(l)) < Math.min(o.box.h, l.box.h) * 0.5)
+    .sort((a, b) => a.box.x - b.box.x)
+    .map((o) => o.text)
+    .join(" "));
+  for (const text of [...lines.map((l) => l.text), ...rows]) {
+    const ws = [...text.matchAll(/\p{L}[\p{L}'.-]*/gu)].map((m) => key(m[0].replace(/'s$/i, "")));
     for (let i = 0; i < ws.length; i++) {
       if (ws[i] !== given) continue;
       if (ws[i + 1] === surname || ws[i + 2] === surname) return true;
