@@ -72,6 +72,44 @@ describe("the year rule (D12)", () => {
     expect(d).toMatchObject({ value: null, conflict: true });
   });
 
+  it("signs that name different years: the strongest gives the year, unsure; a weaker sign never wins", () => {
+    const front = (year: number) => ({ year, season: false, place: "f" });
+    const stats = (lastSeason: number) => ({ lastSeason, twoYear: false, year: lastSeason + 1, place: "stats" });
+    const impel = { year: 1990, makers: ["impel"], place: "c" };
+    // A back set line one year after a copyright without a convention: the
+    // copyright gives the year (a set line may be a copyright line read
+    // without its mark); the printed line that disagrees holds the card.
+    expect(decideYear({ ...none, notice: impel, setLines: [{ year: 1991, place: "s" }] })).toMatchObject({ value: "1990", sure: false, conflict: true });
+    // With a stat table through 1990 every sign fits 1991: the table names
+    // it inside the copyright's range and the set line backs it (D2: sure).
+    expect(decideYear({ ...none, notice: impel, stats: stats(1990), setLines: [{ year: 1991, place: "s" }] })).toMatchObject({ value: "1991", sure: true, conflict: false });
+    // No copyright read: the stat table, not the set line, gives the year.
+    expect(decideYear({ ...none, stats: stats(1988), setLines: [{ year: 1991, place: "s" }] })).toMatchObject({ value: "1989", sure: false, conflict: true });
+    // A set line alone still gives a year, unsure.
+    expect(decideYear({ ...none, setLines: [{ year: 1989, place: "s" }] })).toMatchObject({ value: "1989", sure: false });
+    // A stat table two seasons short of a copyright without a convention
+    // (a missed season): the copyright gives the year, unsure.
+    expect(decideYear({ ...none, notice: impel, stats: stats(1988) })).toMatchObject({ value: "1990", sure: false });
+    // A front year and a maker's convention that disagree: the front's year, unsure, held.
+    expect(decideYear({ ...none, front: front(1991), notice: { year: 1990, makers: ["topps"], place: "c" } })).toMatchObject({ value: "1991", sure: false, conflict: true });
+  });
+
+  it("a plain front year before a copyright year cannot fit: blank, as a front year off by two", () => {
+    expect(decideYear({ ...none, front: { year: 1989, season: false, place: "f" }, notice: { year: 1990, makers: ["impel"], place: "c" } })).toMatchObject({ value: null, conflict: true });
+    expect(decideYear({ ...none, front: { year: 1989, season: false, place: "f" }, notice: { year: 1990, makers: ["topps"], place: "c" } })).toMatchObject({ value: null, conflict: true });
+    // A season front ('89-90) may carry the season's second year in its copyright.
+    expect(decideYear({ ...none, front: { year: 1989, season: true, place: "f" }, notice: { year: 1990, makers: ["impel"], place: "c" } })).toMatchObject({ value: "1989", conflict: false });
+    // A front year the copyright allows still agrees.
+    expect(decideYear({ ...none, front: { year: 1991, season: false, place: "f" }, notice: { year: 1990, makers: ["impel"], place: "c" } })).toMatchObject({ value: "1991", sure: true });
+  });
+
+  it("a stat table that reaches the convention's year: the convention does not hold, the copyright is a range", () => {
+    const notice = { year: 1990, makers: ["topps"], place: "c" };
+    expect(decideYear({ ...none, notice, stats: { lastSeason: 1990, twoYear: false, year: 1991, place: "stats" } })).toMatchObject({ value: "1991", sure: false });
+    // Below it, the convention stands.
+    expect(decideYear({ ...none, notice, stats: { lastSeason: 1989, twoYear: false, year: 1990, place: "stats" } })).toMatchObject({ value: "1990", sure: true });
+  });
+
   it("every copyright convention names its cards", () => {
     for (const c of COPYRIGHT_YEARS) expect(c.convention).toMatch(/(19|20)\d\d/);
   });

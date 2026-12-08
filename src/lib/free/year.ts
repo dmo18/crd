@@ -11,9 +11,10 @@
  *   copyrighted in its year or the year before;
  * - the stat table's last season plus one: a guess, never the only sign;
  * - a graded holder's label.
- * Years in running text, birth lines and licensor lines are no sign. A
- * printed year the other signs cannot fit leaves the year blank and holds
- * the card.
+ * Years in running text, birth lines and licensor lines are no sign. When
+ * signs name different years the strongest gives the year (YEAR_ORDER) and
+ * the year is unsure; a printed sign naming another year also holds the
+ * card. A year the card's limits cannot fit leaves the year blank.
  */
 import { decide, observe, type Decision, type Observation } from "./evidence";
 
@@ -78,9 +79,23 @@ function convention(notice: NonNullable<YearFacts["notice"]>, brand: string | nu
 
 export type YearDecision = Decision & { observations: Observation[]; fromStats: boolean };
 
+/**
+ * Which sign gives the year when signs disagree (D12), strongest first. The
+ * holder label and the front print the card's year with the maker on
+ * purpose; the copyright line is where every maker prints a year, turned by
+ * its convention. A back set line comes last: a copyright line read without
+ * its mark looks the same ('1990 THE UPPER DECK CO' on 1991 Upper Deck,
+ * '1991 LEAF, INC' on 1992 Donruss, both the year before the card), so it
+ * backs a year and gives one only when nothing else names one. A weaker
+ * sign that names another year never wins: it makes the year unsure
+ * (decide(): a printed sign naming another year also holds the card), and
+ * a year the card's limits cannot fit is left blank.
+ */
+const YEAR_ORDER = ["holder_label", "front_set_year", "copyright_card_year", "copyright_year_unsure", "back_logo_short_year", "stat_season_plus_one", "back_set_line_year"] as const;
+
 export function decideYear(f: YearFacts): YearDecision {
   const obs: Observation[] = [];
-  const add = (year: number, kind: Parameters<typeof observe>[2], place: string) => obs.push(observe("year", String(year), kind, place));
+  const add = (year: number, kind: (typeof YEAR_ORDER)[number], place: string) => obs.push(observe("year", String(year), kind, place));
   const seasonCard = Boolean(f.front?.season || f.stats?.twoYear);
   if (f.front) add(f.front.year, "front_set_year", f.front.place);
   for (const s of f.setLines) add(s.year, "back_set_line_year", s.place);
@@ -91,24 +106,36 @@ export function decideYear(f: YearFacts): YearDecision {
   // sets are made the year before they are named for (1991 Upper Deck
   // 'TOP PROSPECT '91' with '1990 THE UPPER DECK CO').
   if (c != null && f.logoShortYear === c + 1) add(c + 1, "back_logo_short_year", "back logo");
-  const entry = f.notice ? convention(f.notice, f.brand, seasonCard) : undefined;
+  // A convention holds for the maker's regular sets, whose stat table ends
+  // before the card's year. A table that reaches the year the convention
+  // gives shows a card it does not hold for (a set made after the season):
+  // the copyright then stays a range, as for a maker without an entry.
+  const rule = f.notice ? convention(f.notice, f.brand, seasonCard) : undefined;
+  const entry = rule && !(f.stats && f.stats.lastSeason >= f.notice!.year + rule.offset) ? rule : undefined;
+  // A card is copyrighted in its year or the year before; a season set in
+  // either year of its season or the year before. A front year is held to
+  // its own form: a plain year on the front is of a single year set.
+  const seasonRange = f.front ? f.front.season : seasonCard;
+  const fits = c == null ? [] : seasonRange ? [c - 1, c, c + 1] : [c, c + 1];
   if (f.notice && entry) add(f.notice.year + entry.offset, "copyright_card_year", f.notice.place);
   else if (f.notice && c != null) {
-    // A card is copyrighted in its year or the year before; a season set in
-    // either year of its season. The candidate another sign names, else the year read.
-    const fits = seasonCard ? [c - 1, c] : [c, c + 1];
-    const named = obs.find((o) => fits.includes(Number(o.value)));
+    // Without a convention the copyright is a range: the year the front, the
+    // logo year or the stat table names inside it, else the year read. A
+    // back set line never picks inside it (see YEAR_ORDER).
+    const named = obs.find((o) => o.kind !== "back_set_line_year" && fits.includes(Number(o.value)));
     add(named ? Number(named.value) : c, "copyright_year_unsure", f.notice.place);
   }
-  const d = decide(obs, "year");
+  const strongest = YEAR_ORDER.map((k) => obs.find((o) => o.kind === k)).find((o) => o !== undefined);
+  const d = decide(obs, "year", strongest?.value ?? null);
   const y = d.value == null ? null : Number(d.value);
   // Physical limits: a stat table never runs past the card's year nor past
-  // its copyright year, and a copyright is of the card's year, the year
-  // before, or the second year of its season.
-  let conflict = d.conflict;
+  // its copyright year, and a copyright is of the card's year or the year
+  // before (a season set: either year of its season, or the year before).
+  // A front year and a convention's year that differ are two printed signs
+  // that disagree: the front's year stays, unsure, and the card is held.
+  let conflict = false;
   if (y != null && f.stats && (f.stats.lastSeason > y || (c != null && f.stats.lastSeason > c))) conflict = true;
-  if (y != null && c != null && !entry && (y < c - 1 || y > c + 1)) conflict = true;
-  if (y != null && c != null && entry && y !== c + entry.offset) conflict = true;
+  if (y != null && c != null && !fits.includes(y)) conflict = true;
   const fromStats = y != null && obs.every((o) => o.kind === "stat_season_plus_one" || o.value !== d.value);
   if (conflict) {
     // A holder label prints the year plainly: it stays, unsure.

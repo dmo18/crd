@@ -2589,7 +2589,7 @@ function parseCardInner(front: Line[], back: Line[]): ParsedCard {
   const facts = yearFacts(notLabel(front), notLabel(back), notLabel(lines), cardHits, pickBrand(cardHits, null)?.brand ?? null);
   if (slabLabel) facts.label = { year: slabLabel.year, place: "holder label" };
   const yd = decideYear(facts);
-  if (yd.conflict) ev.push("The years printed on the card do not agree, so the year is left for you");
+  if (yd.conflict) ev.push(yd.value == null ? "The years printed on the card do not agree, so the year is left for you" : "The years printed on the card do not agree, so check the year");
   out.year = yd.value != null ? Number(yd.value) : !yd.conflict && !slab && label ? label.year : null;
   out.yearFromStats = yd.fromStats;
   const pick = pickBrand(cardHits, out.year);
