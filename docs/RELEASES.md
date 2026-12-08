@@ -26,6 +26,7 @@ numbers afterwards, in the order they went live.
 
 | Number | Tag | Commit | Commit date | What changed | Data backup before it |
 |---|---|---|---|---|---|
+| 14.3 | footer-live | 174c54a | 2026-12-08 | The footer and the sign in page show the release number | footer-20261208T1437 |
 | 14.2 | reading-a-live | 0e61b13 | 2026-12-08 | A card files by itself only when its surname is printed on both sides; the outside name lookup adds nothing | reading-a-20261208T0258 |
 | 14.1 | product7-live | e1edff8 | 2026-11-27 | Duplicates never filed silently, sort applies at once, plain export labels, set counts | pre-product7 |
 | 14.0 | product6-live | acfb0e6 | 2026-11-27 | Sets and checklists, Want marks, missing list | pre-product6 |
@@ -40,7 +41,10 @@ numbers afterwards, in the order they went live.
 
 Tag names and dates are commit dates; the row order is the deploy order.
 
-## Built but not published yet (on `work/product`)
+## Built but not published yet
+
+The reading work in progress is on `work/reading-pipeline-wip` (not green yet, see STATUS).
+The items below are on `work/product`.
 
 | Commit | What | Used by the app yet? |
 |---|---|---|
@@ -51,7 +55,6 @@ These two are inert, so they are published together with the work that uses them
 (next release, "reading-b"), after the milestone review and a backup.
 
 ## Next numbers
-- 14.3: the footer shows release numbers (this change, no other change).
 - 15.0: the reading rebuild ("reading-b").
 
 ## Reading rebuild release plan
