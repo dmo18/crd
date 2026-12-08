@@ -18,6 +18,8 @@ export type ReviewRowView = {
   value: string;
   /** Labels of the fields marked "Check this". */
   check: string[];
+  /** Why each marked field is marked, in plain words (empty for older items). */
+  checkWhy?: string[];
   reasons: string[];
 };
 
@@ -134,6 +136,11 @@ export function ReviewGroups({ groups, details, undo }: { groups: ReviewGroupVie
                             <p className="font-semibold break-words">{r.title}</p>
                             <p className="text-sm text-muted">{r.value}</p>
                             {r.check.length > 0 ? <p className="text-sm font-semibold text-warn break-words">Check this: {r.check.join(", ")}</p> : null}
+                            {r.checkWhy && r.checkWhy.length > 0 ? (
+                              <ul className="flex flex-col gap-0.5 text-sm text-warn break-words">
+                                {r.checkWhy.map((why) => <li key={why}>{why}</li>)}
+                              </ul>
+                            ) : null}
                             {r.reasons.length > 0 ? (
                               <ul className="flex flex-col gap-0.5 text-sm break-words">
                                 {r.reasons.map((why) => <li key={why}>{why}</li>)}

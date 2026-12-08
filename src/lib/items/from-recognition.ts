@@ -56,7 +56,8 @@ export function itemFromRecognition(
   else if (cat?.status === "not_checked") catalogCandidates = serializeCatalog({ status: "not_checked", reason: cat.reason }, ctx.now);
   return {
     kind: r.kind,
-    status: r.confidence >= REVIEW_THRESHOLD ? "confirmed" : "needs_review",
+    // Filing (PLAN D4): the free reader's own answer from mayFile (evidence.ts) decides first; a card it refused waits, whatever its confidence.
+    status: r.confidence >= REVIEW_THRESHOLD && !(isCard && r.evidence?.mayFile === false) ? "confirmed" : "needs_review",
     scanId: ctx.scanId,
     title: buildTitle(r),
     ...read,
@@ -66,7 +67,7 @@ export function itemFromRecognition(
     firstSuggestion: buildFirstSuggestion(cardRead, {
       confidence: r.confidence, reader: ctx.recognizer ?? null, at: ctx.now, unsure: isCard ? unsureFields(r) : [],
       hold: isCard ? r.evidence?.hold ?? [] : [], notRead: isCard ? r.evidence?.notRead ?? [] : [],
-      uncut: ctx.uncut ?? [],
+      uncut: ctx.uncut ?? [], why: isCard ? r.evidence?.why : undefined,
     }),
     ...rookieFromScan(isCard, r.isRookie, r.evidence),
     isError: isCard && r.isError,

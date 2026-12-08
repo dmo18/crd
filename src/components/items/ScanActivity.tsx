@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { nextStatusAskMs } from "@/components/nav/scan-status-poll";
 import { Badge, Button, Card } from "@/components/ui";
 import type { ScanView } from "@/lib/scans/view";
+import { ReadAgainButton } from "./ReadAgainButton";
 import { waitingText } from "./scan-queue";
 import { SAVED_EVENT } from "./scan-store";
 
@@ -20,8 +21,8 @@ export function scanStatusWords(scan: Pick<ScanView, "status" | "error">): strin
 }
 
 /** True while any scan is waiting or being read, so the page keeps refreshing itself. */
-export function anyUnfinished(list: Pick<ScanView, "status">[]): number {
-  return list.filter((s) => s.status === "queued" || s.status === "processing").length;
+export function anyUnfinished(list: (Pick<ScanView, "status"> & { rereading?: boolean })[]): number {
+  return list.filter((s) => s.status === "queued" || s.status === "processing" || s.rereading).length;
 }
 
 /** The list on /scans. Refreshes itself every 5 seconds while anything is waiting or being read and the tab is visible. */
@@ -111,6 +112,9 @@ function ScanRow({ scan, photo, onChanged }: { scan: ScanView; photo: string | n
             ))}
           </ul>
         ) : null}
+        {scan.rereading ? <p className="text-sm text-muted">Reading this scan again. The cards below are replaced when it is done.</p> : null}
+        {scan.rereadNote && !scan.rereading ? <p className="text-sm text-muted break-words">{scan.rereadNote}</p> : null}
+        {scan.canReread ? <ReadAgainButton scanId={scan.id} /> : null}
         {scan.status === "failed" ? (
           <div className="flex flex-col gap-1">
             <Button variant="secondary" onClick={() => void retry()} disabled={busy} aria-label={`Retry scan ${scan.id}`}>

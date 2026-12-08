@@ -33,7 +33,7 @@ export type ProcessDeps = { db?: Db; recognizer?: Recognizer; now?: () => Date; 
  * no way to cancel, so slow work may finish in the background; its result is
  * ignored.
  */
-async function withDeadline<T>(work: Promise<T>, ms: number): Promise<T> {
+export async function withDeadline<T>(work: Promise<T>, ms: number): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const timeout = new Promise<never>((_, reject) => {
     timer = setTimeout(() => reject(new RecognitionError(TOO_SLOW)), ms);
@@ -95,6 +95,72 @@ async function fixScanPhotos(db: Db, rows: ImageRow[], item: RecognizedItem): Pr
   return uncut;
 }
 
+/**
+ * Many cards: cuts each card (and the back found for it) out of its source
+ * photo, from the working copy, before the database is touched. A bad cut
+ * only costs that item its own picture. Shared by the scan and "Read again".
+ *
+ * Cut along the card's own outline as it was read, then the one card rules
+ * (planFix): no neighbour shows. A card whose back was found in another
+ * photo of the scan (12R.7) gets that part as its back photo.
+ */
+export async function cutManyCards(recognized: RecognizedItem[], photoRows: ImageRow[]) {
+  const crops = new Map<number, StoredImage>();
+  const backs = new Map<number, StoredImage>();
+  for (const [i, r] of recognized.entries()) {
+    const source: ImageRow | undefined = photoRows[r.sourceIndex];
+    if (r.box && source) {
+      try {
+        const cut = r.cuts?.front;
+        crops.set(i, cut ? await cutStored(source, cut, planOf(r, "front")) : await cropStored(source, r.box, undefined, turnOf(r, "front")));
+      } catch {
+        // A bad box only costs this item its own picture.
+      }
+    }
+    const back = r.backPhoto;
+    const backSource: ImageRow | undefined = back ? photoRows[back.sourceIndex] : undefined;
+    if (back && backSource) {
+      try {
+        const cut = r.cuts?.back;
+        backs.set(i, cut ? await cutStored(backSource, cut, planOf(r, "back")) : await cropStored(backSource, back.box, undefined, turnOf(r, "back")));
+      } catch {
+        // The card keeps its front; the back can be added later.
+      }
+    }
+  }
+  return { crops, backs };
+}
+
+/**
+ * Saves each recognized item with its guide value, its verified catalog link
+ * and its cut-out photos, inside the caller's transaction. Returns the new
+ * item ids in order. Shared by the scan and "Read again".
+ */
+export function insertRecognized(tx: Db, o: {
+  scanId: number; locationId: number | null; recognized: RecognizedItem[]; crops: Map<number, StoredImage>; backs: Map<number, StoredImage>;
+  uncut: readonly UncutPhoto[]; valueSource: ValueSource; at: Date; recognizer: string;
+}): number[] {
+  const made: number[] = [];
+  o.recognized.forEach((r: RecognizedItem, i: number) => {
+    const row = itemFromRecognition(r, { scanId: o.scanId, locationId: o.locationId, valueSource: o.valueSource, now: o.at, recognizer: o.recognizer, uncut: o.uncut });
+    const item = tx.insert(items).values(row).returning().get();
+    made.push(item.id);
+    if (r.kind === "card" && r.catalog?.status === "matched") linkVerifiedMatch(tx, item.id, o.at);
+    if (row.estValueCents != null) {
+      tx.insert(valuations).values({
+        itemId: item.id, source: o.valueSource, lowCents: row.estLowCents, highCents: row.estHighCents,
+        valueCents: row.estValueCents, basis: row.valueBasis, createdAt: o.at,
+      }).run();
+    }
+    const crop = o.crops.get(i);
+    // The cut-out is the card's front (role crop, shown as Front), or its back when only the back was found.
+    if (crop) tx.insert(images).values({ itemId: item.id, scanId: o.scanId, role: r.cropSide === "back" ? "back" : "crop", ...crop }).run();
+    const back = o.backs.get(i);
+    if (back) tx.insert(images).values({ itemId: item.id, scanId: o.scanId, role: "back", ...back }).run();
+  });
+  return made;
+}
+
 function safeMessage(err: unknown): string {
   if (err instanceof RecognitionError || err instanceof ImageError) return err.userMessage;
   return GENERIC_FAILURE;
@@ -133,37 +199,7 @@ export async function processScan(scanId: number, deps: ProcessDeps = {}): Promi
     work.catch(() => undefined);
     const recognized = await withDeadline(work, deps.deadlineMs ?? RECOGNITION_DEADLINE_MS);
 
-    // Cut each card out of a multi-card photo before touching the database,
-    // from the working copy. The archive copies are made afterwards by the
-    // background converter (startPhotoArchiver), once no scan is waiting.
-    // A card whose back was found in another photo of the scan (12R.7) gets
-    // that part as its back photo, the way a one card scan keeps its back.
-    const crops = new Map<number, StoredImage>();
-    const backs = new Map<number, StoredImage>();
-    if (scan.mode === "multi") {
-      for (const [i, r] of recognized.entries()) {
-        const source: ImageRow | undefined = photoRows[r.sourceIndex];
-        if (r.box && source) {
-          try {
-            // Cut along the card's own outline as it was read, then the one card rules (planFix): no neighbour shows.
-            const cut = r.cuts?.front;
-            crops.set(i, cut ? await cutStored(source, cut, planOf(r, "front")) : await cropStored(source, r.box, undefined, turnOf(r, "front")));
-          } catch {
-            // A bad box only costs this item its own picture.
-          }
-        }
-        const back = r.backPhoto;
-        const backSource: ImageRow | undefined = back ? photoRows[back.sourceIndex] : undefined;
-        if (back && backSource) {
-          try {
-            const cut = r.cuts?.back;
-            backs.set(i, cut ? await cutStored(backSource, cut, planOf(r, "back")) : await cropStored(backSource, back.box, undefined, turnOf(r, "back")));
-          } catch {
-            // The card keeps its front; the back can be added later.
-          }
-        }
-      }
-    }
+    const { crops, backs } = scan.mode === "multi" ? await cutManyCards(recognized, photoRows) : { crops: new Map<number, StoredImage>(), backs: new Map<number, StoredImage>() };
 
     // One card scans: turn each stored photo upright and cut it to the card
     // when the reader is sure (S1b). The untouched photo stays as the original.
@@ -175,23 +211,8 @@ export async function processScan(scanId: number, deps: ProcessDeps = {}): Promi
     const valueSource: ValueSource = recognizer.name === "sample" ? "sample" : "ai_estimate";
     const at = now();
     db.transaction((tx) => {
-      const made: number[] = [];
-      recognized.forEach((r: RecognizedItem, i: number) => {
-        const row = itemFromRecognition(r, { scanId, locationId: scan.locationId, valueSource, now: at, recognizer: recognizer.name, uncut });
-        const item = tx.insert(items).values(row).returning().get();
-        made.push(item.id);
-        if (r.kind === "card" && r.catalog?.status === "matched") linkVerifiedMatch(tx as unknown as Db, item.id, at);
-        if (row.estValueCents != null) {
-          tx.insert(valuations).values({
-            itemId: item.id, source: valueSource, lowCents: row.estLowCents, highCents: row.estHighCents,
-            valueCents: row.estValueCents, basis: row.valueBasis, createdAt: at,
-          }).run();
-        }
-        const crop = crops.get(i);
-        // The cut-out is the card's front (role crop, shown as Front), or its back when only the back was found.
-        if (crop) tx.insert(images).values({ itemId: item.id, scanId, role: r.cropSide === "back" ? "back" : "crop", ...crop }).run();
-        const back = backs.get(i);
-        if (back) tx.insert(images).values({ itemId: item.id, scanId, role: "back", ...back }).run();
+      const made = insertRecognized(tx as unknown as Db, {
+        scanId, locationId: scan.locationId, recognized, crops, backs, uncut, valueSource, at, recognizer: recognizer.name,
       });
       // A card that may be one already in the collection (or another card of this scan) waits in Review.
       for (const id of made) holdIfDuplicate(id, tx as unknown as Db);
@@ -246,17 +267,26 @@ function queue() {
   return holder.__crdQueue;
 }
 
-/** Adds a scan to the background queue and returns straight away. */
-export function enqueueScan(scanId: number, deps: ProcessDeps = {}): void {
+/**
+ * Adds work for one scan to the background queue (one job at a time, in the
+ * order received) and returns straight away. A scan already in the queue is
+ * not added twice.
+ */
+export function enqueueJob(scanId: number, run: () => Promise<unknown>, deps: { db?: Db } = {}): void {
   const q = queue();
   if (q.pending.has(scanId)) return;
   q.pending.add(scanId);
-  q.tail = q.tail.then(() => processScan(scanId, deps)).catch(() => undefined).finally(() => {
+  q.tail = q.tail.then(async () => { await run(); }).catch(() => undefined).finally(() => {
     q.pending.delete(scanId);
     // Turn this scan's photos into their small archive form once the queue is
     // empty. Tests pass their own database and convert explicitly.
     if (!deps.db) void startPhotoArchiver({ busy: scanQueueBusy });
   });
+}
+
+/** Adds a scan to the background queue and returns straight away. */
+export function enqueueScan(scanId: number, deps: ProcessDeps = {}): void {
+  enqueueJob(scanId, () => processScan(scanId, deps), deps);
 }
 
 /**

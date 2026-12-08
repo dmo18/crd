@@ -1,7 +1,8 @@
 import type { CatalogField, Item } from "@/db/schema";
 import { HOLD_REASONS, type HoldReason } from "@/lib/recognition/types";
-import { fieldsToCheck, isFilled, parseFirstSuggestion } from "@/lib/catalog/sources";
+import { isFilled, parseFirstSuggestion } from "@/lib/catalog/sources";
 import { CARD_FIELD_LABELS } from "./labels";
+import { checkReasons } from "./why";
 import { getDb, type Db } from "@/db";
 import { reviewCatalogView } from "@/lib/catalog/pick";
 import { findDuplicateMatches, type DuplicateMatch } from "./duplicates";
@@ -47,6 +48,8 @@ export type ReviewGrouping = {
   reasons: string[];
   /** Fields marked "Check this" (as their labels). */
   check: string[];
+  /** The reason for each marked field that has one stored, e.g. "Name read on one side only". Older items have none. */
+  checkWhy: string[];
 };
 
 export type GroupingFacts = {
@@ -87,10 +90,12 @@ export function groupingFactsFor(item: Item, db: Db = getDb(), now: Date = new D
 
 /** The group of one item waiting in Review, and why. */
 export function reviewGroupOf(item: Item, facts: GroupingFacts): ReviewGrouping {
-  const check = item.kind === "card" ? fieldsToCheck(item).map((f) => CARD_FIELD_LABELS[f]) : [];
-  if (item.kind !== "card") return { group: "look", reasons: ["Sealed products and lots are checked one by one"], check };
+  const marked = item.kind === "card" ? checkReasons(item) : [];
+  const check = marked.map((m) => m.label);
+  const checkWhy = marked.flatMap((m) => (m.why ? [m.why] : []));
+  if (item.kind !== "card") return { group: "look", reasons: ["Sealed products and lots are checked one by one"], check, checkWhy };
   if (!isFilled(item.player) && !isFilled(item.cardNumber)) {
-    return { group: "unread", reasons: ["The player and the card number were not read"], check };
+    return { group: "unread", reasons: ["The player and the card number were not read"], check, checkWhy };
   }
   const reasons: string[] = [];
   const blank = READY_FIELDS.filter((f) => !isFilled(item[f]));
@@ -104,5 +109,5 @@ export function reviewGroupOf(item: Item, facts: GroupingFacts): ReviewGrouping 
   if (facts.catalogDifferences.length > 0) reasons.push(`The catalog says something else for: ${facts.catalogDifferences.join(", ")}`);
   if (facts.catalogPickOpen) reasons.push(PICK_CATALOG_REASON);
   if (item.rookieState === "disputed") reasons.push("The rookie mark is in doubt");
-  return { group: reasons.length === 0 ? "ready" : "look", reasons, check };
+  return { group: reasons.length === 0 ? "ready" : "look", reasons, check, checkWhy };
 }

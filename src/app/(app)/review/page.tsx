@@ -62,7 +62,7 @@ export default async function ReviewPage({ searchParams }: { searchParams: Promi
       duplicate: dup, catalogDifferences: cat?.linked?.differences.map((d) => d.label) ?? [], catalogPickOpen: catalogPickOpen(cat),
     });
     groups.find((g) => g.id === grouping.group)!.rows.push({
-      id: item.id, title: item.title, thumb: item.thumb, value: valueText(item), check: grouping.check, reasons: grouping.reasons,
+      id: item.id, title: item.title, thumb: item.thumb, value: valueText(item), check: grouping.check, checkWhy: grouping.checkWhy, reasons: grouping.reasons,
     });
     const serial = parseSuggestion(full.serialSuggested);
     const rookie = rookieAsk(full);
