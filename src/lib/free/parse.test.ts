@@ -325,9 +325,7 @@ describe("parseCardText", () => {
   it("returns empty fields for empty or odd input and never throws", () => {
     const empty: ParsedCard = {
       year: null,
-      yearSigns: 0,
       yearFromStats: false,
-      brandSigns: 0,
       brand: null,
       setName: null,
       cardNumber: null,
@@ -351,6 +349,7 @@ describe("parseCardText", () => {
       certainty: {},
       observations: [],
       conflicts: [],
+      yearOutsideSeasons: false,
       evidence: [],
     };
     expect(parseCardText(null, null)).toEqual(empty);

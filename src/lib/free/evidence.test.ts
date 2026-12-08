@@ -41,8 +41,17 @@ describe("decide: the one rule (D2)", () => {
 
   it("the table or a guess is never the only sign", () => {
     expect(decide([o("Bo Jackson", "table_name", "table", "table")], "player").sure).toBe(false);
-    expect(decide([observe("year", "1992", "old_guess", "sign 1"), observe("year", "1992", "old_guess", "sign 2")], "year").sure).toBe(false);
-    expect(decide([observe("year", "1992", "old_guess", "sign 1"), observe("year", "1992", "old_sign", "sign 2")], "year").sure).toBe(true);
+    // Two guesses from two groups (the stat table, a copyright of a maker without a convention) are not sure.
+    expect(decide([observe("year", "1992", "stat_season_plus_one", "stats"), observe("year", "1992", "copyright_year_unsure", "c")], "year").sure).toBe(false);
+    expect(decide([observe("year", "1992", "stat_season_plus_one", "stats"), observe("year", "1992", "copyright_card_year", "c")], "year").sure).toBe(true);
+  });
+
+  it("a near miss confirms, never proposes", () => {
+    const miss = observe("brand", "Donruss", "back_maker_near_miss", "b9");
+    expect(decide([miss], "brand").value).toBeNull();
+    expect(decide([miss, observe("brand", "Donruss", "front_maker", "f1")], "brand")).toMatchObject({ value: "Donruss", sure: true });
+    // A near miss naming another value is no conflict.
+    expect(decide([observe("brand", "Fleer", "front_maker", "f1"), observe("brand", "Fleer", "copyright_maker", "c"), observe("brand", "Donruss", "back_maker_near_miss", "b9")], "brand").sure).toBe(true);
   });
 
   it("a printed sign naming another value makes the field unsure, a conflict", () => {
@@ -51,15 +60,15 @@ describe("decide: the one rule (D2)", () => {
   });
 
   it("without a shown value, takes the value with the most groups", () => {
-    expect(decide([observe("cardNumber", "30", "old_sign", "sign 1"), observe("cardNumber", "30", "old_sign", "sign 2"), observe("cardNumber", "23", "old_sign", "sign 3")], "cardNumber").value).toBe("30");
+    expect(decide([observe("cardNumber", "30", "corner_number", "corner"), observe("cardNumber", "30", "back_number_marker", "m"), observe("cardNumber", "23", "front_number_marker", "f")], "cardNumber").value).toBe("30");
   });
 
   it("the card number is printed once: two passes of different size reading it in one place make it sure", () => {
-    const n = (pass: string) => observe("cardNumber", "107", "old_sign", "top right corner", pass);
+    const n = (pass: string) => observe("cardNumber", "107", "corner_number", "top right corner", pass);
     expect(decide([n("whole"), n("corner")], "cardNumber").sure).toBe(true);
     expect(decide([n("whole"), n("whole")], "cardNumber").sure).toBe(false);
     // Only the number has this exception.
-    expect(decide([observe("year", "1992", "old_sign", "x", "whole"), observe("year", "1992", "old_sign", "x", "corner")], "year").sure).toBe(false);
+    expect(decide([observe("year", "1992", "front_set_year", "x", "whole"), observe("year", "1992", "front_set_year", "x", "strip")], "year").sure).toBe(false);
   });
 });
 

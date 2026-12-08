@@ -38,6 +38,7 @@ export const HOLD_SHORT: Record<HoldReason, string> = {
   front_twice: "Both photos show the front",
   name_one_side: "Name not found on both sides, confirm it on its own",
   signs_disagree: "Two places on the card disagree",
+  year_outside_seasons: "Year outside the player's seasons",
 };
 
 export type ReviewGrouping = {

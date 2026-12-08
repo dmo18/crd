@@ -38,6 +38,7 @@ function replay(reads: (OcrResult | null)[]): TextReader {
 // name on both sides, number, copyright line and stat table on the back.
 const FRONT = "1990 SCORE\nJOHN SAMPLEMAN\nCUBS PITCHER";
 const BACK = [
+  "512",
   "NO. 512",
   "JOHN SAMPLEMAN",
   "PITCHER",
@@ -196,12 +197,18 @@ describe("the owner's scans 14 to 16, recorded reader text", () => {
     expect(seen[1]).toBe(seen[0]);
   });
 
+  // Belliard (live14) files once its four key fields are each confirmed twice (task 8 and 9).
+  const FILES: Partial<Record<(typeof LIVE_NEW_SINGLES)[number], { player: string; year: number; brand: string; cardNumber: string }>> = {
+    live14: { player: "Rafael Belliard", year: 1992, brand: "Donruss", cardNumber: "107" },
+  };
   for (const id of LIVE_NEW_SINGLES.filter((x) => x !== "live15")) {
-    it(`${id}: not filed by itself, and no player marked sure without its surname on both sides`, async () => {
+    it(`${id}: files only with its key fields right, and no player marked sure without its surname on both sides`, async () => {
       const { front, back } = recordedLiveSingle(id);
       const [item] = await new FreeRecognizer({ reader: replay([front, back]), lookup: async () => null })
         .recognize({ mode: "single", photos: await liveSinglePhotos(id) });
-      expect(item.confidence).toBeLessThan(REVIEW_THRESHOLD);
+      const want = FILES[id];
+      if (want) expect(item).toMatchObject(want);
+      else expect(item.confidence).toBeLessThan(REVIEW_THRESHOLD);
       if (item.evidence?.certainty?.player === "sure") expect(surnameOnBothSides(item.player ?? null, front, back)).toBe(true);
       else expect(item.evidence?.hold).toContain("name_one_side");
     });

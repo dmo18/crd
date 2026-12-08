@@ -17,15 +17,24 @@ export type KeyField = (typeof KEY_FIELDS)[number];
 
 /**
  * Where on the card (or beside it) a sign comes from (D2). Two signs are
- * independent only when they come from two different groups.
- * `old_finder`: a field whose finder is not yet rebuilt (tasks 8 and 9 of the
- * plan) reports one observation per independent place it counted; each of
- * those places stands for its own group until then.
+ * independent only when they come from two different groups. Besides the
+ * groups of D2 (front print, back heading, back body, copyright line, maker
+ * logo word, player table) a few fields have places of their own that are
+ * printed apart from all of these: a graded holder's label, the card
+ * number's corner, the position word, a team name, league words.
  */
-export type Group = "front_print" | "back_heading" | "back_body" | "copyright" | "logo" | "player_table" | "old_finder";
+export type Group =
+  | "front_print" | "back_heading" | "back_body" | "copyright" | "logo" | "player_table"
+  | "holder_label" | "number_corner" | "position" | "team_name" | "league_words";
 
-/** printed: read on the card. guess: inferred from print (stat season plus one). table: the bundled player table. */
-export type How = "printed" | "guess" | "table";
+/**
+ * printed: read on the card. guess: inferred from print (stat season plus
+ * one). table: the bundled player table. confirm: a near miss ("JONRUSS",
+ * "UTRA") that agrees with a value another sign gives and never proposes one.
+ */
+export type How = "printed" | "guess" | "table" | "confirm";
+
+type Kind = { group: Group; how: How; convention: string };
 
 /**
  * Every kind of observation, with the printing convention (or two unrelated
@@ -33,6 +42,7 @@ export type How = "printed" | "guess" | "table";
  * (evidence.test.ts checks this list).
  */
 export const OBSERVATION_KINDS = {
+  // ---- player (name.ts)
   front_name_line: {
     group: "front_print",
     how: "printed",
@@ -75,18 +85,141 @@ export const OBSERVATION_KINDS = {
     convention:
       "The bundled player table (Chadwick register, Wikidata) lists the name in the card's sport and around its year: one sign that the name as read is a real player's (plan, The bundled player table).",
   },
-  old_sign: {
-    group: "old_finder",
+  // ---- year (year.ts, D12)
+  front_set_year: {
+    group: "front_print",
     how: "printed",
     convention:
-      "A field whose finder is rebuilt in tasks 8 and 9: one observation per independent place the present finder counted (1990 Topps: the front logo and the copyright maker; 1993 Fleer Ultra: the number read twice in its corner).",
+      "Many fronts print the set's year with the maker's name in one band or logo: 1992 Donruss 'DONRUSS 1992' along the top border, 1993-94 Fleer Ultra '93-94 FLEER' by the logo (a season set is named by its first year).",
   },
-  old_guess: {
-    group: "old_finder",
+  back_set_line_year: {
+    group: "logo",
+    how: "printed",
+    convention:
+      "Modern backs print the set's own line with its year apart from the copyright: '2021 PANINI - PRIZM BASEBALL', '2022-23 ARTIFACTS' (Upper Deck hockey).",
+  },
+  copyright_card_year: {
+    group: "copyright",
+    how: "printed",
+    convention:
+      "The copyright year turned into the card year by the maker's own convention in year.ts COPYRIGHT_YEARS (1990 Topps: the same year; 1992 Donruss: '1991 LEAF, INC', the year before).",
+  },
+  copyright_year_unsure: {
+    group: "copyright",
     how: "guess",
-    convention: "The present year finder's only sign is the stat table's last season plus one (1992 Donruss: stats through 1991): a guess, never sure alone (D12).",
+    convention:
+      "A copyright year of a maker without a convention entry, or on a season set: a card is copyrighted in its year or the year before (1991 Impel '1991 Impel Marketing'; 2003-04 Topps '2004 THE TOPPS COMPANY'), so it only backs a year another sign gives.",
   },
-} as const satisfies Record<string, { group: Group; how: How; convention: string }>;
+  stat_season_plus_one: {
+    group: "back_body",
+    how: "guess",
+    convention:
+      "A card's stat table ends with the season before the card's year (1992 Donruss Milacki: 1991 Orioles; 1990 Topps Griffey: 89 MARINERS). A player who missed a season breaks it, so it is a guess, never sure alone (D12).",
+  },
+  back_logo_short_year: {
+    group: "logo",
+    how: "guess",
+    convention:
+      "A large short year in a logo on the back ('TOP PROSPECT '91', 1991 Upper Deck) names the set; it is easy to take from a jersey or picture, so it is a guess.",
+  },
+  holder_label: {
+    group: "holder_label",
+    how: "printed",
+    convention:
+      "A graded holder's label prints the card's year and maker plainly ('2003-04 UPPER DECK' on a PSA label, '1986 FLEER' on a BGS label), apart from the card's own print.",
+  },
+  // ---- brand and set (D13)
+  front_maker: {
+    group: "front_print",
+    how: "printed",
+    convention: "The maker's logo or name on the front (1990 Topps 'TOPPS' logo, 1992 Donruss 'DONRUSS' band, 1993-94 Fleer '93-94 FLEER').",
+  },
+  back_maker: {
+    group: "logo",
+    how: "printed",
+    convention: "The maker's logo word or name on the back outside the copyright line (1993 Fleer Ultra back 'FLEER', 1991 Upper Deck back logo 'UPPER DECK').",
+  },
+  copyright_maker: {
+    group: "copyright",
+    how: "printed",
+    convention:
+      "The copyright line names the maker or its owner ('1990 THE TOPPS COMPANY'; '1991 LEAF, INC' on 1992 Donruss, Leaf, Inc. owning Donruss: the logo word or the front band picks Donruss or Leaf).",
+  },
+  front_maker_near_miss: {
+    group: "front_print",
+    how: "confirm",
+    convention: "A logo word read with one or two letters wrong or lost ('UTRA' for ULTRA on 1993-94 Fleer Ultra, 'TPPS' for TOPPS) confirms what another sign gives (D13).",
+  },
+  back_maker_near_miss: {
+    group: "logo",
+    how: "confirm",
+    convention: "A back logo word read with one or two letters wrong ('JONRUSS' and 'JOMRUSS' for DONRUSS on 1992 Donruss backs) confirms what another sign gives (D13).",
+  },
+  // ---- card number (D2's exception)
+  corner_number: {
+    group: "number_corner",
+    how: "printed",
+    convention:
+      "The card number is printed alone in a corner of the back (1992 Donruss '107' top right, 1993-94 Fleer Ultra '30' top left, 1990 Topps '336'). Printed once: sure only when two read passes of different size read it the same (D2).",
+  },
+  back_number_marker: {
+    group: "back_body",
+    how: "printed",
+    convention: "Makers mark the card number with 'No.' or '#' on a short line of the back ('No. SG-4' on 2021 Panini Prizm, '#336' on 1990 Topps).",
+  },
+  front_number_marker: {
+    group: "front_print",
+    how: "printed",
+    convention: "Some fronts mark the card number with 'No.' or '#' on a short line ('#24' on 1991 Impel Olympic, 'No. 1' on 2003-04 Upper Deck inserts). A bare number on the front never counts.",
+  },
+  // ---- team (D13)
+  front_team_line: {
+    group: "front_print",
+    how: "printed",
+    convention: "Many fronts print the team nickname with the position on one line under the name ('BRAVES\u2022SHORTSTOP' and 'RED SOX\u2022PITCHER' on 1992 Donruss, 'MARINERS OF' style lines).",
+  },
+  back_team_line: {
+    group: "back_heading",
+    how: "printed",
+    convention: "The back names the team on a short line of its own, near the heading ('CHICAGO BULLS' on 1993-94 Fleer Ultra, 'SEATTLE MARINERS' on 1990 Topps).",
+  },
+  stat_last_club: {
+    group: "back_body",
+    how: "printed",
+    convention: "The stat table's latest season row names the player's club ('1991 Braves' on 1992 Donruss Belliard, '89 MARINERS' on 1990 Topps Griffey, '92-93 Chicago' on 1993-94 Fleer Ultra Jordan).",
+  },
+  // ---- sport
+  sport_product: {
+    group: "logo",
+    how: "printed",
+    convention: "Some makers and products are of one sport only ('NBA HOOPS', 'PRO CARDS' minor league baseball, 'PARKHURST' hockey).",
+  },
+  sport_position: {
+    group: "position",
+    how: "printed",
+    convention: "The position word belongs to one sport ('SHORTSTOP' on 1992 Donruss, 'GUARD' on 1993-94 Fleer Ultra, 'QUARTERBACK' on 1991 Upper Deck football).",
+  },
+  sport_team: {
+    group: "team_name",
+    how: "printed",
+    convention: "A team read for sure plays one sport ('ATLANTA BRAVES' on 1992 Donruss, 'CHICAGO BULLS' on 1993-94 Fleer Ultra).",
+  },
+  sport_league_words: {
+    group: "league_words",
+    how: "printed",
+    convention: "League and players' union names outside running text ('MAJOR LEAGUE' on 1992 Donruss, 'NBA' on 1993-94 Fleer Ultra, 'NHLPA' on Upper Deck hockey).",
+  },
+  sport_stat_words: {
+    group: "back_body",
+    how: "printed",
+    convention: "Stat table headers of one sport ('AB RBI SB' on 1992 Donruss, 'REB AST BLK' on 1993-94 Fleer Ultra).",
+  },
+  sport_player_table: {
+    group: "player_table",
+    how: "table",
+    convention: "The bundled player table lists each player in one sport (Chadwick register baseball for 'RAFAEL BELLIARD', Wikidata NBA ids for 'MICHAEL JORDAN'): every row matching the name in the same sport.",
+  },
+} as const satisfies Record<string, Kind>;
 
 export type ObservationKind = keyof typeof OBSERVATION_KINDS;
 
@@ -109,10 +242,8 @@ export function valueKey(v: string): string {
   return v.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]/g, "");
 }
 
-function groupOf(o: Observation): string {
-  const g = OBSERVATION_KINDS[o.kind].group;
-  // Each independent place of an old finder stands for its own group (see Group).
-  return g === "old_finder" ? `${g}:${o.place}` : g;
+function groupOf(o: Observation): Group {
+  return OBSERVATION_KINDS[o.kind].group;
 }
 
 function howOf(o: Observation): How {
@@ -151,9 +282,11 @@ export function decide(observations: readonly Observation[], field: ObsField, sh
   const printed = (list: Observation[]) => list.some((o) => howOf(o) === "printed");
   let value: string | null = shown ?? null;
   if (value == null) {
+    // A near miss never proposes a value: only values with another kind of sign are chosen.
     let best: Observation[] | null = null;
+    const rank = (l: Observation[]) => groupsFor(l).size * 2 + (printed(l) ? 1 : 0);
     for (const list of byValue.values()) {
-      const rank = (l: Observation[]) => groupsFor(l).size * 2 + (printed(l) ? 1 : 0);
+      if (list.every((o) => howOf(o) === "confirm")) continue;
       if (!best || rank(list) > rank(best)) best = list;
     }
     value = best?.[0]?.value ?? null;
@@ -171,6 +304,20 @@ export function decide(observations: readonly Observation[], field: ObsField, sh
     sure = [...places.values()].some((p) => p.size >= 2);
   }
   return { value, sure: sure && !conflict, conflict, groups: groups.size };
+}
+
+/**
+ * The sure or unsure mark of every filled field, from its decision. This is
+ * the one place a field is marked sure (D1): finders only report.
+ */
+export function certaintyOf(values: Partial<Record<ObsField, unknown>>, decisions: Partial<Record<ObsField, Decision>>): Certainty {
+  const out: Certainty = {};
+  for (const [f, v] of Object.entries(values) as [ObsField, unknown][]) {
+    if (v == null || v === "") continue;
+    const d = decisions[f];
+    out[f] = d && d.sure && d.value != null && valueKey(d.value) === valueKey(String(v)) ? "sure" : "unsure";
+  }
+  return out;
 }
 
 export type Certainty = Partial<Record<ObsField, "sure" | "unsure">>;

@@ -2,11 +2,11 @@ import type { ProductType, Sport } from "@/db/schema";
 import { GIVEN_NAMES } from "./given-names";
 import { KEY_CARDS, normalizeName } from "./key-cards";
 import type { OcrLine, OcrResult } from "./ocr";
-import { CERTAIN_FIELDS, type CertainField } from "@/lib/recognition/types";
-import { decide, observe, type ObsField, type Observation } from "./evidence";
+import { CERTAIN_FIELDS } from "@/lib/recognition/types";
+import { certaintyOf, decide, observe, type Certainty, type Decision, type ObsField, type Observation, type ObservationKind } from "./evidence";
+import { decideYear, type YearFacts } from "./year";
+import { confirm } from "./players";
 import { decideName, editDistance, titleWord, type GluedRead, type NameRead as NameReadOut, type NameSigns } from "./name";
-
-type Certainty = "sure" | "unsure";
 
 /**
  * Turns noisy text read from a card, slab label or product box into card details.
@@ -18,12 +18,8 @@ type Certainty = "sure" | "unsure";
 
 export type ParsedCard = {
   year: number | null;
-  /** How many independent signs agree with the year (front set year, copyright, stat table). 0 without a year. */
-  yearSigns: number;
   /** True when the year came only from the stat table's last season (the set of the year before is possible too). */
   yearFromStats: boolean;
-  /** How many independent places name the brand: the front logo, a back logo, the copyright line (0 to 3). */
-  brandSigns: number;
   brand: string | null;
   setName: string | null;
   cardNumber: string | null;
@@ -63,12 +59,14 @@ export type ParsedCard = {
   isAutograph: boolean;
   /** The card says REPRINT: it is not the original card. */
   isReprint: boolean;
-  /** Per filled field: "sure" when two independent signs on the card agree, else "unsure". */
-  certainty: Partial<Record<CertainField, Certainty>>;
+  /** Per filled field, from decide() on the observations (evidence.ts certaintyOf). */
+  certainty: Certainty;
   /** What each finder saw (evidence.ts), the base of `certainty`. */
   observations: Observation[];
   /** Fields whose printed signs name different values: the card waits for the owner (D2). */
   conflicts: ObsField[];
+  /** The player table knows the player, but none of his rows fits the year read (D12): the year is unsure. */
+  yearOutsideSeasons: boolean;
   /** Short plain notes of what was read, for the item's notes. */
   evidence: string[];
 };
@@ -115,6 +113,27 @@ function num(v: unknown, fallback: number): number {
   return typeof v === "number" && Number.isFinite(v) ? v : fallback;
 }
 
+/**
+ * The maker's logo word printed right next to the set's year or season is
+ * read as one word: "DONRUSSI992" (1992 Donruss top band) and "93-94FLEER"
+ * or "934FLEER" (1993-94 Fleer Ultra front, the season with its hyphen and
+ * one digit lost). Split apart, so the maker and the year are each read.
+ */
+const LOGO_WORDS = "TOPPS|FLEER|DONRUSS|BOWMAN|SKYBOX|PANINI|SCORE";
+const GLUED_SEASON = new RegExp(`(?<![\\d'-])('?\\d{2}(?:-\\d{2}|\\d{1,2})?)(?=(?:${LOGO_WORDS})\\b)`, "g");
+const GLUED_YEAR = new RegExp(`\\b(${LOGO_WORDS})([Il|]?\\d{2,4}|'\\d{2})\\b`, "g");
+
+/** "934" before a logo word is the season 93-94 read without "-9"; other digits are only split off. */
+function seasonApart(digits: string): string {
+  const m = /^(\d)(\d)(\d)$/.exec(digits);
+  if (m) {
+    const first = Number(m[1] + m[2]);
+    const next = (first + 1) % 100;
+    if (Number(m[3]) === next % 10) return `${m[1]}${m[2]}-${String(next).padStart(2, "0")} `;
+  }
+  return `${digits} `;
+}
+
 function cleanRaw(s: string): string {
   let plain = "";
   for (const c of s.slice(0, MAX_LINE_CHARS)) {
@@ -132,6 +151,8 @@ function cleanRaw(s: string): string {
     .replace(/(?<![\p{L}\u2022\u00b7\u25cf])\p{Lu}(?:[\u2022\u00b7\u25cf]\p{Lu}){2,}(?![\p{L}\u2022\u00b7\u25cf])/gu, (w) => w.replace(/[\u2022\u00b7\u25cf]/g, ""))
     .replace(/\s*[\u2022\u00b7\u25cf]\s*/g, " \u2022 ")
     .replace(/,(?=[A-Za-z])/g, ", ")
+    .replace(GLUED_SEASON, seasonApart)
+    .replace(GLUED_YEAR, "$1 $2")
     .replace(/\s+/g, " ")
     // A small l inside a word in capitals is a capital I misread ("MARlNERS", "GRlFFEY").
     .replace(/\b[A-Zl]{3,}\b/g, (w) => (w.includes("l") && (w.match(/[A-Z]/g)?.length ?? 0) >= 2 ? w.replace(/l/g, "I") : w))
@@ -379,10 +400,17 @@ const SEASON_CELL = 0.1;
 
 function yearFromTable(lines: Line[]): YearFind | null {
   const rows: { season: number; y: number; h: number; i: number; twoYear: boolean }[] = [];
+  // The season column is headed "Year" or "Yr" (1992 Donruss, 1993-94 Fleer
+  // Ultra). When that header is read alone, a row's first cell must stand
+  // under it (a games cell "66" starting a row cut short is no season), and a
+  // short line there that starts with a season over two years (a form no
+  // other print takes) is a row whose numbers the reader read apart ("92-93 Goldem State").
+  const head = lines.find((l) => l.tokens.length === 1 && /^(?:YEAR|YR|SEASON)$/.test(l.up.replace(/[^A-Z]/g, "")));
+  const underHead = (l: Line) => !head || (Math.abs(l.box.x - head.box.x) < Math.max(head.box.w, SEASON_CELL) && l.box.y > head.box.y);
   lines.forEach((l, i) => {
-    if (l.tokens.length < 2) return;
+    if (l.tokens.length < 2 || !underHead(l)) return;
     const season = rowSeason(l.tokens[0]);
-    if (season != null && isStatRow(l)) rows.push({ season, y: l.box.y, h: l.box.h, i, twoYear: twoYearSeason(l.tokens[0]) });
+    if (season != null && (isStatRow(l) || (head && l.tokens.length <= 4 && twoYearSeason(l.tokens[0])))) rows.push({ season, y: l.box.y, h: l.box.h, i, twoYear: twoYearSeason(l.tokens[0]) });
   });
   if (rows.length === 0) return null;
   // The season is printed in the table's first column. A row starting well
@@ -520,11 +548,24 @@ function tableRows(lines: Line[]): Line[] {
   const sorted = [...cells].sort((a, b) => a.box.y - b.box.y);
   for (const c of sorted) {
     if (used.has(c)) continue;
-    const mid = c.box.y + c.box.h / 2;
-    const row = cells.filter((o) => !used.has(o) && Math.abs(o.box.y + o.box.h / 2 - mid) < Math.min(o.box.h, c.box.h) * 0.5);
+    const level = (a: Line, b: Line) => Math.abs(a.box.y + a.box.h / 2 - (b.box.y + b.box.h / 2)) < Math.min(a.box.h, b.box.h) * 0.5;
+    const row = cells.filter((o) => !used.has(o) && level(o, c));
+    row.sort((a, b) => a.box.x - b.box.x);
+    // A table photographed a little turned: its row climbs or falls steadily,
+    // each cell level with its neighbour though not with the row's far end.
+    for (let grew = true; grew; ) {
+      grew = false;
+      const [first, last] = [row[0], row[row.length - 1]];
+      const next = (end: Line, right: boolean) => cells
+        .filter((o) => !used.has(o) && !row.includes(o) && level(o, end) && (right ? o.box.x >= end.box.x + end.box.w * 0.5 : o.box.x + o.box.w <= end.box.x + end.box.w * 0.5))
+        .sort((a, b) => (right ? a.box.x - b.box.x : b.box.x - a.box.x))[0];
+      const r = next(last, true);
+      if (r) { row.push(r); grew = true; }
+      const l = next(first, false);
+      if (l) { row.unshift(l); grew = true; }
+    }
     if (row.length < 3) continue;
     for (const o of row) used.add(o);
-    row.sort((a, b) => a.box.x - b.box.x);
     const box = { x: row[0].box.x, y: Math.min(...row.map((o) => o.box.y)), w: 0, h: Math.max(...row.map((o) => o.box.h)) };
     box.w = Math.max(...row.map((o) => o.box.x + o.box.w)) - box.x;
     const line = makeLine(row.map((o) => o.raw).join(" "), Math.min(...row.map((o) => o.conf)), box, c.side, c.source);
@@ -598,135 +639,66 @@ function logoShortYear(back: Line[]): number | null {
   return null;
 }
 
-type CardYear = {
-  year: number;
-  how: "front" | "copyright" | "stats" | "brand";
-  /** The copyright year read, when one was. */
-  copyright?: number;
-  lastSeason?: number;
-  /** The year came from a short year in a logo on the back ("'91"). */
-  logoYear?: boolean;
-  /** Independent signs that agree with the year (1 to 3). */
-  signs: number;
-};
+/** Where a line was read, as observations name it. */
+function placeOf(l: Line): string {
+  return `${l.side} ${l.raw.slice(0, 40)} @${l.box.x.toFixed(2)},${l.box.y.toFixed(2)}`;
+}
 
 /**
- * The card's year, card first (12R.4):
- * 1. a set year printed with the maker's name on the front ("DONRUSS 1992",
- *    "'93-94 FLEER" means 1993) wins;
- * 2. else the copyright year on the back. With two copyright years ("1988
- *    USOC", "1991 Impel Marketing") the one on the maker's line, else the
- *    latest. When the stat table's last season is that same year, the card
- *    is of the next year (stats through 1991 and copyright 1991: a 1992 set);
- *    a last season after the copyright year cannot be settled: no year;
- * 3. else the last stat season plus one, else a year on a line with the maker's name.
+ * What the card prints about its year (D12), for year.ts to decide:
+ * 1. a front row with a maker's name and a year ("DONRUSS 1992", also read
+ *    as two boxes; "'93-94 FLEER" means 1993);
+ * 2. the copyright notice: with two ("1988 USOC", "1991 Impel Marketing")
+ *    the one on the maker's line, else the latest;
+ * 3. the stat table's last season; 4. the back's own set lines; 5. a large
+ *    short year in a back logo.
  */
-function findCardYear(front: Line[], back: Line[], all: Line[], brandLines: Set<Line>, seen: { conflict: boolean } = { conflict: false }): CardYear | null {
-  // 1. The front: a row with a maker's name and a year.
-  let frontYear: number | null = null;
-  let frontSeason = false;
+function yearFacts(front: Line[], back: Line[], all: Line[], hits: BrandHit[], brand: string | null): YearFacts {
+  const brandLines = makerLines(hits);
+  let frontYear: YearFacts["front"] = null;
   for (const l of front) {
-    if (!brandLines.has(l) || isCopyrightLine(l)) continue;
+    if (frontYear || !brandLines.has(l) || isCopyrightLine(l)) continue;
     for (const o of front.filter((x) => x === l || sameRow(x, l))) {
       for (const t of o.tokens) {
         const plain = o === l || o.tokens.length <= 2 ? fixedYear(t) : null;
         const y = plain ?? seasonYear(t);
         if (y != null && validYear(y)) {
-          frontYear = y;
-          frontSeason = plain == null && /\d-\d/.test(t);
+          frontYear = { year: y, season: plain == null && /\d-\d/.test(t), place: placeOf(l) };
           break;
         }
       }
-      if (frontYear != null) break;
+      if (frontYear) break;
     }
-    if (frontYear != null) break;
   }
-
-  // 2. Copyright years, the maker's line first.
-  const notices: { year: number; maker: boolean }[] = [];
+  const notices: { year: number; maker: boolean; line: Line }[] = [];
   for (const l of all) {
     const maker = brandLines.has(l);
     if (!copyrightNotice(l, maker)) continue;
     for (const t of l.tokens) {
       const y = fixedYear(t) ?? fixedYear(t.replace(/^(?:COPR|\u00a9)\.?/i, "")) ?? markYear(t);
-      if (y != null) notices.push({ year: y, maker });
+      if (y != null) notices.push({ year: y, maker, line: l });
     }
   }
-  const makerYears = notices.filter((n) => n.maker).map((n) => n.year);
-  const pool = makerYears.length > 0 ? makerYears : notices.map((n) => n.year);
-  const copyright = pool.length > 0 ? Math.max(...pool) : null;
-
+  const pool = notices.some((n) => n.maker) ? notices.filter((n) => n.maker) : notices;
+  const latest = pool.reduce<(typeof pool)[number] | null>((m, n) => (!m || n.year > m.year ? n : m), null);
   const stats = yearFromStats([...back, ...tableRows(back), ...front, ...tableRows(front)]);
-  const last = stats?.lastSeason ?? null;
-
-  if (frontYear != null) {
-    // Signs that cannot fit the front's year leave the year blank: a card is
-    // copyrighted in its year or the year before (season sets: the season's
-    // second year too), and its stat table never runs past its year.
-    const season = frontSeason;
-    if ((copyright != null && (copyright < frontYear - 1 || copyright > frontYear + (season ? 1 : 0))) || (last != null && last > frontYear)) {
-      seen.conflict = true;
-      return null;
-    }
-    let signs = 1;
-    if (copyright != null && copyright >= frontYear - 1) signs++;
-    if (last != null && (last === frontYear - 1 || (season && last === frontYear))) signs++;
-    return { year: frontYear, how: "front", copyright: copyright ?? undefined, lastSeason: last ?? undefined, signs };
-  }
-  // A large short year in a logo on the back ("TOP PROSPECT '91") one year
-  // after the copyright: sets are made the year before they are named for.
-  // One sign only (12R.5 round 2): a logo year is easy to take from a jersey
-  // or a picture, so the year is filled but not sure.
-  if (copyright != null && logoShortYear(back) === copyright + 1) {
-    return { year: copyright + 1, how: "copyright", copyright, lastSeason: last ?? undefined, signs: 1, logoYear: true };
-  }
-  if (copyright != null && stats?.twoYear && last != null && (copyright === last + 1 || copyright === last + 2)) {
-    // Basketball and hockey: the set is named by the season's first year
-    // ("1998-99"), while the copyright often shows the second (\u00a91999).
-    // After a last row of 97-98 the card is of 1998-99: 1998.
-    return { year: last + 1, how: "copyright", copyright, lastSeason: last, signs: 2 };
-  }
-  if (copyright != null) {
-    // The set's own line on the back ("2021 PANINI - PRIZM BASEBALL",
-    // "2022-23 ARTIFACTS"), apart from the copyright line, is one more
-    // sign when it gives the same year.
-    const setLine = backSetLineYears(back, brandLines);
-    const plus = (year: number) => (setLine.has(year) ? 1 : 0);
-    if (last == null) return { year: copyright, how: "copyright", copyright, signs: 1 + plus(copyright) };
-    if (last > copyright) {
-      seen.conflict = true;
-      return null;
-    }
-    if (last === copyright) return { year: copyright + 1, how: "copyright", copyright, lastSeason: last, signs: Math.min(3, 2 + plus(copyright + 1)) };
-    return { year: copyright, how: "copyright", copyright, lastSeason: last, signs: Math.min(3, (last === copyright - 1 ? 2 : 1) + plus(copyright)) };
-  }
-  if (stats) return { year: stats.year, how: "stats", lastSeason: last ?? undefined, signs: 1 };
-  // A year on a line with the maker's name, anywhere ("1989 UPPER DECK").
-  for (const l of all) {
-    if (!brandLines.has(l)) continue;
-    for (const t of l.tokens) {
-      const y = fixedYear(t) ?? seasonYear(t);
-      if (y != null) return { year: y, how: "brand", signs: 1 };
-    }
-  }
-  return null;
-}
-
-/**
- * Years on the back's own set lines: a short line with a maker or product
- * name and a year ("2021 PANINI - PRIZM BASEBALL"), never a copyright line
- * or running text. A season ("2022-23") gives its first year.
- */
-function backSetLineYears(back: Line[], brandLines: Set<Line>): Set<number> {
-  const out = new Set<number>();
+  const setLines: YearFacts["setLines"] = [];
   for (const l of back) {
     if (!brandLines.has(l) || isCopyrightLine(l) || isSentence(l) || l.tokens.length > 6) continue;
     for (const t of l.tokens) {
       const y = fixedYear(t) ?? seasonYear(t);
-      if (y != null) out.add(y);
+      if (y != null) setLines.push({ year: y, place: placeOf(l) });
     }
   }
-  return out;
+  return {
+    front: frontYear,
+    notice: latest ? { year: latest.year, makers: hits.filter((h) => h.line === latest.line).map((h) => h.def.key), place: placeOf(latest.line) } : null,
+    stats: stats?.lastSeason != null ? { lastSeason: stats.lastSeason, twoYear: Boolean(stats.twoYear), year: stats.year, place: "stat table" } : null,
+    setLines,
+    logoShortYear: logoShortYear(back),
+    label: null,
+    brand,
+  };
 }
 
 // ---------------------------------------------------------------------------
@@ -958,23 +930,13 @@ function brandHits(lines: Line[]): BrandHit[] {
       const def = glued && BRANDS.find((b) => b.key === glued.key);
       if (def) hits.push({ def, line: l, score: 4 + (hasYear ? 1 : 0), logo: false });
     }
-    // A logo word with one letter misread ("JONRUSS"): a weak clue, never a logo that beats the copyright.
-    if (l.tokens.length <= 2 && !copyright && !hits.some((h) => h.line === l)) {
-      for (const word of l.lz.split(/[^A-Z]+/)) {
-        if (word.length < 6) continue;
-        const def = FUZZY_LOGOS.find((d) => d.word.length === word.length && editDistance(d.word, word) === 1);
-        const brand = def && BRANDS.find((b) => b.key === def.key);
-        if (brand) hits.push({ def: brand, line: l, score: 1, logo: false });
-      }
-    }
-    // A short maker logo with one letter misread ("tepps" for Topps): never
-    // a brand by itself (plain words sit one letter away from these names),
-    // only a second place that agrees with a brand read elsewhere.
+    // A logo word read with one or two letters wrong or lost ("JONRUSS",
+    // "UTRA", "TPPS"): never a maker by itself (plain words sit close to
+    // these names), only a near miss that confirms what another sign gives (D13).
     if (l.tokens.length <= 2 && !copyright && !isSentence(l) && !hits.some((h) => h.line === l)) {
       for (const word of l.lz.split(/[^A-Z]+/)) {
-        // One letter wrong, or one letter lost ("TPPS": the logo read from a smaller cut-out).
-        const def = CONFIRM_LOGOS.find((d) => (d.word.length === word.length || (word.length >= 4 && d.word.length === word.length + 1)) && editDistance(d.word, word) === 1);
-        const brand = def && BRANDS.find((b) => b.key === def.key);
+        const def = NEAR_MISS_LOGOS.find((d) => nearMiss(word, d.word));
+        const brand = def && BRANDS.find((x) => x.key === def.key);
         if (brand) hits.push({ def: brand, line: l, score: 0, logo: false, confirmOnly: true });
       }
     }
@@ -987,11 +949,6 @@ function makerLines(hits: BrandHit[]): Set<Line> {
   return new Set(hits.filter((h) => !h.confirmOnly).map((h) => h.line));
 }
 
-/** Short maker logos that, read with one letter wrong or lost, only confirm a brand read elsewhere. */
-const CONFIRM_LOGOS: { word: string; key: string }[] = [
-  { word: "TOPPS", key: "topps" }, { word: "FLEER", key: "fleer" }, { word: "SCORE", key: "score" }, { word: "PANINI", key: "panini" },
-];
-
 /** Maker names as they stand in a copyright line read without spaces. */
 const GLUED_MAKERS: { word: string; key: string }[] = [
   { word: "TOPPS", key: "topps" }, { word: "FLEER", key: "fleer" }, { word: "DONRUSS", key: "donruss" },
@@ -1002,25 +959,36 @@ const GLUED_MAKERS: { word: string; key: string }[] = [
   { word: "MAJORLEAGUEMARKETING", key: "mlm" },
 ];
 
-/** Long one-word maker logos, matched with one letter misread on a short line of their own. */
-const FUZZY_LOGOS: { word: string; key: string }[] = [
+/** Maker and product logo words a near miss may confirm. */
+const NEAR_MISS_LOGOS: { word: string; key: string }[] = [
+  { word: "TOPPS", key: "topps" }, { word: "FLEER", key: "fleer" }, { word: "SCORE", key: "score" }, { word: "PANINI", key: "panini" },
   { word: "DONRUSS", key: "donruss" }, { word: "BOWMAN", key: "bowman" }, { word: "PINNACLE", key: "pinnacle" },
   { word: "SKYBOX", key: "skybox" }, { word: "PARKHURST", key: "parkhurst" }, { word: "SPORTFLICS", key: "sportflics" },
+  { word: "ULTRA", key: "ultra" },
 ];
+
+/**
+ * A read word one letter off a logo word (wrong or lost), or two off for a
+ * logo of six or more letters, where the reader's misses are twice as many
+ * chances ("JOMRUSS" for DONRUSS). At least four letters read.
+ */
+function nearMiss(word: string, logo: string): boolean {
+  if (word.length < 4 || word === logo || Math.abs(word.length - logo.length) > 1 || word.length > logo.length) return false;
+  return editDistance(word, logo) <= (logo.length >= 6 ? 2 : 1);
+}
 
 type BrandPick = {
   brand: string; subSet: string | null; sport: Sport | null; sportWeight: number; lines: Line[];
-  /** Independent places that name the brand: a logo on the front, a logo on the back, a copyright line (0 to 3). */
-  signs: number;
-  /** Lines that named the set as a product ("PRIZM"), for the set's own signs. */
-  setLines: Line[];
+  /** Where the brand and the set were read (D13), for decide(). */
+  observations: Observation[];
 };
 
-/** Where a hit stands, for counting independent signs: a logo on one side, a copyright line, or other text. */
-function hitKind(h: BrandHit): string | null {
-  if (h.logo) return `logo-${h.line.side}`;
-  if (isCopyrightLine(h.line)) return "copyright";
-  return isSentence(h.line) ? null : `text-${h.line.side}`;
+/** The observation kind of a maker or product word read on a line; null for running text. */
+function makerKind(h: BrandHit): ObservationKind | null {
+  if (h.confirmOnly) return h.line.side === "front" ? "front_maker_near_miss" : "back_maker_near_miss";
+  if (isCopyrightLine(h.line)) return "copyright_maker";
+  if (isSentence(h.line)) return null;
+  return h.line.side === "front" ? "front_maker" : "back_maker";
 }
 
 /**
@@ -1031,7 +999,7 @@ function hitKind(h: BrandHit): string | null {
 function pickBrand(hits: BrandHit[], year: number | null): BrandPick | null {
   if (hits.length === 0) return null;
   const scores = new Map<string, number>();
-  const has = (k: string) => hits.some((h) => h.def.key === k);
+  const has = (k: string) => hits.some((h) => h.def.key === k && !h.confirmOnly);
   const leafIncOnly = has("leafinc") && !has("leaf");
   const brandOf = (h: BrandHit): string | null => {
     if (h.def.key === "leafinc") {
@@ -1067,21 +1035,27 @@ function pickBrand(hits: BrandHit[], year: number | null): BrandPick | null {
   // A logo or copyright line of a maker outside the chosen one's family.
   const strong = (h: BrandHit) => h.logo || (isCopyrightLine(h.line) && !h.def.weak);
   if (hits.some((h) => strong(h) && brandOf(h) !== null && !sameMaker(brandOf(h)!, chosen))) return null;
-  const mine = hits.filter((h) => brandOf(h) === chosen || (h.def.key === "leafinc" && (chosen === "Donruss" || chosen === "Leaf")));
-  const sub = mine.find((h) => hitNames(h.def, year).set);
-  const sportDef = mine.find((h) => h.def.sport);
-  const kinds = new Set(mine.map(hitKind).filter((k): k is string => k !== null));
-  // The same family's copyright line ("Leaf, Inc." for Donruss, "Pinnacle Brands" for Score) agrees too.
-  if (hits.some((h) => isCopyrightLine(h.line) && brandOf(h) !== null && sameMaker(brandOf(h)!, chosen))) kinds.add("copyright");
+  const named = (h: BrandHit) => brandOf(h) === chosen || (h.def.key === "leafinc" && (chosen === "Donruss" || chosen === "Leaf"));
+  const mine = hits.filter(named);
+  const sub = mine.find((h) => !h.confirmOnly && hitNames(h.def, year).set);
+  const sportDef = mine.find((h) => !h.confirmOnly && h.def.sport);
   const subSet = sub ? hitNames(sub.def, year).set : null;
+  const observations: Observation[] = [];
+  for (const h of hits) {
+    const kind = makerKind(h);
+    if (!kind) continue;
+    // The same family's copyright line ("Leaf, Inc." for Donruss, "Pinnacle Brands" for Score) names the brand too.
+    const family = kind === "copyright_maker" && brandOf(h) !== null && sameMaker(brandOf(h)!, chosen);
+    if (named(h) || family) observations.push(observe("brand", chosen, kind, placeOf(h.line)));
+    if (subSet && hitNames(h.def, year).set === subSet) observations.push(observe("setName", subSet, kind, placeOf(h.line)));
+  }
   return {
     brand: chosen,
     subSet,
     sport: sportDef?.def.sport ?? null,
     sportWeight: sportDef?.def.sportWeight ?? 0,
     lines: mine.filter((h) => !h.confirmOnly).map((h) => h.line),
-    signs: Math.min(3, kinds.size),
-    setLines: subSet ? hits.filter((h) => hitNames(h.def, year).set === subSet).map((h) => h.line) : [],
+    observations,
   };
 }
 
@@ -1177,6 +1151,9 @@ function withTradedSuffix(n: string | null, next: string | undefined): string | 
 }
 
 function numberFromMarkers(l: Line): string | null {
+  // Makers mark the card number on a label line ("No. 336", "#65"); "No. 1"
+  // in running text is a ranking ("Took over as Braves' No. 1 SS", 1992 Donruss).
+  if (runningText(l)) return null;
   const t = l.tokens;
   for (let i = 0; i < t.length; i++) {
     const tok = t[i];
@@ -1276,18 +1253,17 @@ function onlyValue(values: string[]): string | null {
   return set.size === 1 ? values[0] : null;
 }
 
-type NumberFind = { number: string; sure: boolean };
+type NumberFind = { number: string; observations: Observation[] };
 
 /**
  * The card number: printed alone in a top corner of the back (two different
  * ones: none), else a "No." or "#" marker (back, then front), else alone in a
  * bottom corner of the back. Numbers on the front's picture (jerseys) are
- * never card numbers, so the front counts only with a marker.
- *
- * Sure (12R.5 round 2) when two signs agree: a corner number and a marker
- * with the same number, markers on both sides (a holder label and the back),
- * or the number read the same by two reads of its spot. A marker or a top
- * corner that gives a different number contradicts it: no number.
+ * never card numbers, so the front counts only with a marker. A marker or a
+ * top corner that gives a different number contradicts it: no number.
+ * Reports where it was read; decide() makes it sure (two places, or D2's
+ * exception: the corner read the same by the whole read and the enlarged
+ * corner read). One line is one place: a lone "#336" in a corner was read once.
  */
 function findCardNumber(back: Line[], front: Line[]): NumberFind | null {
   const inCorners = (withinPrint: boolean) =>
@@ -1303,58 +1279,25 @@ function findCardNumber(back: Line[], front: Line[]): NumberFind | null {
   const backMarks = markers(back);
   const frontMarks = markers(front);
   const top = cornerLines.filter((x) => x.c.top);
-  let number: string | null = null;
-  let from: Line[] = [];
-  if (top.length > 0) {
-    number = onlyValue(top.map((x) => x.c.number));
-    from = top.map((x) => x.l);
-  } else if (backMarks.length > 0) {
-    number = backMarks[0].n;
-    from = [backMarks[0].l];
-  } else if (frontMarks.length > 0) {
-    number = frontMarks[0].n;
-    from = [frontMarks[0].l];
-  } else {
-    const bottom = cornerLines.filter((x) => !x.c.top);
-    number = onlyValue(bottom.map((x) => x.c.number));
-    from = bottom.map((x) => x.l);
-  }
+  const bottom = cornerLines.filter((x) => !x.c.top);
+  const number = top.length > 0 ? onlyValue(top.map((x) => x.c.number))
+    : backMarks[0]?.n ?? frontMarks[0]?.n ?? onlyValue(bottom.map((x) => x.c.number));
   if (!number) return null;
-  const n = number;
-  // Each place that read a number: the back's corners, its first marker, the front's first marker.
   const reads = [onlyValue(top.map((x) => x.c.number)), backMarks[0]?.n ?? null, frontMarks[0]?.n ?? null].filter((v): v is string => v !== null);
-  if (reads.some((v) => v !== n)) return null;
-  // One line is one sign (12R final review): a lone "#336" in a corner is
-  // both a corner number and a marker, yet it was read once. Places that
-  // share a line with a place already counted add nothing.
-  const groups: Line[][] = [
-    top.filter((x) => x.c.number === n).map((x) => x.l),
-    backMarks[0]?.n === n ? [backMarks[0].l] : [],
-    frontMarks[0]?.n === n ? [frontMarks[0].l] : [],
-  ];
+  if (reads.some((v) => v !== number)) return null;
+  const obs: Observation[] = [];
   const counted = new Set<Line>();
-  let places = 0;
-  for (const g of groups) {
-    if (g.length === 0 || g.some((l) => counted.has(l))) continue;
-    places++;
-    for (const l of g) counted.add(l);
-  }
-  const bottomAgree = top.length === 0 && reads.length > 0 && cornerLines.some((x) => !x.c.top && x.c.number === n && !counted.has(x.l));
-  const twice = from.some((l) => l.twice);
-  const cornerMark = backMarks[0]?.n === n && from.includes(backMarks[0].l) && makerMarkInCorner(backMarks[0].l);
-  return { number: n, sure: places >= 2 || bottomAgree || twice || cornerMark };
-}
-
-/**
- * The maker's own number mark where makers print it: "No. SG-4" as a short
- * line of its own in a top corner of the back, read clearly. "No." is how
- * makers mark the card number ("#" is also used for jerseys), and a top
- * corner is where they put it: place and form agree, a second sign.
- */
-function makerMarkInCorner(l: Line): boolean {
-  const b = l.box;
-  const corner = b.y < CORNER_Y && (b.x < CORNER_X || b.x + b.w > 1 - CORNER_X);
-  return corner && l.tokens.length <= 3 && l.conf >= 0.95 && /^(?:N[Oo0]|n[o0])[.:]/.test(l.tokens[0]);
+  const corner = (x: { l: Line; c: CornerNumber }) => {
+    const place = `back ${x.c.top ? "top" : "bottom"} corner`;
+    obs.push(observe("cardNumber", x.c.number, "corner_number", place));
+    if (x.l.twice) obs.push(observe("cardNumber", x.c.number, "corner_number", place, "corner"));
+    counted.add(x.l);
+  };
+  top.forEach(corner);
+  if (top.length === 0) bottom.filter((x) => x.c.number === number).forEach(corner);
+  if (backMarks[0] && !counted.has(backMarks[0].l)) obs.push(observe("cardNumber", backMarks[0].n, "back_number_marker", placeOf(backMarks[0].l)));
+  if (frontMarks[0]) obs.push(observe("cardNumber", frontMarks[0].n, "front_number_marker", placeOf(frontMarks[0].l)));
+  return { number, observations: obs };
 }
 
 // ---------------------------------------------------------------------------
@@ -1781,7 +1724,7 @@ function winner(v: Votes): Sport | null {
   return tie ? null : best;
 }
 
-/** Sport signs of each kind, for certainty: two kinds that agree make the sport sure. */
+/** Sport signs of each kind, reported as observations (SPORT_KINDS). */
 type SportKinds = Map<Sport, Set<string>>;
 
 function addKind(k: SportKinds | undefined, s: Sport | null | undefined, kind: string) {
@@ -2304,6 +2247,34 @@ function backHeadings(back: Line[]): { names: NameRead[]; header: PosFind | null
 }
 
 /**
+ * Words of one printed line read as separate boxes: single words in
+ * capitals, level on one row, about the same size and next to each other
+ * (the gap under the taller one's height), joined left to right. Only runs
+ * that make a name; no word is dropped.
+ */
+function rowPieces(lines: Line[], ids: Map<Line, string>): NameRead[] {
+  const words = lines
+    .filter((l) => l.tokens.length === 1 && l.box.h > 0 && /^[A-Z][A-Z'.-]+$/.test(l.raw))
+    .map((l) => ({ l, w: nameWord(l.tokens[0]) }))
+    .filter((x): x is { l: Line; w: NameWord } => x.w !== null && !x.w.initials && !STOP_WORDS.has(x.w.key))
+    .sort((a, b) => a.l.box.x - b.l.box.x);
+  const next = (a: Line, b: Line) => {
+    const gap = b.box.x - (a.box.x + a.box.w);
+    const h = Math.max(a.box.h, b.box.h);
+    return sameRow(a, b) && gap > -0.2 * h && gap < h && h < 1.6 * Math.min(a.box.h, b.box.h);
+  };
+  const out: NameRead[] = [];
+  for (const [i, first] of words.entries()) {
+    const run = [first];
+    for (const x of words.slice(i + 1)) if (next(run[run.length - 1].l, x.l)) run.push(x);
+    if (run.length < 2 || words.slice(0, i).some((x) => next(x.l, first.l)) || !looksLikeName(run.map((x) => x.w))) continue;
+    const tallest = run.reduce((m, x) => (x.l.box.h > m.box.h ? x.l : m), first.l);
+    out.push({ words: run.map((x) => titleWord(x.w.word)), suffix: null, line: tallest, header: false, place: run.map((x) => ids.get(x.l)).join("+") });
+  }
+  return out;
+}
+
+/**
  * The name signs of a card (plan D11), only reported here; name.ts decides.
  * Lines are named "f<i>" (front) and "b<i>" (back); a name on stacked lines
  * is named by its lines joined with "+".
@@ -2351,6 +2322,8 @@ function nameFinds(front: Line[], back: Line[]): NameFinds {
   const { names: heads, header } = backHeadings(back);
   // Largest first; a name filling its line before one inside a longer line.
   const fill = (n: NameRead) => (n.words.length + (n.suffix ? 1 : 0)) / Math.max(1, n.line.tokens.filter((t) => /[A-Za-z0-9]/.test(t)).length);
+  // The same on the front ("BOB" "MILACKI" read as two boxes).
+  frontReads.push(...rowPieces(front, ids));
   frontReads.sort((a, b) => b.line.box.h - a.line.box.h || fill(b) - fill(a));
   const nameLines = new Set<Line>();
   for (const n of [...frontReads, ...heads]) for (const l of n.place ? lineOf(n.place) : [n.line]) nameLines.add(l);
@@ -2358,6 +2331,8 @@ function nameFinds(front: Line[], back: Line[]): NameFinds {
     .filter((l) => bigType(l) && !isSentence(l) && !labelLine(l))
     .flatMap((l) => nameRuns(l))
     .filter((n) => n.words.length >= 2);
+  // A name line read as one box a word ("TIM" and "HARDAWAY" on a 1993-94 Fleer Ultra back read enlarged).
+  for (const n of rowPieces(back, ids)) if (bigType(n.line)) banners.push(n);
   const backGlued = back.filter((l) => usual > 0 && l.box.h >= usual && !isSentence(l)).flatMap((l) => glued(l, bigType(l)) ?? []);
   const signs: NameSigns = {
     front: frontReads.map((n) => read(n, false)),
@@ -2545,9 +2520,7 @@ function readsRookieWord(lines: Line[]): boolean {
 function emptyCard(): ParsedCard {
   return {
     year: null,
-    yearSigns: 0,
     yearFromStats: false,
-    brandSigns: 0,
     brand: null,
     setName: null,
     cardNumber: null,
@@ -2571,6 +2544,7 @@ function emptyCard(): ParsedCard {
     certainty: {},
     observations: [],
     conflicts: [],
+    yearOutsideSeasons: false,
     evidence: [],
   };
 }
@@ -2584,6 +2558,19 @@ export function parseCardText(front: OcrResult | null, back: OcrResult | null): 
   }
 }
 
+/** Plain notes of what the year was read from. */
+function yearNotes(ev: string[], f: YearFacts, year: number | null, brand: string | null) {
+  if (year == null) return;
+  if (f.label && f.label.year === year) ev.push(`Read ${year}${brand ? ` ${brand}` : ""} on the holder label`);
+  else if (f.front?.year === year) ev.push(`Read year ${year} next to the brand name on the front`);
+  else if (f.notice && f.notice.year === year) ev.push(`Read copyright line: ${year}${brand ? ` ${brand}` : ""}`);
+  else if (f.notice) {
+    const stats = f.stats ? `, and a stat table ending with ${f.stats.lastSeason}` : "";
+    ev.push(`Read copyright line: ${f.notice.year}${brand ? ` ${brand}` : ""}${stats}, so the card is from ${year}`);
+  } else if (f.stats) ev.push(`Read stat table ending with ${f.stats.lastSeason}, so the card is likely from ${year}`);
+  else ev.push(`Read year ${year} next to the brand name`);
+}
+
 function parseCardInner(front: Line[], back: Line[]): ParsedCard {
   const out = emptyCard();
   const lines = [...back, ...front];
@@ -2593,58 +2580,32 @@ function parseCardInner(front: Line[], back: Line[]): ParsedCard {
   const hits = brandHits(lines);
   const slab = findSlab([...front, ...back]);
   const label = slabLabelYearBrand(lines);
-  // On a graded holder the label's line counts as the label (a strong sign);
-  // on a bare card the same kind of line only fills a year nothing else gave.
+  // On a graded holder the label's line counts as the label (a strong sign,
+  // its own group); on a bare card the same kind of line only fills a year
+  // nothing else gave. The card's own signs are read without the label's line.
   const slabLabel = slab ? label : null;
-  const seen = { conflict: false };
-  let yearFind = findCardYear(front, back, lines, makerLines(hits), seen);
-  if (seen.conflict) ev.push("The years printed on the card do not agree, so the year is left for you");
-  if (!yearFind && !slab && label && !seen.conflict) yearFind = { year: label.year, how: "brand", signs: 1 };
-  // A holder label prints the card's year plainly: it is the best sign. When
-  // the card's own signs give another year, the label's year is used, unsure.
-  if (yearFind && slabLabel && slabLabel.year !== yearFind.year) {
-    ev.push(`The holder label says ${slabLabel.year}, the card's own print says ${yearFind.year}`);
-    yearFind = null;
-  }
-  out.year = yearFind?.year ?? slabLabel?.year ?? null;
-  out.yearSigns = yearFind?.signs ?? (slabLabel ? 1 : 0);
-  out.yearFromStats = yearFind?.how === "stats";
-  const pick = pickBrand(hits, out.year);
-  out.brand = pick?.brand ?? slabLabel?.brand ?? (yearFind && label && !slab ? label.brand : null);
-  out.brandSigns = pick?.signs ?? (slabLabel ? 1 : 0);
-  if (slabLabel) {
-    // The holder label's line is one sign (12R final review): the label and
-    // the card's own print read from that same line are not two. A field is
-    // sure from the label only when a line other than the label agrees.
-    const notLabel = (ls: Line[]) => ls.filter((l) => l !== slabLabel.line);
-    const otherHits = hits.filter((h) => h.line !== slabLabel.line);
-    const otherYear = findCardYear(notLabel(front), notLabel(back), notLabel(lines), makerLines(otherHits));
-    if (out.year === slabLabel.year) out.yearSigns = Math.min(3, 1 + (otherYear?.year === slabLabel.year ? otherYear.signs : 0));
-    const otherPick = pickBrand(otherHits, out.year);
-    if (out.brand === slabLabel.brand) out.brandSigns = Math.min(3, 1 + (otherPick?.brand === slabLabel.brand ? otherPick.signs : 0));
-  }
-  if (!yearFind && slabLabel) ev.push(`Read ${slabLabel.year} ${slabLabel.brand} on the holder label`);
-
-  if (yearFind?.how === "front") {
-    ev.push(`Read year ${yearFind.year} next to the brand name on the front`);
-  } else if (yearFind?.logoYear) {
-    ev.push(`Read copyright line ${yearFind.copyright} and the year '${String(yearFind.year).slice(2)} in a logo on the back, so the card is from ${yearFind.year}`);
-  } else if (yearFind?.how === "copyright" && yearFind.year !== yearFind.copyright) {
-    ev.push(`Read copyright line: ${yearFind.copyright}${out.brand ? ` ${out.brand}` : ""}, and a stat table ending with ${yearFind.lastSeason}, so the card is from ${yearFind.year}`);
-  } else if (yearFind?.how === "copyright") {
-    ev.push(out.brand ? `Read copyright line: ${yearFind.year} ${out.brand}` : `Read copyright line: ${yearFind.year}`);
-  } else if (yearFind?.how === "brand") {
-    ev.push(`Read year ${yearFind.year} next to the brand name`);
-  } else if (yearFind?.how === "stats") {
-    ev.push(`Read stat table ending with ${yearFind.lastSeason}, so the card is likely from ${yearFind.year}`);
-  }
-  if (out.brand && yearFind?.how !== "copyright") ev.push(`Read brand: ${out.brand}`);
+  const notLabel = (ls: Line[]) => (slabLabel ? ls.filter((l) => l !== slabLabel.line) : ls);
+  const cardHits = hits.filter((h) => h.line !== slabLabel?.line);
+  const facts = yearFacts(notLabel(front), notLabel(back), notLabel(lines), cardHits, pickBrand(cardHits, null)?.brand ?? null);
+  if (slabLabel) facts.label = { year: slabLabel.year, place: "holder label" };
+  const yd = decideYear(facts);
+  if (yd.conflict) ev.push("The years printed on the card do not agree, so the year is left for you");
+  out.year = yd.value != null ? Number(yd.value) : !yd.conflict && !slab && label ? label.year : null;
+  out.yearFromStats = yd.fromStats;
+  const pick = pickBrand(cardHits, out.year);
+  out.brand = pick?.brand ?? slabLabel?.brand ?? (out.year != null && label && !slab ? label.brand : null);
+  const obs: Observation[] = [...yd.observations, ...(pick?.observations ?? [])];
+  if (slabLabel) obs.push(observe("brand", slabLabel.brand, "holder_label", "holder label"));
+  if (yd.conflict) out.conflicts.push("year");
+  yearNotes(ev, facts, out.year, out.brand);
+  if (out.brand && !(facts.notice && out.year != null)) ev.push(`Read brand: ${out.brand}`);
   if (!out.brand && hits.some((h) => h.def.key === "leafinc")) {
     ev.push("The copyright line says Leaf, Inc., which made both Donruss and Leaf cards. Check the logo on the front for the brand.");
   }
 
   const numberFind = findCardNumber(back, front);
   out.cardNumber = numberFind?.number ?? null;
+  obs.push(...(numberFind?.observations ?? []));
   if (out.cardNumber) ev.push(`Read card number ${out.cardNumber}`);
 
   out.setName = findSetName(pick, lines, out.cardNumber);
@@ -2684,14 +2645,16 @@ function parseCardInner(front: Line[], back: Line[]): ParsedCard {
   // League and sport words in running text ("He played 3 years of football")
   // are about the player's life: they count for little.
   // Kinds of sign per sport (12R.5 round 2): the sport is never guessed, it
-  // needs a positive sign, and it is sure only when two kinds agree.
+  // needs a positive sign; decide() weighs the kinds.
   const kinds: SportKinds = new Map();
   const votes: Votes = new Map();
   if (pick) {
     vote(votes, pick.sport, pick.sportWeight);
     addKind(kinds, pick.sport, "product");
   }
-  leagueAndStatVotes(lines.filter((l) => !isSentence(l)), votes, kinds);
+  // A stat table read cell by cell counts as its rows (its header row names the sport's stats).
+  const backRows = tableRows(back);
+  leagueAndStatVotes([...lines.filter((l) => !isSentence(l)), ...backRows], votes, kinds);
   const prose: Votes = new Map();
   leagueAndStatVotes(lines.filter((l) => isSentence(l)), prose);
   for (const [sp, w] of prose) vote(votes, sp, w / 4);
@@ -2709,7 +2672,6 @@ function parseCardInner(front: Line[], back: Line[]): ParsedCard {
   }
   // An Olympic or other multi-sport card: "Athletics" there is track and field.
   const olympic = isOlympicCard(lines);
-  const backRows = tableRows(back);
   const { team, hint } = olympic
     ? { team: null, hint: null }
     : findTeam([...front, ...back, ...backRows], out.year, winner(votes), finds.nameLines, pos);
@@ -2725,11 +2687,21 @@ function parseCardInner(front: Line[], back: Line[]): ParsedCard {
     votes.set("basketball", Math.max(0, (votes.get("basketball") ?? 0) - 2));
     pos = null;
   }
-  if (team && supported(team)) {
-    out.team = team.team;
-    vote(votes, team.sport, 3);
-    addKind(kinds, team.sport, "team");
-    ev.push(`Read team: ${team.team}`);
+  // The team's printed signs (D13), decided by the one rule; without a value
+  // from them, the team finder's single team line or its hint as before.
+  const teamObs = olympic ? [] : teamSigns(front, back, backRows, out.year, winner(votes), finds.nameLines);
+  const teamD = decide(teamObs, "team");
+  obs.push(...teamObs);
+  // A nickname alone is not enough: two places, the team's city, or a sign of its sport (league words, stat headers, a position, the maker).
+  const signed = teamD.value && !teamD.conflict ? TEAM_BY_NAME.get(teamD.value) : undefined;
+  const cityRead = (t: TeamDef) => lines.some((l) => CITY_RES.get(t.city)!.test(l.lz));
+  const read = signed && (teamD.groups >= 2 || cityRead(signed) || (votes.get(signed.sport) ?? 0) > 0) ? { team: teamD.value!, sport: signed.sport }
+    : team && supported(team) ? team : null;
+  if (read) {
+    out.team = read.team;
+    vote(votes, read.sport, 3);
+    addKind(kinds, read.sport, "team");
+    ev.push(`Read team: ${read.team}`);
   } else if (team || hint) {
     const h = (team ?? hint)!;
     // "COWBOYS" with the baseball position SS: signs that disagree, no hint.
@@ -2772,10 +2744,6 @@ function parseCardInner(front: Line[], back: Line[]): ParsedCard {
     }
   }
 
-  // A season sport card (basketball, hockey, soccer) with only a copyright
-  // year: the copyright may show either year of the season (\u00a91993 on a
-  // 1993-94 set, \u00a91999 on a 1998-99 one), so the year read stays, unsure.
-
   out.player = named.player;
   // The key card list's form of a read name (a suffix it prints): the value only, never a sign.
   const canonical = named.player ? KEY_PLAYERS.get(normalizeName(named.player)) : undefined;
@@ -2789,46 +2757,99 @@ function parseCardInner(front: Line[], back: Line[]): ParsedCard {
   out.firstNameHint = finds.hint;
   if (named.conflict) out.conflicts.push("player");
 
-  // Fields whose finders are rebuilt in tasks 8 and 9: each present "sure"
-  // is two observations (the old finder truly counted two independent
-  // places), anything else one; a year only from the stat table is a guess.
-  const oldSure: Record<Exclude<CertainField, "player">, boolean> = {
-    year: out.yearSigns >= 2,
-    brand: out.brandSigns >= 2,
-    cardNumber: numberFind?.sure === true,
-    setName: setSure(pick, out.setName),
-    sport: !olympic && out.sport != null && [...(kinds.get(out.sport) ?? [])].length >= 2 && others.length === 0,
-    team: cityTeam == null && out.team != null && team != null && (team.city || team.twoPlaces === true),
-  };
-  const obs: Observation[] = [...named.observations];
-  for (const [f, sure] of Object.entries(oldSure) as [Exclude<CertainField, "player">, boolean][]) {
-    const value = out[f];
-    if (value == null) continue;
-    const v = String(value);
-    const guess = f === "year" && out.yearFromStats;
-    obs.push(observe(f, v, guess ? "old_guess" : "old_sign", "sign 1"));
-    if (sure) obs.push(observe(f, v, "old_sign", "sign 2"));
+  // Sport signs, one observation per kind of sign; the player table's sport is one more.
+  if (!olympic) {
+    for (const [sp, set] of kinds) for (const k of set) obs.push(observe("sport", sp, SPORT_KINDS[k], k));
+    const tableSport = named.player ? confirm(named.player.split(" "), { year: out.year })?.sport ?? null : null;
+    if (tableSport) obs.push(observe("sport", tableSport, "sport_player_table", "player table", "table"));
   }
+  obs.push(...named.observations);
   out.observations = obs;
+  const decisions: Partial<Record<ObsField, Decision>> = {
+    player: { value: out.player, sure: named.sure, conflict: named.conflict, groups: 0 },
+  };
   for (const f of CERTAIN_FIELDS) {
-    const value = out[f];
-    if (value == null) continue;
-    const sure = f === "player" ? named.sure : decide(obs, f as ObsField, String(value)).sure;
-    out.certainty[f] = sure ? "sure" : "unsure";
+    if (f !== "player" && out[f] != null) decisions[f] = decide(obs, f, String(out[f]));
+  }
+  // The player table's seasons only check the year (D12): rows for the name,
+  // none of them fitting the year, make the year unsure and hold the card.
+  const sportOpt = out.sport === "baseball" || out.sport === "basketball" || out.sport === "hockey" || out.sport === "football" ? out.sport : null;
+  if (named.player && out.year != null && decisions.year && confirm(named.player.split(" "), { sport: sportOpt }) && !confirm(named.player.split(" "), { sport: sportOpt, year: out.year })) {
+    out.yearOutsideSeasons = true;
+    decisions.year = { ...decisions.year, sure: false };
+    ev.push("The year read is outside the seasons the player table gives for this player");
+  }
+  out.certainty = certaintyOf(Object.fromEntries(CERTAIN_FIELDS.map((f) => [f, out[f]])), decisions);
+  return out;
+}
+
+/** Sport sign kinds of the sport votes, as observation kinds. */
+const SPORT_KINDS: Record<string, ObservationKind> = {
+  product: "sport_product", position: "sport_position", team: "sport_team", league: "sport_league_words", stats: "sport_stat_words",
+};
+
+/** Every team the team table knows, by its full name. */
+const TEAM_BY_NAME = new Map<string, TeamDef>(TEAMS.map((t) => [`${t.city} ${t.nick}`, t]));
+
+/** The nicknames read exactly, in capitals, on a team line (see teamLine). */
+function teamLineNicks(l: Line): NickGroup[] {
+  const out: NickGroup[] = [];
+  let work = l.lz;
+  for (const v of VARIANTS) {
+    v.re.lastIndex = 0;
+    let m: RegExpExecArray | null;
+    while ((m = v.re.exec(work)) !== null) {
+      const start = m.index;
+      const end = start + m[0].length;
+      work = work.slice(0, start) + " ".repeat(end - start) + work.slice(end);
+      v.re.lastIndex = end;
+      if (excludedNick(v.group.key, l.lz.slice(0, start), l.lz.slice(end)) || !capitalized(l.raw.slice(start, end))) continue;
+      if (teamLine(l, start, end, v.group) && !out.includes(v.group)) out.push(v.group);
+    }
   }
   return out;
 }
 
-
 /**
- * A set is sure when its product name was read in two places (front and back
- * logos), or once as a logo with its maker named in another place.
+ * The team's printed signs (D13): the front's team line (a nickname with
+ * the position, or alone on a short line), a team line in the back's
+ * heading, and the club of the stat table's latest season (by its nickname,
+ * or by its city when one team of the card's sport played there). The team
+ * table resolves each by city, sport and year.
  */
-function setSure(pick: BrandPick | null, setName: string | null): boolean {
-  if (!pick || !setName || pick.subSet !== setName) return false;
-  const places = new Set(pick.setLines);
-  if (places.size >= 2) return true;
-  return pick.lines.some((l) => !places.has(l) && !isSentence(l));
+function teamSigns(front: Line[], back: Line[], rows: Line[], year: number | null, sport: Sport | null, nameLines: ReadonlySet<Line>): Observation[] {
+  const all = [...front, ...back];
+  const obs: Observation[] = [];
+  const add = (group: NickGroup, l: Line, kind: ObservationKind) => {
+    const t = resolveTeam(group, l, all, year, sport, false);
+    if (!t.ambiguous && t.sport) obs.push(observe("team", t.team, kind, placeOf(l)));
+  };
+  const short = (l: Line) => !nameLines.has(l) && !isSentence(l) && l.tokens.length <= 5 && rowSeason(l.tokens[0] ?? "") == null;
+  for (const l of front) if (short(l)) for (const g of teamLineNicks(l)) add(g, l, "front_team_line");
+  for (const l of back) if (short(l) && l.box.y < HEADING_TOP) for (const g of teamLineNicks(l)) add(g, l, "back_team_line");
+  // The latest season's row; two rows of that season (a trade) name no one club.
+  let last: { season: number; lines: Line[] } | null = null;
+  for (const l of [...back, ...rows]) {
+    const season = rowSeason(l.tokens[0] ?? "");
+    if (season == null || l.tokens.length < 2 || !isStatRow(l)) continue;
+    if (!last || season > last.season) last = { season, lines: [l] };
+    else if (season === last.season) last.lines.push(l);
+  }
+  const clubs = new Set<string>();
+  for (const l of last?.lines ?? []) {
+    const nicks = teamLineNicks(l);
+    for (const g of nicks) {
+      const t = resolveTeam(g, l, all, year, sport, false);
+      if (!t.ambiguous && t.sport) clubs.add(t.team);
+    }
+    if (nicks.length === 0 && sport) {
+      const words = l.tokens.slice(1).filter((t) => /^[A-Za-z.]+$/.test(t)).join(" ").toUpperCase();
+      const here = TEAMS.filter((t) => t.sport === sport && t.city.toUpperCase() === words && (year == null || (year >= t.from && year <= t.to)));
+      if (here.length === 1) clubs.add(`${here[0]!.city} ${here[0]!.nick}`);
+    }
+  }
+  if (clubs.size === 1) obs.push(observe("team", [...clubs][0]!, "stat_last_club", "stat table"));
+  return obs;
 }
 
 // ---------------------------------------------------------------------------

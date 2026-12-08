@@ -112,10 +112,15 @@ describe("a lone season row with its totals row misread", () => {
 });
 
 describe("the card number in the maker's place and form", () => {
-  it("No. RS-12 alone in a top corner of the back, read clearly: sure", () => {
+  it("No. RS-12 alone in a top corner of the back, read once: printed once, so unsure (D2)", () => {
     const p = parse(null, [["No. RS-12", 0.05, 0.06, 0.15, 0.03, 0.98], ["MIKE TROUT", 0.45, 0.25, 0.5, 0.04]]);
     expect(p.cardNumber).toBe("RS-12");
-    expect(p.certainty.cardNumber).toBe("sure");
+    expect(p.certainty.cardNumber).toBe("unsure");
+  });
+
+  it("a number in running text is a ranking, not the card number ('Braves' No. 1 SS', 1992 Donruss)", () => {
+    const p = parse(null, [["107", 0.06, 0.73, 0.08, 0.07], ["Took over as Braves' No. 1", 0.52, 0.7, 0.23, 0.05]]);
+    expect(p.cardNumber).toBe("107");
   });
 
   it("the same mark in the middle of the back, or read poorly, stays unsure", () => {

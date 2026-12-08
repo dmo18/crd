@@ -66,7 +66,10 @@ describe("the owner's four cards, from the recorded reader text", () => {
     const noBand = { ...front, lines: front.lines.filter((l) => l.source !== "band") };
     const p = parseCardText(noBand, back);
     expect(p.year).toBe(1992);
-    expect(p.brand).toBe("Donruss");
+    // "LEAF, INC" names two makers (Donruss and Leaf) and the back's misread
+    // logo only confirms: without the front band the brand stays blank (D13).
+    expect(p.brand).toBeNull();
+    expect(parseCardText(front, back)).toMatchObject({ year: 1992, brand: "Donruss" });
   });
 
   it("Milacki and Mills: the back's dates and 'Signed by Orioles' give no serial and no autograph", () => {

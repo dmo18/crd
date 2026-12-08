@@ -35,7 +35,7 @@ describe("brand: licence text is never the maker", () => {
     const back: Row[] = [["TOPPS", 0.1, 0.1, 0.11, 0.02], ["BASEBALL", 0.125, 0.1, 0.12, 0.02]];
     const p = parse(null, back);
     expect(p.brand).toBe("Topps");
-    expect(p.brandSigns).toBe(1);
+    expect(p.certainty.brand).toBe("unsure");
   });
 
   it("reads UDC and a misread \"Deck Co\" in the copyright line as Upper Deck", () => {

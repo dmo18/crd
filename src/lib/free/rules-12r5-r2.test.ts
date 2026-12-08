@@ -137,7 +137,8 @@ describe("makers and their products, by era", () => {
   it("Panini products from 2010 on: brand Panini, the product as the set", () => {
     const prizm = parse([["PRIZM", 0.05, 0.1, 0.2, 0.04]], [copy("© 2021 Panini America, Inc.")]);
     expect(prizm).toMatchObject({ brand: "Panini", setName: "Prizm", year: 2021 });
-    expect(prizm.certainty).toMatchObject({ brand: "sure", setName: "sure" });
+    // The product's name is printed once: the maker's copyright line names Panini, not Prizm (D2).
+    expect(prizm.certainty).toMatchObject({ brand: "sure", setName: "unsure" });
     expect(parse([["DONRUSS", 0.05, 0.1, 0.2, 0.04]], [copy("© 2015 Panini America, Inc.")])).toMatchObject({ brand: "Panini", setName: "Donruss" });
     expect(parse([["OPTIC", 0.05, 0.1, 0.2, 0.04]], [copy("© 2019 Panini America, Inc.")])).toMatchObject({ brand: "Panini", setName: "Optic" });
     expect(parse([["SELECT", 0.05, 0.1, 0.2, 0.04]], [copy("© 2020 Panini America, Inc.")])).toMatchObject({ brand: "Panini", setName: "Select" });

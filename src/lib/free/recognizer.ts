@@ -824,6 +824,7 @@ export class FreeRecognizer implements Recognizer {
     if (!key && match) hold.push("key_list_guess");
     if (!nameBothSides) hold.push("name_one_side");
     if (parsed.conflicts.length > 0) hold.push("signs_disagree");
+    if (parsed.yearOutsideSeasons) hold.push("year_outside_seasons");
     // Confidence is computed from the key fields' certainty (D3); only a card
     // that may file by itself (D4) reaches the review line. The outside
     // player lookup and the key card list add nothing: the bench cannot
