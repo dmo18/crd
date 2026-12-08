@@ -89,7 +89,7 @@ export function DeletedList({ rows, total, page, pageCount, prev, next }: {
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             <Button type="button" disabled={n === 0} onClick={() => open("restore")}>Restore{n ? ` ${items(n)}` : ""}</Button>
             <Button type="button" variant="danger" disabled={n === 0} onClick={() => open("forever")}>Delete forever{n ? ` (${n})` : ""}</Button>
-            <Button type="button" variant="danger" className="sm:col-span-2" onClick={() => open("empty")}>Empty the bin ({total.toLocaleString("en-US")})</Button>
+            <Button type="button" variant="danger" className="sm:col-span-2" onClick={() => open("empty")}>Empty the bin now ({total.toLocaleString("en-US")})</Button>
           </div>
         ) : ask === "restore" ? (
           <div className="flex flex-col gap-2">
@@ -111,7 +111,7 @@ export function DeletedList({ rows, total, page, pageCount, prev, next }: {
             </label>
             <div className="flex flex-col gap-2 sm:flex-row">
               <Button type="button" variant="danger" disabled={busy || !sure} onClick={() => void go()}>
-                {busy ? "Removing" : ask === "empty" ? `Empty the bin (${items(total)})` : `Delete ${items(n)} forever`}
+                {busy ? "Removing" : ask === "empty" ? `Empty the bin now (${items(total)})` : `Delete ${items(n)} forever`}
               </Button>
               <Button type="button" variant="secondary" disabled={busy} onClick={() => setAsk(null)}>Cancel</Button>
             </div>

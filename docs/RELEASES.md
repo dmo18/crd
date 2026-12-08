@@ -26,6 +26,7 @@ numbers afterwards, in the order they went live.
 
 | Number | Tag | Commit | Commit date | What changed | Data backup before it |
 |---|---|---|---|---|---|
+| 14.4 | reset-live | 0da75c0 | 2026-12-08 | Delete for good (one card or a selection), Empty the bin now, and a full reset page with a safety copy | delete-reset-20261208T1643 |
 | 14.3 | footer-live | 174c54a | 2026-12-08 | The footer and the sign in page show the release number | footer-20261208T1437 |
 | 14.2 | reading-a-live | 0e61b13 | 2026-12-08 | A card files by itself only when its surname is printed on both sides; the outside name lookup adds nothing | reading-a-20261208T0258 |
 | 14.1 | product7-live | e1edff8 | 2026-11-27 | Duplicates never filed silently, sort applies at once, plain export labels, set counts | pre-product7 |

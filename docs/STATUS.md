@@ -1,5 +1,11 @@
 # Status
 
+## Delete for good and full reset (2026-12-08, branch work/reset, not deployed)
+- "Delete for good" on the item page, in Manage's selection bar and in Review's selection bar (two step sheet). It uses the bin's purge (`purgeItems(ids, db, true)`), so rows, photos, value history and undo entries go; live and binned items both work.
+- "Empty the bin now" in Recently deleted (it already existed as "Empty the bin"; renamed).
+- `/more/reset` ("Start over" on More): `src/lib/reset/reset.ts`. Safety copy in DATA_DIR/backups (kept 30 days), one transaction, files after commit, counters restarted, VACUUM, one "Everything was reset" activity entry. Never touches the password and sign-in tables, outside_usage, outside_state, connection keys, alert state.
+- Not run on real data. Tests use temporary databases and folders.
+
 ## Rollback of the filing guard (2026-12-08, task 3)
 - The guard adds a new hold reason, "name_one_side" (the player's last name was not read on both the front and the back), to cards it holds.
 - The live build before it (e1edff8, tag product7-live) does not know this reason. On that build such a card loses its whole hold list: the catalog link may then file it, and Review stops showing why it waits.

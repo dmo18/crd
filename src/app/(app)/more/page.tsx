@@ -119,6 +119,12 @@ export default async function MorePage() {
         <LinkButton href="/more/activity" variant="secondary">See activity</LinkButton>
       </Card>
 
+      <Card className="flex flex-col gap-2">
+        <h2 className="text-lg font-semibold">Start over</h2>
+        <p className="text-sm text-muted">Erase your cards and test scans so the app has no memory of them. Your password stays.</p>
+        <LinkButton href="/more/reset" variant="secondary">Reset the app</LinkButton>
+      </Card>
+
       <Alerts channels={channels} />
 
       <ChangePassword />
