@@ -25,7 +25,7 @@ numbers afterwards, in the order they went live.
 ## Published versions (newest first)
 
 | Number | Tag | Commit | Commit date | What changed | Data backup before it |
-|---|---|---|---|---|
+|---|---|---|---|---|---|
 | 14.2 | reading-a-live | 0e61b13 | 2026-12-08 | A card files by itself only when its surname is printed on both sides; the outside name lookup adds nothing | reading-a-20261208T0258 |
 | 14.1 | product7-live | e1edff8 | 2026-11-27 | Duplicates never filed silently, sort applies at once, plain export labels, set counts | pre-product7 |
 | 14.0 | product6-live | acfb0e6 | 2026-11-27 | Sets and checklists, Want marks, missing list | pre-product6 |
