@@ -194,6 +194,22 @@ describe("parseCardText", () => {
     expect(ny.sport).toBe("hockey");
   });
 
+  it("a holder label year kept against a stat table past it stays unsure (never sure again)", () => {
+    const p = parseCardText(
+      ocr([["1989 UPPER DECK #1 KEN GRIFFEY JR. MINT 9 12345678", 0.05, 0.05, 0.9, 0.04, 0.8], ["PSA", 0.05, 0.85, 0.1, 0.04, 0.7]]),
+      ocr([
+        ["KEN GRIFFEY JR.", 0.08, 0.3, 0.5, 0.04, 0.85],
+        ["YEAR CLUB G AB R H 2B 3B HR RBI AVG", 0.34, 0.1, 0.8, 0.03, 0.7],
+        ["1989 Seattle 127 455 61 120 23 0 16 61 .264", 0.38, 0.1, 0.8, 0.03, 0.7],
+        ["1990 Seattle 155 597 91 179 28 7 22 80 .300", 0.42, 0.1, 0.8, 0.03, 0.7],
+        ["© 1989 THE UPPER DECK COMPANY PRINTED IN U.S.A.", 0.95, 0.1, 0.8, 0.02, 0.8],
+      ]),
+    );
+    expect(p.year).toBe(1989);
+    expect(p.conflicts).toContain("year");
+    expect(p.certainty.year).toBe("unsure");
+  });
+
   it("reads a PSA slab label", () => {
     const p = parseCardText(
       ocr([

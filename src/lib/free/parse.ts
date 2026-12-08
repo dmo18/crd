@@ -2774,6 +2774,10 @@ function parseCardInner(front: Line[], back: Line[]): ParsedCard {
   for (const f of CERTAIN_FIELDS) {
     if (f !== "player" && out[f] != null) decisions[f] = decide(obs, f, String(out[f]));
   }
+  // The year's own decision (year.ts) stands: a year it kept unsure (signs
+  // that break the card's physical limits, a holder label year kept against
+  // them) is never made sure by deciding its observations again.
+  if (decisions.year && (yd.conflict || yd.value !== String(out.year))) decisions.year = { ...decisions.year, sure: false };
   // The player table's seasons only check the year (D12): rows for the name,
   // none of them fitting the year, make the year unsure and hold the card.
   const sportOpt = out.sport === "baseball" || out.sport === "basketball" || out.sport === "hockey" || out.sport === "football" ? out.sport : null;
