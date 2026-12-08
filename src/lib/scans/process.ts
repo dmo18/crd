@@ -145,8 +145,7 @@ export function insertRecognized(tx: Db, o: {
     const row = itemFromRecognition(r, { scanId: o.scanId, locationId: o.locationId, valueSource: o.valueSource, now: o.at, recognizer: o.recognizer, uncut: o.uncut });
     const item = tx.insert(items).values(row).returning().get();
     made.push(item.id);
-    // A card the reader's filing rule refused (PLAN D4) is linked but still waits for the owner.
-    if (r.kind === "card" && r.catalog?.status === "matched") linkVerifiedMatch(tx, item.id, o.at, r.evidence?.mayFile === false);
+    if (r.kind === "card" && r.catalog?.status === "matched") linkVerifiedMatch(tx, item.id, o.at);
     if (row.estValueCents != null) {
       tx.insert(valuations).values({
         itemId: item.id, source: o.valueSource, lowCents: row.estLowCents, highCents: row.estHighCents,
@@ -253,9 +252,9 @@ export async function processScan(scanId: number, deps: ProcessDeps = {}): Promi
  * in a savepoint of its own. When it cannot be linked, the list stays for
  * the owner's tap and the scan goes on. Never throws.
  */
-function linkVerifiedMatch(tx: Db, itemId: number, at: Date, refused: boolean): void {
+function linkVerifiedMatch(tx: Db, itemId: number, at: Date): void {
   try {
-    tx.transaction((sp) => { autoLinkIn(sp as unknown as Db, itemId, at, { refused }); });
+    tx.transaction((sp) => { autoLinkIn(sp as unknown as Db, itemId, at); });
   } catch (err) {
     log.warn("catalog_match_link_failed", { itemId, error: errorKind(err) });
   }
