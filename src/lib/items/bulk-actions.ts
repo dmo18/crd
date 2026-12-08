@@ -10,7 +10,7 @@ import { purgeItems, restoreItems } from "./bin";
 import { itemLabel } from "@/lib/audit/subjects";
 import { refreshGuideQuietly } from "@/lib/valuation/guide/apply";
 import {
-  applyBulk, binIds, MAX_BULK_IDS, parseAction, parseSelection, previewBulk, selectionIdsForPurge, undoBulk, type BulkPreview,
+  applyBulk, binIds, MAX_BULK_IDS, parseAction, parseSelection, previewBulk, previewForGood, selectionIdsForPurge, undoBulk, type BulkPreview,
 } from "./bulk";
 
 type Fail = { error: string };
@@ -116,6 +116,19 @@ export async function purgeItemsAction(ids: unknown): Promise<{ removed: number 
   const r = idsSchema.safeParse(ids);
   if (!r.success) return { error: r.error.issues[0]?.message ?? "Select the items again." };
   return purge(r.data);
+}
+
+/** Step one for "all matching": the count and the fingerprint the delete must send back. Changes nothing. */
+export async function previewForGoodAction(selection: unknown): Promise<{ count: number; fingerprint: string } | Fail> {
+  await requireOwner();
+  const sel = parseSelection(selection);
+  if ("error" in sel) return sel;
+  try {
+    return previewForGood(sel);
+  } catch (err) {
+    log.error("purge_preview_failed", { error: errorKind(err) });
+    return FAILED;
+  }
 }
 
 /**

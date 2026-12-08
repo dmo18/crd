@@ -1,12 +1,13 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import type Database from "better-sqlite3";
-import { count, inArray } from "drizzle-orm";
+import { count, inArray, notInArray } from "drizzle-orm";
 import type { SQLiteTable } from "drizzle-orm/sqlite-core";
 import { getDb, type Db } from "@/db";
 import {
   auditEvents, bulkOps, cardSets, catalogCards, catalogSources, checklistEntries, collectionSnapshots, images, items,
-  locations, outsideCache, playerFacts, scans, valuations, wantedCards,
+  locations, outsideCache, outsideState, outsideUsage, playerFacts, scans, valuations, wantedCards,
+  alertState, authState, connectionKeys, loginAttempts, ownerSettings, SECURITY_AUDIT_EVENTS,
 } from "@/db/schema";
 import { recordAudit } from "@/lib/audit/store";
 import { env } from "@/lib/env";
@@ -39,14 +40,45 @@ export type ResetCounts = {
 };
 
 export type ResetResult =
-  | { ok: true; counts: ResetCounts; options: ResetOptions; backupFile: string | null }
+  | { ok: true; counts: ResetCounts; options: ResetOptions; backupFile: string | null; warning: string | null }
   | { ok: false; error: string };
 
 export const DEFAULT_OPTIONS: ResetOptions = { readerPhotos: true, catalog: false, locations: false, backup: true };
 
-/** Tables whose AUTOINCREMENT counter restarts, by option. */
-const ALWAYS_TABLES = ["items", "images", "scans", "valuations", "bulk_ops", "audit_events", "wanted_cards"] as const;
-const CATALOG_TABLES = ["catalog_cards", "catalog_sources", "card_sets", "checklist_entries"] as const;
+export type ResetGroup = "always" | "catalog" | "locations" | "kept";
+export type ResetStep = { name: string; table: SQLiteTable; group: ResetGroup; restart: boolean };
+
+/**
+ * Every table in the database, once. Rows are deleted in this order (children
+ * before parents). "kept" tables are never touched. Counters of items, images
+ * and scans are NOT restarted, so an old id is never given to a new card or
+ * scan (reader sample photos are named by scan id). A test checks that this
+ * list matches the real tables exactly.
+ */
+export const RESET_PLAN: readonly ResetStep[] = [
+  { name: "images", table: images, group: "always", restart: false },
+  { name: "valuations", table: valuations, group: "always", restart: true },
+  { name: "collection_snapshots", table: collectionSnapshots, group: "always", restart: false },
+  { name: "wanted_cards", table: wantedCards, group: "always", restart: true },
+  { name: "items", table: items, group: "always", restart: false },
+  { name: "scans", table: scans, group: "always", restart: false },
+  { name: "bulk_ops", table: bulkOps, group: "always", restart: true },
+  { name: "audit_events", table: auditEvents, group: "always", restart: false },
+  { name: "checklist_entries", table: checklistEntries, group: "catalog", restart: true },
+  { name: "card_sets", table: cardSets, group: "catalog", restart: true },
+  { name: "catalog_sources", table: catalogSources, group: "catalog", restart: true },
+  { name: "catalog_cards", table: catalogCards, group: "catalog", restart: true },
+  { name: "outside_cache", table: outsideCache, group: "catalog", restart: false },
+  { name: "player_facts", table: playerFacts, group: "catalog", restart: false },
+  { name: "locations", table: locations, group: "locations", restart: true },
+  { name: "owner_settings", table: ownerSettings, group: "kept", restart: false },
+  { name: "auth_state", table: authState, group: "kept", restart: false },
+  { name: "login_attempts", table: loginAttempts, group: "kept", restart: false },
+  { name: "outside_usage", table: outsideUsage, group: "kept", restart: false },
+  { name: "outside_state", table: outsideState, group: "kept", restart: false },
+  { name: "connection_keys", table: connectionKeys, group: "kept", restart: false },
+  { name: "alert_state", table: alertState, group: "kept", restart: false },
+];
 
 /** The raw SQLite handle behind a drizzle database (needed for backup, VACUUM and counters). */
 export function sqliteOf(db: Db): Database.Database {
@@ -65,7 +97,7 @@ export function resetPreview(db: Db = getDb()): { items: number; photos: number;
   const c = (t: SQLiteTable) => n(db.select({ n: count() }).from(t).get()?.n);
   return {
     items: c(items), photos: c(images), scans: c(scans), valuations: c(valuations), undoEntries: c(bulkOps),
-    activity: c(auditEvents), wanted: c(wantedCards),
+    activity: n(db.select({ n: count() }).from(auditEvents).where(notInArray(auditEvents.event, [...SECURITY_AUDIT_EVENTS])).get()?.n), wanted: c(wantedCards),
     catalogRows: c(catalogCards) + c(catalogSources) + c(outsideCache) + c(playerFacts) + c(cardSets) + c(checklistEntries),
     locations: c(locations),
   };
@@ -152,17 +184,23 @@ export async function runReset(
   const backupDir = path.join(dataDir, "backups");
   let backupFile: string | null = null;
   let oldBackupsRemoved = 0;
+  let partial: string | null = null;
   try {
     await fs.mkdir(backupDir, { recursive: true, mode: 0o700 });
-    oldBackupsRemoved = await pruneBackups(backupDir, now);
     if (options.backup) {
       const name = await freeBackupName(backupDir, now);
-      await client.backup(path.join(backupDir, name));
-      await fs.chmod(path.join(backupDir, name), 0o600).catch(() => undefined);
+      partial = path.join(backupDir, name);
+      // Created private (mode 600) before any data is written into it.
+      await (await fs.open(partial, "wx", 0o600)).close();
+      await client.backup(partial);
       backupFile = name;
+      partial = null;
     }
+    // Old copies go only after the new one worked.
+    oldBackupsRemoved = await pruneBackups(backupDir, now);
   } catch (err) {
     log.error("reset_backup_failed", { error: errorKind(err) });
+    if (partial) await fs.rm(partial, { force: true }).catch(() => undefined);
     return { ok: false, error: "The safety copy could not be made, so nothing was erased." };
   }
 
@@ -173,24 +211,25 @@ export async function runReset(
       if (n(t.select({ n: count() }).from(scans).where(inArray(scans.status, ["queued", "processing"])).get()?.n) > 0) return "busy" as const;
       const files = t.select({ file: images.file, original: images.originalFile }).from(images).all()
         .flatMap((r) => (r.original ? [r.file, r.original] : [r.file]));
-      const del = (table: SQLiteTable) => t.delete(table).run().changes;
-      const counts = {
-        photos: del(images), valuations: del(valuations), snapshots: del(collectionSnapshots),
-        wanted: del(wantedCards), items: del(items), scans: del(scans), undoEntries: del(bulkOps), activity: del(auditEvents),
-        catalogRows: 0, locations: 0,
-      };
-      const tables: string[] = [...ALWAYS_TABLES];
-      if (options.catalog) {
-        counts.catalogRows = del(checklistEntries) + del(cardSets) + del(catalogSources) + del(catalogCards) + del(outsideCache) + del(playerFacts);
-        tables.push(...CATALOG_TABLES);
-      }
-      if (options.locations) {
-        counts.locations = del(locations);
-        tables.push("locations");
-      }
-      // Counters start again at 1. Names are fixed words above, passed as values.
+      const on = (g: ResetGroup) => g === "always" || (g === "catalog" && options.catalog) || (g === "locations" && options.locations);
+      const removed: Record<string, number> = {};
       const reset = client.prepare("DELETE FROM sqlite_sequence WHERE name = ?");
-      for (const name of tables) reset.run(name);
+      for (const step of RESET_PLAN) {
+        if (!on(step.group)) continue;
+        // The sign-in and password events stay in the activity log.
+        removed[step.name] = step.name === "audit_events"
+          ? t.delete(auditEvents).where(notInArray(auditEvents.event, [...SECURITY_AUDIT_EVENTS])).run().changes
+          : t.delete(step.table).run().changes;
+        // Counter names come from the fixed plan above and are passed as values.
+        if (step.restart) reset.run(step.name);
+      }
+      const r = (k: string) => removed[k] ?? 0;
+      const counts = {
+        photos: r("images"), valuations: r("valuations"), snapshots: r("collection_snapshots"), wanted: r("wanted_cards"),
+        items: r("items"), scans: r("scans"), undoEntries: r("bulk_ops"), activity: r("audit_events"),
+        catalogRows: r("checklist_entries") + r("card_sets") + r("catalog_sources") + r("catalog_cards") + r("outside_cache") + r("player_facts"),
+        locations: r("locations"),
+      };
       return { counts, files };
     }, { behavior: "immediate" });
   } catch (err) {
@@ -221,14 +260,16 @@ export async function runReset(
     detail: `${counts.items} items, ${counts.photos} photos, ${counts.scans} scans erased. Also ticked: ${ticked}`,
   }, { db, now });
 
+  let warning: string | null = null;
   try {
     client.pragma("wal_checkpoint(TRUNCATE)");
     client.exec("VACUUM");
     client.pragma("wal_checkpoint(TRUNCATE)");
   } catch (err) {
     log.warn("reset_vacuum_failed", { error: errorKind(err) });
+    warning = "Everything was erased, but the database file could not be shrunk right now. Old data may still sit unused inside the file until the next clean up.";
   }
-  return { ok: true, counts, options, backupFile };
+  return { ok: true, counts, options, backupFile, warning };
 }
 
 // Used by tests to know the file name rule.

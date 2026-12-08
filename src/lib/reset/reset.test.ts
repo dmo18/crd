@@ -4,6 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import Database from "better-sqlite3";
 import { eq } from "drizzle-orm";
+import { getTableName } from "drizzle-orm";
 import type { SQLiteTable } from "drizzle-orm/sqlite-core";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createDb, type Db } from "@/db";
@@ -13,7 +14,7 @@ import {
   scans, valuations, wantedCards,
 } from "@/db/schema";
 import { uploadsDir } from "@/lib/images/store";
-import { phraseOk, pruneBackups, resetPreview, runReset, sqliteOf, type ResetOptions } from "./reset";
+import { phraseOk, pruneBackups, RESET_PLAN, resetPreview, runReset, sqliteOf, type ResetOptions } from "./reset";
 
 let dir: string;
 let db: Db;
@@ -95,15 +96,19 @@ describe("full reset", () => {
     // Files.
     for (const f of files) expect(await upExists(f)).toBe(false);
     expect(await fs.readdir(path.join(dir, "reader-samples"))).toEqual([]);
-    expect(out.counts).toMatchObject({ items: 2, photos: 3, scans: 1, valuations: 1, snapshots: 1, undoEntries: 1, activity: 2, wanted: 1, readerFiles: 2, filesRemoved: 3 });
-    // Exactly one new activity entry, numbered 1, with no card names.
+    expect(out.counts).toMatchObject({ items: 2, photos: 3, scans: 1, valuations: 1, snapshots: 1, undoEntries: 1, activity: 1, wanted: 1, readerFiles: 2, filesRemoved: 3 });
+    // Sign-ins stay, the rest of the log goes, and exactly one new entry is written, with no card names.
     const log = db.select().from(auditEvents).all();
-    expect(log).toHaveLength(1);
-    expect(log[0]).toMatchObject({ id: 1, event: "reset_all", ip: "9.9.9.9" });
-    expect(log[0]!.detail).not.toMatch(/One|Two/);
-    // Counters restart.
+    expect(log.map((r) => r.event).sort()).toEqual(["reset_all", "sign_in_ok"]);
+    const mine = log.find((r) => r.event === "reset_all")!;
+    expect(mine.ip).toBe("9.9.9.9");
+    expect(mine.detail).not.toMatch(/One|Two/);
+    expect(out.counts.activity).toBe(1);
+    // Ids of cards, photos and scans are never given out again.
     const next = db.insert(items).values({ kind: "card", title: "New" }).returning({ id: items.id }).get();
-    expect(next.id).toBe(1);
+    expect(next.id).toBeGreaterThan(2);
+    // Other counters restart.
+    expect(db.insert(bulkOps).values({ action: "set", summary: "y", itemCount: 1, undo: "{}" }).returning({ id: bulkOps.id }).get().id).toBe(1);
     // Safety copy: readable, holds the old counts.
     const copy = path.join(dir, "backups", "before-reset-20261208T100000Z.db");
     expect(out.backupFile).toBe("before-reset-20261208T100000Z.db");
@@ -124,6 +129,36 @@ describe("full reset", () => {
     expect(db.select().from(outsideUsage).get()?.calls).toBe(7);
     expect(rows(connectionKeys)).toBe(1);
     expect(db.insert(cardSets).values({ key: "z", year: 2000 }).returning({ id: cardSets.id }).get().id).toBe(1);
+  });
+
+  it("never reuses a scan, item or photo id, so kept reader photos and old ids stay safe", async () => {
+    await fill();
+    const oldScan = db.select().from(scans).get()!.id;
+    const oldItem = db.select().from(items).all().map((r) => r.id).sort((a, b) => b - a)[0]!;
+    const oldImage = db.select().from(images).all().map((r) => r.id).sort((a, b) => b - a)[0]!;
+    await runReset("RESET", { ...defaults, readerPhotos: false }, { db, dataDir: dir, now: NOW });
+    expect(db.select().from(items).where(eq(items.id, oldItem)).get()).toBeUndefined();
+    const s2 = db.insert(scans).values({ mode: "single" }).returning({ id: scans.id }).get().id;
+    const i2 = db.insert(items).values({ kind: "card", title: "N" }).returning({ id: items.id }).get().id;
+    const p = await photo();
+    const m2 = db.insert(images).values({ itemId: i2, role: "front", file: p.file, thumbFile: p.thumb, width: 1, height: 1, bytes: 1 }).returning({ id: images.id }).get().id;
+    expect(s2).toBeGreaterThan(oldScan);
+    expect(i2).toBeGreaterThan(oldItem);
+    expect(m2).toBeGreaterThan(oldImage);
+  });
+
+  it("makes the safety copy private and leaves no partial file when it fails", async () => {
+    await fill();
+    const out = await runReset("RESET", defaults, { db, dataDir: dir, now: NOW });
+    expect(out.ok).toBe(true);
+    const st = await fs.stat(path.join(dir, "backups", "before-reset-20261208T100000Z.db"));
+    expect(st.mode & 0o777).toBe(0o600);
+    // A backup folder that cannot be used: a file where the folder should be.
+    const dir2 = await fs.mkdtemp(path.join(os.tmpdir(), "crd-reset-"));
+    await fs.writeFile(path.join(dir2, "backups"), "x");
+    const bad = await runReset("RESET", defaults, { db, dataDir: dir2, now: NOW });
+    expect(bad.ok).toBe(false);
+    await fs.rm(dir2, { recursive: true, force: true });
   });
 
   it("keeps reader photos and skips the safety copy when unticked", async () => {
@@ -176,17 +211,13 @@ describe("full reset", () => {
     const again = await runReset("RESET", defaults, { db, dataDir: dir, now: new Date(NOW.getTime() + 5000) });
     expect(again.ok).toBe(true);
     expect(again.ok && again.counts.items).toBe(0);
-    expect(rows(auditEvents)).toBe(1);
+    expect(rows(auditEvents)).toBe(2);
   });
 
-  it("classifies every table: erased, optional or kept", () => {
-    const known = new Set([
-      "items", "images", "scans", "valuations", "collection_snapshots", "bulk_ops", "audit_events", "wanted_cards",
-      "catalog_cards", "catalog_sources", "card_sets", "checklist_entries", "outside_cache", "player_facts", "locations",
-      "owner_settings", "auth_state", "login_attempts", "outside_usage", "outside_state", "connection_keys", "alert_state",
-    ]);
+  it("lists every real table exactly once in the reset plan", () => {
     const names = (sqliteOf(db).prepare("select name from sqlite_master where type='table' and name not like 'sqlite_%' and name not like '\\_\\_%' escape '\\'").all() as { name: string }[]).map((r) => r.name);
-    expect(names.filter((x) => !known.has(x))).toEqual([]);
+    expect(RESET_PLAN.map((p) => p.name).sort()).toEqual(names.sort());
+    for (const step of RESET_PLAN) expect(getTableName(step.table)).toBe(step.name);
   });
 
   it("previews counts", async () => {

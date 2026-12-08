@@ -14,7 +14,7 @@ const inputSchema = z.strictObject({
   backup: z.boolean(),
 });
 
-export type ResetDone = { counts: ResetCounts; options: ResetOptions; backupFile: string | null };
+export type ResetDone = { counts: ResetCounts; options: ResetOptions; backupFile: string | null; warning: string | null };
 
 /** The full reset. Owner only; the word RESET is checked again here. */
 export async function resetEverythingAction(input: unknown): Promise<ResetDone | { error: string }> {
@@ -32,5 +32,5 @@ export async function resetEverythingAction(input: unknown): Promise<ResetDone |
   const out = await runReset(phrase, options, { who });
   if (!out.ok) return { error: out.error };
   for (const p of ["/", "/items", "/review", "/scans", "/manage", "/manage/deleted", "/sets", "/locations", "/more", "/more/activity"]) revalidatePath(p);
-  return { counts: out.counts, options: out.options, backupFile: out.backupFile };
+  return { counts: out.counts, options: out.options, backupFile: out.backupFile, warning: out.warning };
 }

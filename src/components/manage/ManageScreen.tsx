@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { ForGoodSheet } from "@/components/ForGoodSheet";
 import { Badge, Button } from "@/components/ui";
-import { deleteForGoodAction } from "@/lib/items/bulk-actions";
+import { deleteForGoodAction, previewForGoodAction } from "@/lib/items/bulk-actions";
 import { endSentence } from "@/lib/title";
 import { ActionSheet, type Done, type SheetKind } from "./ActionSheet";
 import { ExportLink } from "./ExportLink";
@@ -46,7 +46,7 @@ export function ManageScreen({ rows, total, page, pageCount, pageLinks, filterKe
   const [menu, setMenu] = useState(false);
   const [sheet, setSheet] = useState<SheetKind | null>(null);
   const [message, setMessage] = useState<string | null>(null);
-  const [forGood, setForGood] = useState(false);
+  const [forGood, setForGood] = useState<unknown>(null);
   const [limitNote, setLimitNote] = useState<string | null>(null);
 
   useEffect(() => { setFilterKey(filterKey); }, [filterKey, setFilterKey]);
@@ -65,6 +65,14 @@ export function ManageScreen({ rows, total, page, pageCount, pageLinks, filterKe
     if (!sel.addMany(pageIds)) setLimitNote(`You can tick up to ${MAX_TICKED} items one by one. Use "Select all ${total.toLocaleString("en-US")} matching" for more.`);
   };
   const selection = sel.all ? { filters, expectedCount: total } : { ids: [...sel.ids] };
+
+  /** "All matching" gets a fingerprint first, so a list that changed in between is refused. */
+  async function askForGood() {
+    if (!("filters" in selection)) { setForGood(selection); return; }
+    const p = await previewForGoodAction(selection).catch(() => ({ error: "Could not reach the server. Nothing was changed." }));
+    if ("error" in p) { setLimitNote(p.error); return; }
+    setForGood({ ...selection, fingerprint: p.fingerprint });
+  }
 
   function done(d: Done) {
     setSheet(null);
@@ -185,16 +193,16 @@ export function ManageScreen({ rows, total, page, pageCount, pageLinks, filterKe
                 </li>
               ))}
               <li>
-                <Button type="button" variant="danger" className="w-full" onClick={() => setForGood(true)}>Delete for good</Button>
+                <Button type="button" variant="danger" className="w-full" onClick={() => void askForGood()}>Delete for good</Button>
               </li>
             </ul>
           ) : null}
         </div>
       ) : null}
       {forGood ? (
-        <ForGoodSheet count={count} run={() => deleteForGoodAction(selection)} onClose={() => setForGood(false)}
+        <ForGoodSheet count={count} run={() => deleteForGoodAction(forGood)} onClose={() => setForGood(null)}
           onDone={(removed) => {
-            setForGood(false); setMenu(false); sel.clear();
+            setForGood(null); setMenu(false); sel.clear();
             setMessage(`Deleted ${items(removed)} for good.`);
             router.refresh();
           }} />

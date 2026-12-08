@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { createDb, type Db } from "@/db";
 import { bulkOps, images, items, scans, valuations } from "@/db/schema";
 import { uploadsDir } from "@/lib/images/store";
-import { binIds, selectionIdsForPurge } from "./bulk";
+import { binIds, previewForGood, selectionIdsForPurge } from "./bulk";
 import { purgeItems, softDeleteItems } from "./bin";
 
 let db: Db;
@@ -71,6 +71,36 @@ describe("delete for good", () => {
     const a = await make("A", scan.id);
     await purgeItems([a.id], db, true);
     expect(db.select().from(scans).all()).toHaveLength(0);
+  });
+});
+
+describe("delete for good on all matching", () => {
+  it("is refused when the matching list changed after the preview, and nothing is deleted", async () => {
+    await make("A"); await make("B");
+    const sel = { filters: {}, expectedCount: 2 };
+    const p = previewForGood(sel, db);
+    expect(p).toMatchObject({ count: 2 });
+    const fingerprint = (p as { fingerprint: string }).fingerprint;
+    expect(selectionIdsForPurge({ ...sel, fingerprint }, db)).toHaveLength(2);
+    // Same count, different items: one is replaced between preview and confirm.
+    db.delete(items).where(eq(items.title, "B")).run();
+    await make("C");
+    const r = selectionIdsForPurge({ ...sel, fingerprint }, db);
+    expect(r).toEqual({ error: "The list changed. Look again." });
+    expect(db.select().from(items).all()).toHaveLength(2);
+    // No fingerprint at all is refused too.
+    expect(selectionIdsForPurge(sel, db)).toHaveProperty("error");
+  });
+});
+
+describe("a stale id", () => {
+  it("does not hit a card made later", async () => {
+    const a = await make("Old");
+    await purgeItems([a.id], db, true);
+    const b = await make("New");
+    expect(b.id).toBeGreaterThan(a.id);
+    expect(await purgeItems([a.id], db, true)).toBe(0);
+    expect(db.select().from(items).where(eq(items.id, b.id)).get()).toBeDefined();
   });
 });
 

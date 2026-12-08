@@ -58,8 +58,9 @@ export function ResetForm({ now }: { now: Now }) {
           {done.options.readerPhotos ? <li>{num(c.readerFiles)} reader check photos removed</li> : null}
           {done.options.catalog ? <li>{num(c.catalogRows)} stored catalog answers erased</li> : null}
           {done.options.locations ? <li>{num(c.locations)} {c.locations === 1 ? "location" : "locations"} erased</li> : null}
-          {done.backupFile ? <li>Safety copy saved as {done.backupFile}. It still holds the old cards. {c.oldBackupsRemoved > 0 ? `${num(c.oldBackupsRemoved)} older ${c.oldBackupsRemoved === 1 ? "copy" : "copies"} removed.` : ""}</li> : null}
+          {done.backupFile ? <li>Safety copy saved as {done.backupFile}. It holds the old card records, not their photos. The photos are erased. {c.oldBackupsRemoved > 0 ? `${num(c.oldBackupsRemoved)} older ${c.oldBackupsRemoved === 1 ? "copy" : "copies"} removed.` : ""}</li> : null}
         </ul>
+        {done.warning ? <Notice tone="warn">{done.warning}</Notice> : null}
         <Notice tone="accent">Your password and settings were not changed.</Notice>
       </Card>
     );
@@ -74,7 +75,7 @@ export function ResetForm({ now }: { now: Now }) {
           <li>Every scan and its photos ({num(now.scans)} scans)</li>
           <li>Values and value history ({num(now.valuations)} records)</li>
           <li>The undo list ({num(now.undoEntries)})</li>
-          <li>The activity log ({num(now.activity)})</li>
+          <li>The activity log ({num(now.activity)}), except sign-ins and password changes, which stay</li>
           <li>The want list ({num(now.wanted)}) and Recently deleted</li>
         </ul>
       </Card>
@@ -94,7 +95,7 @@ export function ResetForm({ now }: { now: Now }) {
 
       <Card className="flex flex-col gap-2">
         <Tick id="reset-backup" checked={backup} onChange={setBackup} title="Keep a safety copy of the database for 30 days (recommended)">
-          The copy is made first. It still holds the old cards. Copies older than 30 days are removed the next time you reset.
+          The copy is made first. It holds the card records, not the photos; the photos are erased. Copies older than 30 days are removed the next time you reset.
         </Tick>
       </Card>
 
@@ -106,7 +107,7 @@ export function ResetForm({ now }: { now: Now }) {
         <input id="reset-word" value={phrase} onChange={(e) => setPhrase(e.target.value)} autoComplete="off" autoCapitalize="characters" spellCheck={false} maxLength={40} className={INPUT_CLASS} />
         {error ? <p role="alert" className="text-sm text-danger">{error}</p> : null}
         <Button type="button" variant="danger" disabled={busy || phrase.trim() === ""} onClick={() => void go()}>
-          {busy ? "Erasing" : "Erase everything I ticked"}
+          {busy ? "Erasing" : "Erase my cards and what I ticked"}
         </Button>
       </Card>
     </div>
