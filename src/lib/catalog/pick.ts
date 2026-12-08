@@ -153,9 +153,11 @@ export function holdReasons(item: Pick<Item, "firstSuggestion">): HoldReason[] {
  * put it back. False when it could not be linked (the list stays).
  * A card the reader held back keeps waiting for the owner; a card marked
  * REPRINT is never linked by itself (a reprint is not the original card the
- * catalog entry describes): the entry stays a suggestion.
+ * catalog entry describes): the entry stays a suggestion. `refused`: the
+ * reader's own filing answer (PLAN D4, mayFile) said no at the scan; the
+ * link is made but, like a hold back, never files the card by itself.
  */
-export function autoLinkIn(tx: Db, itemId: number, now: Date = new Date()): boolean {
+export function autoLinkIn(tx: Db, itemId: number, now: Date = new Date(), opts: { refused?: boolean } = {}): boolean {
   const item = tx.select().from(items).where(and(eq(items.id, itemId), liveItem)).get();
   if (!item || item.kind !== "card" || item.catalogCardId != null) return false;
   const hold = holdReasons(item);
@@ -169,7 +171,7 @@ export function autoLinkIn(tx: Db, itemId: number, now: Date = new Date()): bool
   const hasVersions = stored!.items.some((c) => c.sourceId !== first.sourceId && isPremiumSibling(item, first, c));
   // A read version word with a base first: nothing is assumed, nothing is linked (the question stays as it is).
   if (!assumed && hasVersions && catalogVersionName(item, first) === "" && readNamesVersion(item)) return false;
-  const res = pickCandidateIn(tx, itemId, 0, first.sourceId, now, { auto: true, hold: hold.length > 0 });
+  const res = pickCandidateIn(tx, itemId, 0, first.sourceId, now, { auto: true, hold: hold.length > 0 || opts.refused === true });
   if (!res.ok) return false;
   // Raised by this link alone: a possible copy of a card already in the collection still waits for the owner.
   if (item.status !== "confirmed" && res.confirmed) holdIfDuplicate(itemId, tx);
