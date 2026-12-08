@@ -7,9 +7,10 @@ import { auditThisRequest } from "@/lib/audit/request";
 import { requireOwner } from "@/lib/auth/guard";
 import { errorKind, log } from "@/lib/log";
 import { purgeItems, restoreItems } from "./bin";
+import { itemLabel } from "@/lib/audit/subjects";
 import { refreshGuideQuietly } from "@/lib/valuation/guide/apply";
 import {
-  applyBulk, binIds, MAX_BULK_IDS, parseAction, parseSelection, previewBulk, undoBulk, type BulkPreview,
+  applyBulk, binIds, MAX_BULK_IDS, parseAction, parseSelection, previewBulk, previewForGood, selectionIdsForPurge, undoBulk, type BulkPreview,
 } from "./bulk";
 
 type Fail = { error: string };
@@ -117,21 +118,65 @@ export async function purgeItemsAction(ids: unknown): Promise<{ removed: number 
   return purge(r.data);
 }
 
+/** Step one for "all matching": the count and the fingerprint the delete must send back. Changes nothing. */
+export async function previewForGoodAction(selection: unknown): Promise<{ count: number; fingerprint: string } | Fail> {
+  await requireOwner();
+  const sel = parseSelection(selection);
+  if ("error" in sel) return sel;
+  try {
+    return previewForGood(sel);
+  } catch (err) {
+    log.error("purge_preview_failed", { error: errorKind(err) });
+    return FAILED;
+  }
+}
+
+/**
+ * "Delete for good" from Manage or Review: removes the selected items for
+ * good, live or in the bin, with photos, history and undo entries.
+ */
+export async function deleteForGoodAction(selection: unknown): Promise<{ removed: number } | Fail> {
+  await requireOwner();
+  const sel = parseSelection(selection);
+  if ("error" in sel) return sel;
+  let ids: number[] | Fail;
+  try {
+    ids = selectionIdsForPurge(sel);
+  } catch (err) {
+    log.error("purge_select_failed", { error: errorKind(err) });
+    return FAILED;
+  }
+  if ("error" in ids) return ids;
+  if (ids.length === 0) return { error: "Those items are not there any more. Nothing was changed." };
+  return purge(ids, "deleted for good, ", true);
+}
+
+/** The item page: removes one item for good, live or in the bin. */
+export async function deleteOneForGoodAction(id: unknown): Promise<{ removed: number } | Fail> {
+  await requireOwner();
+  const r = opIdSchema.safeParse(id);
+  if (!r.success) return { error: "That item could not be found." };
+  const label = itemLabel(r.data);
+  const out = await purge([r.data], "deleted for good, ", true, label);
+  if ("removed" in out && out.removed === 0) return { error: "That item is not there any more." };
+  return out;
+}
+
 /** Recently deleted: removes everything in the bin for good. */
 export async function emptyBinAction(): Promise<{ removed: number } | Fail> {
   await requireOwner();
   return purge(binIds(), "emptied the bin, ");
 }
 
-async function purge(ids: number[], prefix = ""): Promise<{ removed: number } | Fail> {
+async function purge(ids: number[], prefix = "", anyItem = false, label?: string): Promise<{ removed: number } | Fail> {
   let removed: number;
   try {
-    removed = await purgeItems(ids);
+    removed = await purgeItems(ids, undefined, anyItem);
   } catch (err) {
     log.error("bin_purge_failed", { error: errorKind(err) });
     return FAILED;
   }
-  if (removed > 0) await auditThisRequest("bulk_purge", "ok", `${prefix}${items(removed)}`);
+  if (removed > 0) await auditThisRequest("bulk_purge", "ok", label ? `${prefix}${label}` : `${prefix}${items(removed)}`);
   revalidateAll();
   return { removed };
 }

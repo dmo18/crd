@@ -65,9 +65,11 @@ export function restoreItems(ids: number[], db: Db = getDb(), now: Date = new Da
 /**
  * Removes items in Recently deleted for good: their rows in one transaction,
  * then their photo files. Only items already in the bin are touched; a live
- * item in the list is skipped. Returns how many were removed.
+ * item in the list is skipped, unless `anyItem` is true ("Delete for good"
+ * from an item page or a selection: live, sold and binned items all go).
+ * Returns how many were removed.
  */
-export async function purgeItems(ids: number[], db: Db = getDb()): Promise<number> {
+export async function purgeItems(ids: number[], db: Db = getDb(), anyItem = false): Promise<number> {
   let total = 0;
   // One short transaction per batch, files deleted after each, so the app is never blocked for long.
   for (const part of chunks(ids)) {
@@ -78,7 +80,7 @@ export async function purgeItems(ids: number[], db: Db = getDb()): Promise<numbe
       const removedIds: number[] = [];
       // Reads deleted rows on purpose (purge).
       const inBin = t.select({ id: items.id }).from(items)
-        .where(and(inArray(items.id, part), isNotNull(items.deletedAt))).all();
+        .where(anyItem ? inArray(items.id, part) : and(inArray(items.id, part), isNotNull(items.deletedAt))).all();
       for (const { id } of inBin) {
         const f = removeItemRows(t, id);
         if (f) { count += 1; toDelete.push(...f); removedIds.push(id); }

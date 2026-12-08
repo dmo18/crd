@@ -4,7 +4,9 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import { UndoNotice, type UndoOffer } from "@/components/manage/UndoNotice";
+import { ForGoodSheet } from "@/components/ForGoodSheet";
 import { Button } from "@/components/ui";
+import { deleteForGoodAction } from "@/lib/items/bulk-actions";
 import { confirmReviewItemsAction, deleteReviewItemsAction } from "@/lib/items/review-actions";
 import type { ReviewGroupId } from "@/lib/items/review-groups";
 
@@ -49,6 +51,7 @@ export function ReviewGroups({ groups, details, undo }: { groups: ReviewGroupVie
   const [ticked, setTicked] = useState<number[]>([]);
   const [busy, setBusy] = useState(false);
   const [askDelete, setAskDelete] = useState(false);
+  const [forGood, setForGood] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -174,10 +177,19 @@ export function ReviewGroups({ groups, details, undo }: { groups: ReviewGroupVie
               <div className="grid grid-cols-2 gap-2">
                 <Button type="button" disabled={busy || !canConfirm} onClick={() => void run("confirm")}>{busy ? "Confirming" : "Confirm selected"}</Button>
                 <Button type="button" variant="danger" disabled={busy} onClick={() => setAskDelete(true)}>Delete selected</Button>
+                <Button type="button" variant="danger" className="col-span-2" disabled={busy} onClick={() => setForGood(true)}>Delete for good</Button>
               </div>
             </div>
           )}
         </div>
+      ) : null}
+      {forGood ? (
+        <ForGoodSheet count={selected.length} run={() => deleteForGoodAction({ ids: selected })} onClose={() => setForGood(false)}
+          onDone={(removed) => {
+            setForGood(false); setTicked([]);
+            setMessage(`Deleted ${items(removed)} for good.`);
+            router.refresh();
+          }} />
       ) : null}
       {selected.length > 0 ? <div aria-hidden="true" className="h-40" /> : null}
     </div>
