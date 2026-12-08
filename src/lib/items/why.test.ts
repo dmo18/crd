@@ -23,6 +23,15 @@ describe("whyForRead: one code per unsure field", () => {
     expect(whyForRead({ certainty: { player: "unsure" }, hold: ["name_one_side", "signs_disagree"], conflicts: ["player"], notRead: [] }).player).toBe("differ");
   });
 
+  it("a year that disagrees says nothing about the name; a year outside the seasons says so", () => {
+    expect(whyForRead({ certainty: { player: "unsure", year: "unsure" }, hold: ["name_one_side", "signs_disagree"], conflicts: ["year"], notRead: [] }))
+      .toEqual({ player: "one_side", year: "differ" });
+    expect(whyForRead({ certainty: { player: "unsure", cardNumber: "unsure" }, hold: ["signs_disagree"], conflicts: ["year"], notRead: [] }))
+      .toEqual({ player: "once", cardNumber: "once" });
+    expect(whyForRead({ certainty: { year: "unsure" }, hold: ["year_outside_seasons"], conflicts: [], notRead: [] }).year).toBe("outside_seasons");
+    expect(reasonText("year", "outside_seasons")).toBe("Year outside the seasons the player played");
+  });
+
   it("sure fields get no reason", () => {
     expect(whyForRead({ certainty: { year: "sure" }, hold: [], conflicts: [], notRead: [] })).toEqual({});
   });
@@ -31,7 +40,7 @@ describe("whyForRead: one code per unsure field", () => {
 describe("the words", () => {
   it("are plain, with no dashes and no AI", () => {
     const words = (["player", "year", "brand", "cardNumber", "setName", "team", "sport", "variation"] as const)
-      .flatMap((f) => (["one_side", "once", "differ", "not_printed"] as const).map((c) => reasonText(f, c)));
+      .flatMap((f) => (["one_side", "once", "differ", "not_printed", "outside_seasons"] as const).map((c) => reasonText(f, c)));
     expect(reasonText("player", "one_side")).toBe("Name read on one side only");
     expect(reasonText("year", "once")).toBe("Year read once");
     expect(reasonText("year", "differ")).toBe("Front and back show different years");

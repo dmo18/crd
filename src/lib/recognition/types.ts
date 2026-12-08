@@ -162,9 +162,10 @@ export type HoldReason = (typeof HOLD_REASONS)[number];
  * - one_side: read on one side of the card only (the name, PLAN D4);
  * - once: read in one place, with no second sign (PLAN D2);
  * - differ: two places on the card say different things;
- * - not_printed: the value did not come from the card's own print.
+ * - not_printed: the value did not come from the card's own print;
+ * - outside_seasons: the year falls outside the player's seasons in the player table (PLAN D12).
  */
-export const WHY_CODES = ["one_side", "once", "differ", "not_printed"] as const;
+export const WHY_CODES = ["one_side", "once", "differ", "not_printed", "outside_seasons"] as const;
 export type WhyCode = (typeof WHY_CODES)[number];
 
 /** Shown on the scan result and the item when both photos of a one card scan show the front. */

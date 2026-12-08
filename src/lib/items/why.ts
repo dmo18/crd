@@ -26,8 +26,10 @@ export function whyForRead(input: {
   for (const [field, level] of Object.entries(input.certainty) as [CertainField, "sure" | "unsure" | undefined][]) {
     if (level !== "unsure") continue;
     if (input.notRead.includes(field)) out[field] = "not_printed";
-    else if (input.conflicts.includes(field) || (field === "player" && input.hold.includes("signs_disagree"))) out[field] = "differ";
+    // Only the field the card disagrees on: a year that disagrees holds the card, it says nothing about the name.
+    else if (input.conflicts.includes(field)) out[field] = "differ";
     else if (field === "player" && input.hold.includes("name_one_side")) out[field] = "one_side";
+    else if (field === "year" && input.hold.includes("year_outside_seasons")) out[field] = "outside_seasons";
     else out[field] = "once";
   }
   return out;
@@ -45,6 +47,7 @@ export function reasonText(field: CatalogField, code: WhyCode): string {
     case "once": return `${label} read once`;
     case "differ": return `Front and back show different ${PLURAL[field]}`;
     case "not_printed": return `${label} not printed where the reader could see it`;
+    case "outside_seasons": return `${label} outside the seasons the player played`;
   }
 }
 
