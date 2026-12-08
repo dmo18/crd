@@ -172,7 +172,9 @@ async function traceOne(id: string, scan: boolean, sheet: string | undefined) {
     console.log(`\n## side ${k + 1}: photo ${s.photo + 1}${s.sentAs ? ` sent as ${s.sentAs}` : ""}, found by ${s.foundBy}${s.how ? ` (${s.how})` : ""}, corners ${corners}`);
     console.log(`  cut ${s.seconds.cut.toFixed(2)} s, read ${s.seconds.read.toFixed(2)} s; turn ${s.turn} ${s.turnTrusted ? "trusted" : "not trusted"}; ${s.back ? "back" : "front"} (signs: ${s.signs.join(", ") || "none"})`);
     for (const p of s.text?.trace?.passes ?? []) console.log(`  pass ${p.pass}: ${p.reads} read(s), ${p.seconds.toFixed(2)} s, ${p.lines} line(s) kept from it`);
-    if (s.skipped.length) console.log(`  dropped for time: ${s.skipped.join(", ")}`);
+    if (s.baseComplete) console.log("  base reads already held player, year, brand and number, each sure: optional passes skipped");
+    if (s.cutDropped) console.log("  straight cut not read: it would not end before the hard stop");
+    if (s.skipped.length) console.log(`  dropped${s.baseComplete ? "" : " for time"}: ${s.skipped.join(", ")}`);
     for (const x of s.text?.trace?.replaced ?? []) console.log(`  replaced by ${x.pass}: "${x.was}" -> "${x.now}"`);
     for (const l of s.text?.lines ?? []) console.log(`  [${l.pass ?? "?"}] ${l.confidence.toFixed(2)} ${l.text}`);
   }

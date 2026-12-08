@@ -7,6 +7,7 @@ import { GIVEN_NAMES } from "./given-names";
 import { backSigns, looksLikeBack, swapSides, type BackSign } from "./multi";
 import { mergeLines, type OcrResult, type OptionalPass, type ReadOptions, type ReadTrace, type ReadView } from "./ocr";
 import type { PictureEngine } from "./ocr-worker";
+import { KEY_FIELDS } from "./evidence";
 import { parseCardText } from "./parse";
 
 /**
@@ -55,8 +56,12 @@ export type SideRecord = {
   signs: BackSign[];
   text: OcrResult | null;
   seconds: { cut: number; read: number };
-  /** Optional passes dropped for time. */
+  /** Optional passes dropped for time, or because the base reads were complete. */
   skipped: OptionalPass[];
+  /** One card scans: the base reads already held player, year, brand and number, each sure, so the optional passes were skipped. */
+  baseComplete?: boolean;
+  /** One card scans: the straight cut was not read, it would not end before the hard stop (plan D10). */
+  cutDropped?: boolean;
 };
 
 export type PhotoRecord = {
@@ -127,21 +132,32 @@ class Budget {
     this.dropped = false;
   }
 
+  /** The mean seconds of one read so far, in ms; 0 before anything is measured. */
+  private meanRead(): number {
+    let s = 0;
+    let r = 0;
+    for (const v of this.spent.values()) { s += v.seconds; r += v.reads; }
+    return r > 0 ? (s / r) * 1000 : 0;
+  }
+
   allow = (pass: OptionalPass): boolean => {
     if (this.dropped) return false;
-    const left = this.sideEnd - this.clock();
+    const left = Math.min(this.sideEnd, this.endsAt) - this.clock();
     const same = this.spent.get(PASS_NAME[pass]);
-    let cost = 0;
-    if (same && same.reads > 0) cost = (same.seconds / same.reads) * PASS_READS[pass] * 1000;
-    else {
-      let s = 0;
-      let r = 0;
-      for (const v of this.spent.values()) { s += v.seconds; r += v.reads; }
-      if (r > 0) cost = (s / r) * PASS_READS[pass] * 1000;
-    }
+    const cost = same && same.reads > 0 ? (same.seconds / same.reads) * PASS_READS[pass] * 1000 : this.meanRead() * PASS_READS[pass];
     if (cost > left) this.dropped = true;
     return !this.dropped;
   };
+
+  /**
+   * The hard stop (plan D10): an optional read of `reads` reads (the straight
+   * cut of a one card side: its whole read and its upright re-read) is made
+   * only when, at the reads' mean measured cost, it ends before the scan's
+   * time runs out.
+   */
+  allowRead(reads: number): boolean {
+    return this.clock() + this.meanRead() * reads <= this.endsAt;
+  }
 
   learn(trace: ReadTrace | undefined) {
     for (const p of trace?.passes ?? []) {
@@ -267,21 +283,17 @@ export async function readSides(photos: RecognitionPhoto[], mode: "single" | "mu
   let sidesLeft = sideCount;
 
   const sides: SideRecord[] = [];
-  for (const plan of plans) {
+  // One card scans (plan D6a): the whole photo read as before is the base;
+  // the straight cut and its passes only add to it.
+  if (mode === "single") sides.push(...(await readSingleSides(photos, plans, deps, budget)));
+  for (const plan of mode === "single" ? [] : plans) {
     const photo = photos[plan.photo]!;
-    const sentAs = mode === "single" ? (photo.role === "back" ? "back" : "front") : undefined;
+    const sentAs = undefined;
     const oneCardOptions = (): ReadOptions => ({
       strips: true,
       nameLine: nameLineToReread,
       allow: budget.allow,
     });
-    // One card scans (plan D6a): the whole photo read as before is the base;
-    // the straight cut and its passes only add to it.
-    if (mode === "single") {
-      budget.startSide(sidesLeft--);
-      sides.push(await readSingleSide(photo, plan.photo, sentAs!, plan.png, plan.cards[0] ?? null, deps, budget, oneCardOptions()));
-      continue;
-    }
     // 2 and 3. Cut straight by the new finder's corners, then read.
     if (plan.cards.length > 0 && plan.png) {
       for (const card of plan.cards) {
@@ -296,7 +308,7 @@ export async function readSides(photos: RecognitionPhoto[], mode: "single" | "mu
           cutSeconds = seconds(t0);
           const t1 = deps.clock();
           text = await deps.read(png, {
-            ...oneCardOptions(), cut: true, back: sentAs === "back",
+            ...oneCardOptions(), cut: true,
             backIf: (first) => (askedBack = looksLikeBack(first)),
           });
           readSeconds = seconds(t1);
@@ -375,62 +387,122 @@ async function readWhole(
   };
 }
 
+/** One photo of a one card scan, with its base read once made. */
+type SingleStep = {
+  photo: RecognitionPhoto;
+  index: number;
+  sentAs: "front" | "back";
+  png: Buffer | null;
+  card: CardFind | null;
+  base: OcrResult | null;
+  baseSeconds: number;
+};
+
+/** The base reads already hold player, year, brand and number, each sure (two signs, evidence.ts). */
+function baseComplete(steps: SingleStep[]): boolean {
+  const front = steps.find((s) => s.sentAs === "front")?.base ?? null;
+  const back = steps.find((s) => s.sentAs === "back")?.base ?? null;
+  if (!front && !back) return false;
+  const c = parseCardText(front, back).certainty;
+  return KEY_FIELDS.every((f) => c[f] === "sure");
+}
+
 /**
- * One side of a one card scan (plan D6a, decided after the task 6 bench:
- * the cut alone lost right fields on four sets). The base is the whole
+ * The sides of a one card scan (plan D6a, decided after the task 6 bench:
+ * the cut alone lost right fields on four sets). The base is each whole
  * photo read exactly as before (front: one card; back: one card with its
- * corners). With one card found, the card is also cut out straight and read
- * with the passes of plan D9; its lines only add to the base (mergeLines:
- * added where the base has no line, replacing only with more letters at the
- * same or higher confidence). With no card found the passes run on the base
- * read itself, under the same rule. The stored picture and the turn come
- * from the cut when there is one.
+ * corners), photo by photo in the order sent. With one card found, the
+ * card is then also cut out straight and read with the passes of plan D9;
+ * its lines only add to the base (mergeLines: added where the base has no
+ * line, replacing only with more letters at the same or higher confidence).
+ * With no card found the passes run on the base read itself, under the same
+ * rule. The stored picture and the turn come from the cut when there is one.
+ * Time (plan D10): the optional passes are skipped when what is read so
+ * far (the earlier photo as merged, this photo's base read) already holds
+ * player, year, brand and number with two signs each (the passes can only
+ * add lines, and nothing is left to find); a cut read is made only when it
+ * fits before the hard stop.
  */
-async function readSingleSide(
-  photo: RecognitionPhoto, index: number, sentAs: "front" | "back", png: Buffer | null, card: CardFind | null,
-  deps: PipelineDeps, budget: Budget, passes: ReadOptions,
-): Promise<SideRecord> {
-  const t0 = deps.clock();
-  const baseOptions: ReadOptions = sentAs === "back" ? { back: true, oneCard: true } : { oneCard: true };
-  let text = await deps.read(photo.data, card && png ? baseOptions : { ...baseOptions, ...passes });
-  budget.learn(text?.trace);
-  let cutText: OcrResult | null = null;
-  let cutSeconds = 0;
-  if (card && png) {
-    const t1 = deps.clock();
-    try {
-      const cut = await deps.pictures.warp(png, card.corners);
-      cutSeconds = seconds(deps, t1);
-      cutText = await deps.read(cut, { ...passes, cut: true });
-    } catch (err) {
-      if (deps.fatal(err)) throw err;
-      cutText = null;
-    }
-    budget.learn(cutText?.trace);
-    if (text && cutText && hasPrint(cutText)) {
-      const baseView = text.view ?? { region: null, turn: 0 };
-      const cutView = cutText.view ?? { region: null, turn: 0 };
-      const extra = cutText.lines.flatMap((l) => {
-        const box = cutToBase(l.box, cutView, card.corners, baseView);
-        return box ? [{ ...l, box }] : [];
-      });
-      text = mergeLines(text, extra);
-    } else if (!text && hasPrint(cutText)) {
-      text = cutText;
-    }
-  }
-  const useCut = cutText != null && hasPrint(cutText);
-  const box = useCut ? boxOfCorners(card!.corners) : null;
-  const how = useCut ? cutText! : text;
-  return {
-    photo: index, sentAs, foundBy: useCut ? (card!.how === "weak" ? "weak" : "outline") : "whole", how: useCut ? card!.how : undefined,
-    corners: useCut ? card!.corners : null, box,
-    turn: how?.fix?.turn ?? 0, turnTrusted: how?.fix?.turnTrusted ?? false,
-    back: looksLikeBack(text), askedBack: false, signs: backSigns(text),
-    text: text && useCut ? { ...text, fix: cutText!.fix } : text,
-    seconds: { cut: cutSeconds, read: Math.max(0, seconds(deps, t0) - cutSeconds) },
-    skipped: [...(text?.trace?.skipped ?? []), ...(cutText?.trace?.skipped ?? [])],
+async function readSingleSides(photos: RecognitionPhoto[], plans: { photo: number; png: Buffer | null; cards: CardFind[] }[], deps: PipelineDeps, budget: Budget): Promise<SideRecord[]> {
+  const steps: SingleStep[] = plans.map((plan) => {
+    const photo = photos[plan.photo]!;
+    return {
+      photo, index: plan.photo, sentAs: photo.role === "back" ? "back" : "front", png: plan.png,
+      card: plan.png ? (plan.cards[0] ?? null) : null, base: null, baseSeconds: 0,
+    };
+  });
+  let left = steps.length;
+  let complete = false;
+  const passes: ReadOptions = {
+    strips: true,
+    nameLine: nameLineToReread,
+    allow: (pass) => !complete && budget.allow(pass),
   };
+  const out: SideRecord[] = [];
+  for (const st of steps) {
+    budget.startSide(left--);
+    const t0 = deps.clock();
+    const card = st.card;
+    // 1. The base read. Its passes (no card found) and the cut's are skipped
+    // when what is read so far already holds the four key fields, each sure.
+    const baseOptions: ReadOptions = st.sentAs === "back" ? { back: true, oneCard: true } : { oneCard: true };
+    complete = baseComplete(steps);
+    st.base = await deps.read(st.photo.data, card ? baseOptions : { ...baseOptions, ...passes });
+    budget.learn(st.base?.trace);
+    st.baseSeconds = seconds(deps, t0);
+    complete = baseComplete(steps);
+    let text = st.base;
+    let cutText: OcrResult | null = null;
+    let cutSeconds = 0;
+    let readSeconds = 0;
+    let cutDropped = false;
+    // 2. The straight cut, with its passes; the hard stop: its whole read and its upright re-read must fit.
+    if (card && st.png) {
+      cutDropped = !budget.allowRead(2);
+      if (!cutDropped) {
+        const t1 = deps.clock();
+        try {
+          const cut = await deps.pictures.warp(st.png, card.corners);
+          cutSeconds = seconds(deps, t1);
+          const t2 = deps.clock();
+          cutText = await deps.read(cut, { ...passes, cut: true });
+          readSeconds = seconds(deps, t2);
+        } catch (err) {
+          if (deps.fatal(err)) throw err;
+          cutText = null;
+        }
+        budget.learn(cutText?.trace);
+      }
+      if (text && cutText && hasPrint(cutText)) {
+        const baseView = text.view ?? { region: null, turn: 0 };
+        const cutView = cutText.view ?? { region: null, turn: 0 };
+        const extra = cutText.lines.flatMap((l) => {
+          const box = cutToBase(l.box, cutView, card.corners, baseView);
+          return box ? [{ ...l, box }] : [];
+        });
+        text = mergeLines(text, extra);
+      } else if (!text && hasPrint(cutText)) {
+        text = cutText;
+      }
+      // What the next photo's check sees: this side as merged.
+      st.base = text;
+    }
+    const useCut = cutText != null && hasPrint(cutText);
+    const box = useCut ? boxOfCorners(card!.corners) : null;
+    const how = useCut ? cutText! : text;
+    out.push({
+      photo: st.index, sentAs: st.sentAs, foundBy: useCut ? (card!.how === "weak" ? "weak" : "outline") : "whole", how: useCut ? card!.how : undefined,
+      corners: useCut ? card!.corners : null, box,
+      turn: how?.fix?.turn ?? 0, turnTrusted: how?.fix?.turnTrusted ?? false,
+      back: looksLikeBack(text), askedBack: false, signs: backSigns(text),
+      text: text && useCut ? { ...text, fix: cutText!.fix } : text,
+      seconds: { cut: cutSeconds, read: st.baseSeconds + readSeconds },
+      skipped: [...new Set([...(text?.trace?.skipped ?? []), ...(cutText?.trace?.skipped ?? [])])],
+      ...(complete ? { baseComplete: true } : {}),
+      ...(cutDropped ? { cutDropped: true } : {}),
+    });
+  }
+  return out;
 }
 
 function seconds(deps: PipelineDeps, t0: number): number {
