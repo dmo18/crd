@@ -3,7 +3,9 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { ForGoodSheet } from "@/components/ForGoodSheet";
 import { Badge, Button } from "@/components/ui";
+import { deleteForGoodAction } from "@/lib/items/bulk-actions";
 import { endSentence } from "@/lib/title";
 import { ActionSheet, type Done, type SheetKind } from "./ActionSheet";
 import { ExportLink } from "./ExportLink";
@@ -44,6 +46,7 @@ export function ManageScreen({ rows, total, page, pageCount, pageLinks, filterKe
   const [menu, setMenu] = useState(false);
   const [sheet, setSheet] = useState<SheetKind | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+  const [forGood, setForGood] = useState(false);
   const [limitNote, setLimitNote] = useState<string | null>(null);
 
   useEffect(() => { setFilterKey(filterKey); }, [filterKey, setFilterKey]);
@@ -181,9 +184,20 @@ export function ManageScreen({ rows, total, page, pageCount, pageLinks, filterKe
                   <Button type="button" variant={k === "delete" ? "danger" : "secondary"} className="w-full" onClick={() => setSheet(k)}>{label}</Button>
                 </li>
               ))}
+              <li>
+                <Button type="button" variant="danger" className="w-full" onClick={() => setForGood(true)}>Delete for good</Button>
+              </li>
             </ul>
           ) : null}
         </div>
+      ) : null}
+      {forGood ? (
+        <ForGoodSheet count={count} run={() => deleteForGoodAction(selection)} onClose={() => setForGood(false)}
+          onDone={(removed) => {
+            setForGood(false); setMenu(false); sel.clear();
+            setMessage(`Deleted ${items(removed)} for good.`);
+            router.refresh();
+          }} />
       ) : null}
       {count > 0 ? <div aria-hidden="true" className="h-40" /> : null}
 

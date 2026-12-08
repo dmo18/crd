@@ -678,6 +678,15 @@ export function undoData(opId: number, db: Db = getDb()): unknown {
   return op ? JSON.parse(op.undo) : null;
 }
 
+/**
+ * "Delete for good": the ids a selection covers, whether the items are live,
+ * sold, removed or already in Recently deleted. Same limits as every bulk change.
+ */
+export function selectionIdsForPurge(sel: Selection, db: Db = getDb()): number[] | Fail {
+  const rows = resolveSelection(db, sel, isNotNull(items.id));
+  return "error" in rows ? rows : rows.map((r) => r.id);
+}
+
 /** Ids of every item in Recently deleted, for "Empty the bin". Reads deleted rows on purpose (the bin). */
 export function binIds(db: Db = getDb()): number[] {
   return db.select({ id: items.id }).from(items).where(isNotNull(items.deletedAt)).all().map((r) => r.id);

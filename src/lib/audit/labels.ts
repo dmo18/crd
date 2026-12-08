@@ -86,6 +86,8 @@ export function describeAudit(row: { event: AuditEvent; ip: string; detail: stri
       return d ? `Put back the original photo: ${d}` : "Put back the original photo";
     case "duplicate_kept_apart":
       return d ? `Kept two records apart: ${d}` : "Kept two records apart";
+    case "reset_all":
+      return d ? `Everything was reset: ${d}` : "Everything was reset";
     case "backup_note":
       return d ? `Backup: ${d}` : "Backup note";
   }

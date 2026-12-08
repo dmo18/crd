@@ -8,6 +8,7 @@ import { ValueTools } from "@/components/items/ValueTools";
 import { CatalogBlock } from "@/components/catalog/CatalogBlock";
 import { DuplicateNotice } from "@/components/items/DuplicateNotice";
 import { PhotoUpload } from "@/components/items/PhotoUpload";
+import { DeleteForGoodButton } from "@/components/items/DeleteForGoodButton";
 import { DeleteItemButton } from "@/components/items/DeleteItemButton";
 import { ItemBadges } from "@/components/items/ItemRow";
 import { ItemForm } from "@/components/items/ItemForm";
@@ -77,6 +78,7 @@ export default async function ItemPage({ params }: { params: Promise<{ id: strin
             <input type="hidden" name="id" value={item.id} />
             <Button type="submit" className="w-full">Restore</Button>
           </form>
+          <DeleteForGoodButton id={item.id} />
         </Card>
       </div>
     );
@@ -109,6 +111,7 @@ export default async function ItemPage({ params }: { params: Promise<{ id: strin
         <section className="flex flex-col gap-2 border-t border-border pt-5">
           <h2 className="text-lg font-semibold">Delete</h2>
           <DeleteItemButton id={item.id} />
+          <DeleteForGoodButton id={item.id} />
         </section>
       </div>
     );
@@ -266,6 +269,7 @@ export default async function ItemPage({ params }: { params: Promise<{ id: strin
       <section className="flex flex-col gap-2 border-t border-border pt-5">
         <h2 className="text-lg font-semibold">Remove</h2>
         <DeleteItemButton id={item.id} />
+        <DeleteForGoodButton id={item.id} />
       </section>
     </div>
   );
