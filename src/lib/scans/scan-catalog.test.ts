@@ -25,6 +25,13 @@ function reader(text: string): TextReader {
 }
 const WITH_NUMBER = "NO. 336\nKEN GRIFFEY JR.\nOUTFIELD MARINERS\n© 1990 THE TOPPS COMPANY, INC. BASEBALL";
 const NO_NUMBER = "KEN GRIFFEY JR.\nOUTFIELD MARINERS\n© 1990 THE TOPPS COMPANY, INC. BASEBALL";
+/** The front's text for the first read, the back's for the second. */
+function sides(front: string, back: string): TextReader {
+  let n = 0;
+  return { read: async () => reader(n++ % 2 === 0 ? front : back).read(Buffer.alloc(0)) };
+}
+const GRIFFEY_FRONT = "KEN GRIFFEY JR.\nMARINERS";
+const GRIFFEY_BACK = "NO. 336\nKEN GRIFFEY JR.\nOUTFIELD MARINERS\nYEAR CLUB G AB R H HR\n© 1990 THE TOPPS COMPANY, INC. BASEBALL";
 const JORDAN = "NO. 57\nMICHAEL JORDAN\nBULLS GUARD\n© 1986 FLEER BASKETBALL";
 
 let db: Db;
@@ -82,8 +89,21 @@ describe("a scan with the catalog (fake, recorded answers, no network)", () => {
   });
 
   it("the automatic link does not file a card that may already be in the collection: linked, but waiting in Review (review 7)", async () => {
-    db.insert(items).values({ kind: "card", title: "1990 Topps #336 Ken Griffey Jr.", status: "confirmed", sport: "baseball", year: 1990, brand: "Topps", cardNumber: "336", player: "Ken Griffey Jr." }).run();
-    const item = await scanWith(WITH_NUMBER, new FakeCatalog());
+    // A front and a back with the surname on both, so no hold of the reader:
+    // only the duplicate rule keeps the card in Review.
+    const scanBoth = async () => {
+      const data = await sharp({ create: { width: 600, height: 840, channels: 3, background: "#336699" } }).jpeg().toBuffer();
+      const { scanId } = await createScan({ mode: "single", photos: [{ role: "front", data }, { role: "back", data }] }, db);
+      const recognizer = new FreeRecognizer({ reader: sides(GRIFFEY_FRONT, GRIFFEY_BACK), lookup: async () => null, catalog: new FakeCatalog() });
+      await processScan(scanId, { db, recognizer });
+      return db.select().from(items).where(eq(items.scanId, scanId)).get()!;
+    };
+    const first = await scanBoth();
+    expect(JSON.parse(first.firstSuggestion!).hold).toBeUndefined();
+    expect(first.catalogCardId).not.toBeNull();
+    expect(first.status).toBe("confirmed");
+    const item = await scanBoth();
+    expect(JSON.parse(item.firstSuggestion!).hold).toBeUndefined();
     expect(item.catalogCardId).not.toBeNull();
     expect(item.status).toBe("needs_review");
   });

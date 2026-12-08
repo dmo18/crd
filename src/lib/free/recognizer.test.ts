@@ -41,7 +41,8 @@ describe("FreeRecognizer with fake parts", () => {
 
   it("files a key card on its own only when player, year and brand are each read in two places", async () => {
     const r = new FreeRecognizer({
-      reader: reader({ 1: "1990 TOPPS\nFRANK THOMAS\nWHITE SOX", 2: "FRANK THOMAS\nNO. 414\nFIRST BASE\n\u00a9 1990 THE TOPPS COMPANY, INC." }),
+      // The back has its stat table's head, so it reads as a back (the filing guard needs a front and a back).
+      reader: reader({ 1: "1990 TOPPS\nFRANK THOMAS\nWHITE SOX", 2: "FRANK THOMAS\nNO. 414\nFIRST BASE\nYEAR CLUB G AB R H HR\n\u00a9 1990 THE TOPPS COMPANY, INC." }),
       lookup: async () => null,
     });
     const [item] = await r.recognize({ mode: "single", photos: [photo(1), photo(2, "back")] });

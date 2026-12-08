@@ -1,5 +1,10 @@
 # Status
 
+## Rollback of the filing guard (2026-12-08, task 3)
+- The guard adds a new hold reason, "name_one_side" (the player's last name was not read on both the front and the back), to cards it holds.
+- The live build before it (e1edff8, tag product7-live) does not know this reason. On that build such a card loses its whole hold list: the catalog link may then file it, and Review stops showing why it waits.
+- So if live is ever rolled back to e1edff8, first re-check in Review every card scanned after the guard went live.
+
 ## Reading rebuild: standing rule for owner scans (2026-12-08, task 2)
 - Every owner scan is copied into the bench before any fix is made for it (PLAN "Split").
 - Cards of a kind not seen before go to `owner-exam` (nobody reads its text or tunes on it).

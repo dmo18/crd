@@ -223,50 +223,78 @@ export function applyFills(item: RecognizedItem, result: Pick<FindResult, "fills
 /** Name endings that are not the surname. */
 const NAME_SUFFIXES = new Set(["JR", "SR", "II", "III"]);
 
+/**
+ * A name read without its space ("GREGHARRIS") counts only for a surname of
+ * at least this many letters: shorter ones end too many words by chance
+ * (SON in JACKSON, RAY in ARRAY, LEE in JUBILEE).
+ */
+const GLUED_SURNAME_MIN = 4;
+
 /** Capitals with accents taken off ("Acuña" is ACUNA). */
 function plainCaps(s: string): string {
   return s.normalize("NFD").replace(/\p{M}/gu, "").toUpperCase();
 }
 
+/** The words of a line or name in plain capitals: letters and digits only, split at spaces and punctuation. */
+function capsWords(s: string): string[] {
+  return plainCaps(s).split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+}
+
 /**
  * The last word of a player's name in capitals, without punctuation or
- * accents, a suffix (Jr, Sr, II, III) left out: "Ken Griffey Jr." is GRIFFEY.
+ * accents, a suffix (Jr, Sr, II, III) left out: "Ken Griffey Jr." and
+ * "Griffey,Jr." are GRIFFEY. Punctuation inside a word is dropped
+ * ("O'Neill" is ONEILL, "Smith-Jones" is SMITHJONES).
  */
 export function surnameOf(player: string | null): string | null {
   if (!player) return null;
-  const words = plainCaps(player).split(/\s+/).map((w) => w.replace(/[^\p{L}\p{N}]/gu, "")).filter(Boolean);
+  const words = plainCaps(player).split(/[\s,]+/).map((w) => w.replace(/[^\p{L}\p{N}]/gu, "")).filter(Boolean);
   while (words.length > 0 && NAME_SUFFIXES.has(words[words.length - 1])) words.pop();
   return words.at(-1) ?? null;
 }
 
 /**
- * Whether one side's read text shows the surname: on one line, as a whole
- * word or as the end of a word ("GREGHARRIS" ends with HARRIS: the reader
- * often loses the space of a name printed in large letters). Case, accents
- * and punctuation do not count; a word is tried with its punctuation dropped
- * ("O'NEILL") and with it as a space ("HARRIS,GREG").
+ * Whether one line shows the surname as the last word of a name: after it no
+ * other word of letters follows on that line (a suffix or a number may), so
+ * "GREG ALLEN HARRIS" shows HARRIS and not ALLEN. Accepted:
+ * - the last word itself, or the last words written together ("O NEAL",
+ *   "SMITH JONES", "HAR RIS": the reader splits a name at punctuation or a
+ *   wide letter gap);
+ * - a line whose only word ends with the surname, for surnames of
+ *   GLUED_SURNAME_MIN letters or more ("GREGHARRIS", "MICHAELJORDAN": the
+ *   reader often loses the space of a name printed in large letters).
  */
+function lineShowsSurname(line: string, surname: string): boolean {
+  const words = capsWords(line);
+  const letters = words.map((w, i) => ({ w, i })).filter((x) => /^\p{L}+$/u.test(x.w));
+  while (letters.length > 0 && NAME_SUFFIXES.has(letters[letters.length - 1].w)) letters.pop();
+  if (letters.length === 0) return false;
+  let tail = "";
+  for (let k = letters.length - 1; k >= 0 && tail.length < surname.length; k--) {
+    tail = letters[k].w + tail;
+    if (tail === surname) return true;
+  }
+  return letters.length === 1 && surname.length >= GLUED_SURNAME_MIN && letters[0].w.endsWith(surname);
+}
+
+/** Whether one side's read text shows the surname on one of its lines (lineShowsSurname). */
 export function sideShowsSurname(side: OcrResult | null, surname: string): boolean {
   if (!side || !surname) return false;
   const lines = side.lines.length > 0 ? side.lines.map((l) => l.text) : side.text.split("\n");
-  return lines.some((line) => {
-    const caps = plainCaps(line);
-    const joined = caps.replace(/[^\p{L}\p{N}\s]/gu, "").split(/\s+/);
-    const spaced = caps.replace(/[^\p{L}\p{N}]+/gu, " ").split(/\s+/);
-    return [...joined, ...spaced].some((w) => w.endsWith(surname));
-  });
+  return lines.some((line) => lineShowsSurname(line, surname));
 }
 
 /**
  * The filing guard (PLAN D4): the player's surname is in the text read from
- * the front and in the text read from the back. One side only (one photo,
- * the front twice, a lone side of a many-cards scan, or both photos showing
- * a back) never passes.
+ * the front and in the text read from the back. One side only never passes:
+ * one photo, the front twice, a lone side of a many-cards scan, a "back"
+ * that does not look like a back (two fronts the front twice check missed),
+ * or a "front" that looks like a back.
  */
 export function surnameOnBothSides(player: string | null, front: OcrResult | null, back: OcrResult | null): boolean {
   const surname = surnameOf(player);
   if (!surname || !front || !back) return false;
-  if (looksLikeBack(front) && looksLikeBack(back)) return false;
+  if (!looksLikeBack(back) || looksLikeBack(front)) return false;
   return sideShowsSurname(front, surname) && sideShowsSurname(back, surname);
 }
 

@@ -296,6 +296,8 @@ const CASES: Case[] = [
     back: [
       ["130", 0.04, 0.88, 0.07, 0.04, 0.85],
       ["DWIGHT GOODEN", 0.1, 0.25, 0.5, 0.04, 0.8],
+      // The stat table's head: with the copyright line it makes this read a back (looksLikeBack), as on a real card.
+      ["YEAR CLUB W L ERA", 0.57, 0.1, 0.6, 0.02, 0.8],
       ["85 METS 24 4 1.53", 0.6, 0.1, 0.6, 0.02, 0.8],
       ["86 METS 17 6 2.84", 0.63, 0.1, 0.6, 0.02, 0.8],
       ["© 1987 TOPPS CHEWING GUM, INC.", 0.95, 0.1, 0.8, 0.02, 0.7],

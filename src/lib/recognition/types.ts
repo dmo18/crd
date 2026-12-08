@@ -155,7 +155,7 @@ export const HOLD_WORDS: Record<HoldReason, string> = {
   error_check: "This may be a known error version, which the reader cannot tell. Check it yourself.",
   key_list_guess: "Only a possible key card: the player or number was not read. Check it yourself.",
   front_twice: FRONT_TWICE,
-  name_one_side: "The player's last name was not found on both the front and the back of the card. Check the name yourself.",
+  name_one_side: "The player's last name was not found on both the front and the back of the card. Check the name yourself, then confirm this card on its own: it cannot be confirmed in a group.",
 };
 
 /** The fields a reader may say it is sure of. */

@@ -73,6 +73,9 @@ describe("the surname rule", () => {
     expect(surnameOf("Paul O'Neill")).toBe("ONEILL");
     expect(surnameOf(null)).toBeNull();
     expect(surnameOf("Jr.")).toBeNull();
+    // A stored name split at a comma.
+    expect(surnameOf("Griffey,Jr.")).toBe("GRIFFEY");
+    expect(surnameOf("Smith-Jones")).toBe("SMITHJONES");
   });
 
   it("GREGHARRIS ends with HARRIS: a name read without its space counts", () => {
@@ -80,20 +83,44 @@ describe("the surname rule", () => {
     expect(sideShowsSurname(side("MICHAELJORDAN"), "JORDAN")).toBe(true);
   });
 
-  it("finds the surname as a whole word or a word's end on one line, ignoring case, accents and punctuation", () => {
+  it("finds the surname as the last word of a name on one line, ignoring case, accents and punctuation", () => {
     expect(sideShowsSurname(side("Ronald Acuña Jr."), "ACUNA")).toBe(true);
     expect(sideShowsSurname(side("PAUL O'NEILL"), "ONEILL")).toBe(true);
-    expect(sideShowsSurname(side("HARRIS,GREG"), "HARRIS")).toBe(true);
     expect(sideShowsSurname(side("harris"), "HARRIS")).toBe(true);
+    expect(sideShowsSurname(side("KEN GRIFFEY, JR. 30"), "GRIFFEY")).toBe(true);
     // Not the start or the middle of a word, and not split over two lines.
     expect(sideShowsSurname(side("HARRISON"), "HARRIS")).toBe(false);
     expect(sideShowsSurname(side("HAR\nRIS"), "HARRIS")).toBe(false);
     expect(sideShowsSurname(null, "HARRIS")).toBe(false);
   });
 
-  it("needs both sides: one photo, one side without the name, or two backs never pass", () => {
+  it("refuses a word that another word of the name follows on its line: GREG ALLEN HARRIS shows HARRIS, not ALLEN", () => {
+    expect(sideShowsSurname(side("GREG ALLEN HARRIS"), "ALLEN")).toBe(false);
+    expect(sideShowsSurname(side("GREG ALLEN HARRIS"), "HARRIS")).toBe(true);
+    expect(sideShowsSurname(side("HARRIS, GREG"), "HARRIS")).toBe(false);
+    const both = side("GREG ALLEN HARRIS");
+    expect(surnameOnBothSides("Greg Allen", side("GREG ALLEN HARRIS\nRED SOX PITCHER"), side(BACK.replace("JOHN SAMPLEMAN", "GREG ALLEN HARRIS")))).toBe(false);
+    expect(sideShowsSurname(both, "ALLEN")).toBe(false);
+  });
+
+  it("a short surname needs a whole word: SON is not JACKSON, RAY is not ARRAY, LEE is not JUBILEE", () => {
+    expect(sideShowsSurname(side("JACKSON"), "SON")).toBe(false);
+    expect(sideShowsSurname(side("ARRAY"), "RAY")).toBe(false);
+    expect(sideShowsSurname(side("JUBILEE"), "LEE")).toBe(false);
+    expect(sideShowsSurname(side("JOHNNY RAY"), "RAY")).toBe(true);
+    // A glued name counts only as the line's one word, not as the end of a later word.
+    expect(sideShowsSurname(side("THE BLACKBURNS"), "BURNS")).toBe(false);
+  });
+
+  it("a name the reader split at punctuation or a letter gap still counts: O'Neal read as O NEAL, SMITH JONES, HAR RIS", () => {
+    expect(sideShowsSurname(side("SHAQUILLE O NEAL"), surnameOf("Shaquille O'Neal")!)).toBe(true);
+    expect(sideShowsSurname(side("ANNA SMITH JONES"), surnameOf("Anna Smith-Jones")!)).toBe(true);
+    expect(sideShowsSurname(side("GREG HAR RIS"), "HARRIS")).toBe(true);
+  });
+
+  it("needs a front and a back: one photo, one side without the name, two backs or two fronts never pass", () => {
     const front = side("GREGHARRIS\nRED SOX·PITCHER");
-    const back = side("113\nGREG\nALLEN\nHARRIS\n© 1991 LEAF, INC");
+    const back = side(BACK.replace("JOHN SAMPLEMAN", "GREG\nALLEN\nHARRIS"));
     expect(surnameOnBothSides("Greg Harris", front, back)).toBe(true);
     // The middle name taken as the first name: ALLEN is not on the front.
     expect(surnameOnBothSides("Greg Allen", front, back)).toBe(false);
@@ -102,6 +129,11 @@ describe("the surname rule", () => {
     expect(surnameOnBothSides(null, front, back)).toBe(false);
     const fullBack = side(BACK);
     expect(surnameOnBothSides("John Sampleman", fullBack, fullBack)).toBe(false);
+    // Two fronts (the front twice check missed it): the second is no back.
+    expect(surnameOnBothSides("John Sampleman", side(FRONT), side(FRONT))).toBe(false);
+    // The photos swapped: the "front" is the back.
+    expect(surnameOnBothSides("John Sampleman", fullBack, side(FRONT))).toBe(false);
+    expect(surnameOnBothSides("John Sampleman", side(FRONT), fullBack)).toBe(true);
   });
 });
 
