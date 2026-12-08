@@ -3,6 +3,8 @@ import { GIVEN_NAMES } from "./given-names";
 import { KEY_CARDS, normalizeName } from "./key-cards";
 import type { OcrLine, OcrResult } from "./ocr";
 import { CERTAIN_FIELDS, type CertainField } from "@/lib/recognition/types";
+import { decide, observe, type ObsField, type Observation } from "./evidence";
+import { decideName, editDistance, titleWord, type GluedRead, type NameRead as NameReadOut, type NameSigns } from "./name";
 
 type Certainty = "sure" | "unsure";
 
@@ -63,6 +65,10 @@ export type ParsedCard = {
   isReprint: boolean;
   /** Per filled field: "sure" when two independent signs on the card agree, else "unsure". */
   certainty: Partial<Record<CertainField, Certainty>>;
+  /** What each finder saw (evidence.ts), the base of `certainty`. */
+  observations: Observation[];
+  /** Fields whose printed signs name different values: the card waits for the owner (D2). */
+  conflicts: ObsField[];
   /** Short plain notes of what was read, for the item's notes. */
   evidence: string[];
 };
@@ -368,6 +374,9 @@ function clubOnly(words: string[]): boolean {
   return PLACE_PREFIX.has(keys[0]) || CITY_KEYS.has(normalizeName(both)) || NICK_GROUPS.some((g) => g.key === both);
 }
 
+/** A season cell ("1991", "92-93") is narrower than this share of the card's width. */
+const SEASON_CELL = 0.1;
+
 function yearFromTable(lines: Line[]): YearFind | null {
   const rows: { season: number; y: number; h: number; i: number; twoYear: boolean }[] = [];
   lines.forEach((l, i) => {
@@ -375,8 +384,17 @@ function yearFromTable(lines: Line[]): YearFind | null {
     const season = rowSeason(l.tokens[0]);
     if (season != null && isStatRow(l)) rows.push({ season, y: l.box.y, h: l.box.h, i, twoYear: twoYearSeason(l.tokens[0]) });
   });
-  rows.sort((a, b) => a.y - b.y || a.i - b.i);
   if (rows.length === 0) return null;
+  // The season is printed in the table's first column. A row starting well
+  // right of that column is cells inside the table read as a line of their
+  // own (games "98", innings "587.1" of a career row on a 1992 Donruss back),
+  // not a season. A season cell is under a tenth of the card's width, so a
+  // cell starting a tenth or more to the right of the column is another
+  // column's, even on a table photographed a little turned.
+  const column = Math.min(...rows.map((r) => lines[r.i].box.x));
+  const inColumn = rows.filter((r) => lines[r.i].box.x < column + SEASON_CELL);
+  rows.splice(0, rows.length, ...inColumn);
+  rows.sort((a, b) => a.y - b.y || a.i - b.i);
   const lastRow = rows[rows.length - 1];
   const last = lastRow.season;
   const twoYear = lastRow.twoYear;
@@ -426,8 +444,11 @@ function clubRowBelow(lines: Line[], rows: { y: number; i: number }[], last: num
     const dy = l.box.y - lastLine.box.y;
     if (dy < 0.5 * usual || dy > 1.5 * usual) return false;
     if (Math.abs(l.box.x - lastLine.box.x) > Math.max(lastLine.box.h, l.box.h)) return false;
+    // The club in one word or more, as the rows above print it ("Orioles"; "Red Sox", read "Red Sax" on both rows).
     const rest = l.tokens.slice(1);
-    return clubs.has(rest[0].toUpperCase()) && rest.slice(1).every((t) => /^[\d.]+$/.test(t));
+    let k = 0;
+    while (k < rest.length && clubs.has(rest[k].toUpperCase())) k++;
+    return k >= 1 && rest.slice(k).every((t) => /^[\d.]+$/.test(t));
   });
 }
 
@@ -2040,24 +2061,6 @@ function nameWord(printed: string): NameWord | null {
   return { word, key: plain.toUpperCase().replace(/[^A-Z]/g, ""), initials: false };
 }
 
-function titleWord(w: string): string {
-  if (/^(?:[A-Za-z]\.)+$/.test(w)) return w.toUpperCase();
-  return w
-    .split("-")
-    .map((part) =>
-      part
-        .split("'")
-        .map((p) => {
-          const low = p.toLowerCase();
-          if (!low) return low;
-          if (/^mc[a-z]{2,}/.test(low)) return `Mc${low[2].toUpperCase()}${low.slice(3)}`;
-          return low[0].toUpperCase() + low.slice(1);
-        })
-        .join("'"),
-    )
-    .join("-");
-}
-
 /** Removes team names with a city ("Chicago White Sox") so the city is not read as a name. */
 const MASK_RES: RegExp[] = TEAMS.flatMap((t) =>
   [t.nick, ...t.alts].map((v) => new RegExp(`\\b(?:${phraseRe(t.city)}\\s*)?${phraseRe(v)}\\b`, "g")),
@@ -2162,7 +2165,7 @@ function headerName(l: Line): { words: NameWord[]; suffix: string | null; pos: P
  * the line ends in a cut off suffix ("KEN GRIFFEY, J"), so the name is not
  * whole unless the other side shows the suffix.
  */
-type NameRead = { words: string[]; suffix: string | null; line: Line; header: boolean; cut?: boolean };
+type NameRead = { words: string[]; suffix: string | null; line: Line; header: boolean; cut?: boolean; place?: string };
 
 /** Lines with labels ("BORN:", "HOME:") hold places and dates, not the name. */
 function labelLine(l: Line): boolean {
@@ -2236,8 +2239,6 @@ const HEADING_TOP = 0.3;
 const SPORT_NAME_NICKS = /\bAthletics$/;
 /** A heading this much taller than the usual line is large type: it stands against a different front name. */
 const HEADING_LARGE = 1.25;
-/** A front name read without its space keeps at most this many letters of its first name (misread ones). */
-const BANNER_PREFIX = 3;
 /** The end of a front name read alone ("DAWAY" of HARDAWAY) has at least this many letters. */
 const NAME_TAIL = 5;
 
@@ -2276,122 +2277,61 @@ function backHeadings(back: Line[]): { names: NameRead[]; header: PosFind | null
     const core = words.map((w) => nameWord(w)).filter((w): w is NameWord => w !== null);
     if (core.length === words.length && looksLikeName(core)) names.push({ words: words.map(titleWord), suffix: null, line: l, header: false });
   }
-  // One name word a line, stacked: joined top to bottom when the lines touch and share a column.
+  // One name word a line, stacked: joined top to bottom while the lines touch
+  // and share a column (D11: a heading of three words, "RAFAEL" "LEONIDAS"
+  // "BELLIARD" on 1992 Donruss backs, or two, "ROBERT" "MILACKI"; no word is dropped).
   const singles = top
     .filter((l) => large(l) && l.tokens.length === 1)
     .map((l) => ({ l, w: nameWord(l.tokens[0]) }))
     .filter((x): x is { l: Line; w: NameWord } => x.w !== null && !x.w.initials && !STOP_WORDS.has(x.w.key) && /[AEIOUY]/.test(x.w.key))
     .sort((a, b) => a.l.box.y - b.l.box.y);
-  for (let i = 0; i + 1 < singles.length; i++) {
-    const a = singles[i].l.box;
-    const b = singles[i + 1].l.box;
+  const touches = (a: LineBox, b: LineBox) => {
     const gap = b.y - (a.y + a.h);
     const overlapX = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x);
-    if (gap < Math.max(a.h, b.h) && overlapX > 0.5 * Math.min(a.w, b.w) && Math.max(a.h, b.h) < 1.6 * Math.min(a.h, b.h)) {
-      const words = [singles[i].w, singles[i + 1].w];
-      if (looksLikeName(words)) names.push({ words: words.map((w) => titleWord(w.word)), suffix: null, line: singles[i].l, header: false });
-      i++;
+    return gap < Math.max(a.h, b.h) && overlapX > 0.5 * Math.min(a.w, b.w) && Math.max(a.h, b.h) < 1.6 * Math.min(a.h, b.h);
+  };
+  for (let i = 0; i < singles.length; ) {
+    let j = i;
+    while (j + 1 < singles.length && touches(singles[j].l.box, singles[j + 1].l.box)) j++;
+    const run = singles.slice(i, j + 1);
+    if (run.length >= 2 && looksLikeName(run.map((x) => x.w))) {
+      names.push({ words: run.map((x) => titleWord(x.w.word)), suffix: null, line: run[0].l, header: false, place: run.map((x) => `b${back.indexOf(x.l)}`).join("+") });
     }
+    i = j + 1;
   }
   names.sort((x, y) => y.line.box.h - x.line.box.h);
   return { names, header };
 }
 
-function surnameKey(n: NameRead): string {
-  return normalizeName(n.words[n.words.length - 1]).replace(/[^a-z]/g, "");
-}
-
-/** Same surname, or one letter apart in a surname of 5 or more letters (a misread letter). */
-function sameSurname(a: NameRead, b: NameRead): boolean {
-  const x = surnameKey(a);
-  const y = surnameKey(b);
-  if (x === y) return x.length > 0;
-  if (Math.min(x.length, y.length) < 5 || Math.abs(x.length - y.length) > 1) return false;
-  return editDistance(x, y) <= 1;
-}
-
-function editDistance(a: string, b: string): number {
-  let prev = Array.from({ length: b.length + 1 }, (_, j) => j);
-  for (let i = 1; i <= a.length; i++) {
-    const cur = [i];
-    for (let j = 1; j <= b.length; j++) cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
-    prev = cur;
-  }
-  return prev[b.length];
-}
-
-/** Common given names one letter apart from `name` (same length, one letter changed). */
-function nearGivenNames(name: string): string[] {
-  const out: string[] = [];
-  for (const g of GIVEN_NAMES) {
-    if (g.length !== name.length) continue;
-    let diff = 0;
-    for (let i = 0; i < g.length && diff < 2; i++) if (g[i] !== name[i]) diff++;
-    if (diff === 1) out.push(g);
-  }
-  return out;
-}
-
 /**
- * The first name, checked against common given names (12R.5). A first name
- * that is not a common one but one letter away from one ("Fose", "Jose") is
- * a misread letter, often the same on both sides (same type). It is put
- * right only when the card's other text names the player with exactly one
- * of the near names ("Jose tied a club record"); otherwise the name is
- * unsure and left out (null). Names not near a common one stay as read.
+ * The name signs of a card (plan D11), only reported here; name.ts decides.
+ * Lines are named "f<i>" (front) and "b<i>" (back); a name on stacked lines
+ * is named by its lines joined with "+".
  */
-function knownGiven(word: string): boolean {
-  return GIVEN_NAMES.has(word.toLowerCase().replace(/[^a-z]/g, ""));
-}
+type NameFinds = { signs: NameSigns; header: PosFind | null; hint: string | null; nameLines: Set<Line>; lineOf: (place: string) => Line[] };
 
-function checkFirstName(words: string[], lines: Line[]): string | null {
-  if (words.length < 2) return words[0] ?? null;
-  const key = words[0].toLowerCase().replace(/[^a-z]/g, "");
-  if (key.length < 3 || key !== words[0].toLowerCase() || GIVEN_NAMES.has(key)) return words[0];
-  const near = nearGivenNames(key);
-  if (near.length === 0) return words[0];
-  const read = new Set(lines.flatMap((l) => l.raw.toLowerCase().split(/[^a-z]+/)));
-  const found = near.filter((n) => read.has(n));
-  return found.length === 1 ? titleWord(found[0]) : null;
-}
+/** A front name in capitals alone on its line, read without its space, has at least this many letters; so has the end of one (NAME_TAIL). */
+const GLUED_MIN = NAME_TAIL;
 
-function display(n: NameRead, suffix: string | null = n.suffix): string {
-  return [...n.words, ...(suffix ? [suffix] : [])].join(" ");
-}
-
-export type PlayerPick = {
-  /** The player's name, or null when no trustworthy name was read. */
-  player: string | null;
-  /** The name as written on each side that agrees (same person), the chosen form first. */
-  names: string[];
-  /** True when front and back agree on the name. */
-  agree: boolean;
-  keyMatch: string | null;
-  hint: string | null;
-  header: PosFind | null;
-  nameLines: Set<Line>;
-  /** The first name was put right by the given name check (one letter changed): not sure. */
-  corrected?: boolean;
-  /** The name is backed by a second place on the card (see nameEcho). */
-  echo?: boolean;
-};
-
-/**
- * The player's name (12R.4). Taken from the front: the largest name-like
- * text (box height). The back counts only with its heading (top of the card,
- * large type) or name header, never running text, stat headers or section
- * headings. When the two agree (the same surname: BOB MILACKI and ROBERT
- * MILACKI) the front's form is used, with a suffix (Jr., Sr., II, III) when
- * either side shows it with the name. A front name printed without its space
- * ("BOBMILACKI") is split at the back heading's surname. With no front name
- * the back heading is used. No trustworthy name: none.
- */
-function choosePlayer(front: Line[], back: Line[]): PlayerPick {
-  const nameLines = new Set<Line>();
+function nameFinds(front: Line[], back: Line[]): NameFinds {
+  const ids = new Map<Line, string>();
+  front.forEach((l, i) => ids.set(l, `f${i}`));
+  back.forEach((l, i) => ids.set(l, `b${i}`));
+  const byId = new Map<string, Line>([...ids].map(([l, id]) => [id, l]));
+  const lineOf = (place: string) => place.split("+").flatMap((p) => byId.get(p) ?? []);
+  const usual = middle(back.filter((l) => l.raw.replace(/[^A-Za-z0-9]/g, "").length >= 3).map((l) => l.box.h));
+  const bigType = (l: Line) => usual > 0 && l.box.h >= HEADING_LARGE * usual;
+  const read = (n: NameRead, large: boolean): NameReadOut => ({
+    words: n.words, suffix: n.suffix, place: n.place ?? ids.get(n.line)!, h: n.line.box.h, conf: n.line.conf, header: n.header, large, cut: n.cut,
+  });
   let hint: string | null = null;
   const frontReads: NameRead[] = [];
-  const glued: Line[] = [];
-  const tails: Line[] = [];
+  const frontGlued: GluedRead[] = [];
+  const glued = (l: Line, large: boolean): GluedRead | null => {
+    const only = l.tokens.length === 1 ? l.tokens[0].replace(/[^A-Za-z]/g, "") : "";
+    if (only.length < GLUED_MIN || only !== only.toUpperCase() || STOP_WORDS.has(only)) return null;
+    return { word: only, place: ids.get(l)!, h: l.box.h, conf: l.conf, large };
+  };
   for (const l of front) {
     // A name is never taken from a sentence; its first word may be a first name hint.
     if (isSentence(l)) {
@@ -2404,218 +2344,36 @@ function choosePlayer(front: Line[], back: Line[]): PlayerPick {
     if (l.tokens.length > 8 && !GRADE_RE.test(l.up) && !/#\s*\d/.test(l.raw)) continue;
     if (labelLine(l)) continue;
     frontReads.push(...nameRuns(l));
-    const only = l.tokens.length === 1 ? l.tokens[0].replace(/[^A-Za-z]/g, "") : "";
-    if (only.length >= 7 && only === only.toUpperCase() && !STOP_WORDS.has(only)) glued.push(l);
-    if (only.length >= NAME_TAIL && only === only.toUpperCase() && !STOP_WORDS.has(only)) tails.push(l);
+    const g = glued(l, false);
+    if (g) frontGlued.push(g);
   }
   for (const l of back) if (isSentence(l)) hint = hint ?? firstNameOf(l);
   const { names: heads, header } = backHeadings(back);
   // Largest first; a name filling its line before one inside a longer line.
   const fill = (n: NameRead) => (n.words.length + (n.suffix ? 1 : 0)) / Math.max(1, n.line.tokens.filter((t) => /[A-Za-z0-9]/.test(t)).length);
   frontReads.sort((a, b) => b.line.box.h - a.line.box.h || fill(b) - fill(a));
-  for (const n of [...frontReads, ...heads]) nameLines.add(n.line);
-
-  let chosen: NameRead | null = null;
-  let other: NameRead | null = null;
-  let suffix: string | null = null;
-  let agree = false;
-  for (const f of frontReads) {
-    const h = heads.find((b) => sameSurname(b, f));
-    if (h) {
-      // The front's form of the name; a surname spelled two ways is taken from the clearer read.
-      chosen = surnameKey(f) === surnameKey(h) || f.line.conf >= h.line.conf ? f : { ...f, words: [...f.words.slice(0, -1), h.words[h.words.length - 1]] };
-      // "Fose Canseco" on the front, "Jose Canseco" on the back: the back's
-      // first name is a known one and the front's is not, so the back's
-      // reading is taken as read (not corrected by the name list).
-      if (chosen.words.length >= 2 && h.words.length >= 2 && !knownGiven(chosen.words[0]) && knownGiven(h.words[0])) {
-        chosen = { ...chosen, words: [h.words[0], ...chosen.words.slice(1)] };
-      }
-      other = h;
-      agree = true;
-      suffix = f.suffix ?? h.suffix;
-      break;
-    }
-  }
-  if (!chosen) {
-    // "BOBMILACKI": the front name without its space, split at the back's surname.
-    for (const g of glued) {
-      const key = g.tokens[0].replace(/[^A-Za-z]/g, "").toUpperCase();
-      for (const h of heads) {
-        const sur = h.words[h.words.length - 1].toUpperCase().replace(/[^A-Z]/g, "");
-        const first = key.slice(0, key.length - sur.length);
-        if (sur.length >= 3 && key.endsWith(sur) && first.length >= 2 && /[AEIOUY]/.test(first) && !STOP_WORDS.has(first)) {
-          chosen = { words: [titleWord(first), titleWord(sur)], suffix: null, line: g, header: false };
-          other = h;
-          agree = true;
-          suffix = h.suffix;
-          nameLines.add(g);
-          break;
-        }
-      }
-      if (chosen) break;
-    }
-  }
-  // "NMHARDAWAY": the front name without its space and with its first name
-  // misread (tiny or foil print, 12R.7). The back's name in large type (a
-  // banner, wherever it sits on the back) whose surname ends the front's word
-  // gives the whole name. Two places agree on the surname only, so the name
-  // stays unsure.
-  let fromBanner = false;
-  if (!chosen && glued.length > 0) {
-    const usual = middle(back.filter((l) => l.raw.replace(/[^A-Za-z0-9]/g, "").length >= 3).map((l) => l.box.h));
-    const banners = back
-      .filter((l) => usual > 0 && l.box.h >= HEADING_LARGE * usual && !isSentence(l) && !labelLine(l))
-      .flatMap((l) => nameRuns(l))
-      .filter((n) => n.words.length >= 2);
-    for (const g of glued) {
-      const word = g.tokens[0].replace(/[^A-Za-z]/g, "").toUpperCase();
-      const hit = banners.find((b) => {
-        const sur = b.words[b.words.length - 1].toUpperCase().replace(/[^A-Z]/g, "");
-        return sur.length >= 5 && word.endsWith(sur) && word.length - sur.length <= BANNER_PREFIX;
-      });
-      if (hit) {
-        chosen = hit;
-        suffix = hit.suffix;
-        // The front shows the whole surname and nothing more (cards that
-        // print only the surname, 1985 Topps football "HASLETT"): nothing was
-        // lost or misread, so the back's name is taken as read, and is sure
-        // only with a second sign of it on the back (as for a back heading).
-        const sur = hit.words[hit.words.length - 1].toUpperCase().replace(/[^A-Z]/g, "");
-        if (word !== sur) {
-          agree = true;
-          fromBanner = true;
-        }
-        nameLines.add(g);
-        nameLines.add(hit.line);
-        break;
-      }
-    }
-  }
-  // "DAWAY": only the end of the front's name was read (the rest lost in
-  // glare, owner scan 8), alone on its line, 5 letters or more. The back's
-  // name in large type whose surname ends with it, and only one such name,
-  // gives the whole name, unsure (two places agree on part of the surname).
-  if (!chosen && tails.length > 0) {
-    const usual = middle(back.filter((l) => l.raw.replace(/[^A-Za-z0-9]/g, "").length >= 3).map((l) => l.box.h));
-    const banners = back
-      .filter((l) => usual > 0 && l.box.h >= HEADING_LARGE * usual && !isSentence(l) && !labelLine(l))
-      .flatMap((l) => nameRuns(l))
-      .filter((n) => n.words.length >= 2);
-    for (const g of tails) {
-      const word = g.tokens[0].replace(/[^A-Za-z]/g, "").toUpperCase();
-      const hits = banners.filter((b) => {
-        const sur = b.words[b.words.length - 1].toUpperCase().replace(/[^A-Z]/g, "");
-        return sur.length > word.length && sur.endsWith(word);
-      });
-      if (hits.length === 1) {
-        chosen = hits[0];
-        agree = true;
-        suffix = hits[0].suffix;
-        fromBanner = true;
-        nameLines.add(g);
-        nameLines.add(hits[0].line);
-        break;
-      }
-    }
-  }
-  if (!chosen && frontReads.length > 0) {
-    // Front and back name different people: a name header with a position
-    // ("CAL RIPKEN, JR. SS") on the back beats the front; a large heading
-    // that is not the front's name leaves the name unsettled.
-    const lead = heads[0];
-    const usual = middle(back.filter((l) => l.raw.replace(/[^A-Za-z0-9]/g, "").length >= 3).map((l) => l.box.h));
-    if (lead?.header) {
-      chosen = lead;
-    } else if (lead && lead.line.box.h >= HEADING_LARGE * usual) {
-      return { player: null, names: [], agree: false, keyMatch: null, hint, header, nameLines };
-    } else {
-      chosen = frontReads[0];
-    }
-    suffix = chosen.suffix;
-  }
-  if (!chosen && heads.length > 0) {
-    chosen = heads[0];
-    suffix = chosen.suffix;
-  }
-  if (!chosen) return { player: null, names: [], agree: false, keyMatch: null, hint, header, nameLines };
-  // "KEN GRIFFEY, J" and no side shows the whole suffix: Jr. or Sr. is unknown, so no name.
-  if (chosen.cut && !suffix) return { player: null, names: [display(chosen)], agree: false, keyMatch: null, hint, header, nameLines };
-
-  const first = checkFirstName(chosen.words, [...front, ...back]);
-  if (first === null) return { player: null, names: [display(chosen, suffix)], agree: false, keyMatch: null, hint, header, nameLines };
-  const corrected = first !== chosen.words[0] || fromBanner;
-  if (corrected) chosen = { ...chosen, words: [first, ...chosen.words.slice(1)] };
-  let player = display(chosen, suffix);
-  let keyMatch: string | null = null;
-  const canonical = KEY_PLAYERS.get(normalizeName(player));
-  if (canonical) {
-    player = canonical;
-    keyMatch = canonical;
-  }
-  const names = [player];
-  if (other) {
-    const alt = display(other, suffix);
-    if (normalizeName(alt) !== normalizeName(player)) names.push(alt);
-  }
-  // A second sign of the name (12R.5 round 2): the other side names the
-  // same player (agree), or the back's other text uses the name's surname or
-  // first name ("Jones led the Bolles School", "Jim's most productive game").
-  const echo = agree || nameEcho(chosen, back, nameLines) || gluedEcho(chosen, back);
-  return { player, names, agree, keyMatch, hint, header, nameLines, corrected, echo };
-}
-
-/**
- * The whole name printed on the back with its space lost ("CAMATKINSON"
- * for a front's CAM ATKINSON): the same letters, first name and surname, in
- * a second place. At least 8 letters, so a short name never matches a word.
- */
-function gluedEcho(name: NameRead, back: Line[]): boolean {
-  const want = name.words.join("").toUpperCase().replace(/[^A-Z]/g, "");
-  if (name.words.length < 2 || want.length < 8) return false;
-  return back.some((l) => l !== name.line && l.tokens.length <= 2 && l.up.replace(/[^A-Z]/g, "") === want);
-}
-
-/**
- * Names that are also everyday English words ("Young", "Will", "Rice"). In
- * a bio such a word proves the name only where its capital letter cannot
- * come from anything else: inside a sentence, or right beside the other
- * half of the name (12R final review). Lower case, letters only.
- */
-const COMMON_NAME_WORDS = new Set(`
-young will rice brown white green black gray grey hill king price long little bell wood woods stone rose bird fox
-strong hunter cash may best moon hope grant frank mark bill art rich chase drew pat rusty jack ray guy rod sandy
-dusty mo bob rob van miles major marshall bishop parker cook baker mason miller walker carter porter fisher taylor
-turner page hall house ford field fields lane love joy sharp short small swift wise wolf lamb bass pike nice early
-law lord earl duke prince knight hale hart west north south east sims day night winter summer spring snow frost hay
-lee rush lynch power powers temple wells banks ball bush case cross dean dale hand bonds lucky storm reed
-`.trim().split(/\s+/));
-
-/** The surname, or the first name, of a read name used as a name in other lines of the back. */
-function nameEcho(name: NameRead, back: Line[], nameLines: ReadonlySet<Line>): boolean {
-  const key = (w: string) => normalizeName(w).replace(/[^a-z]/g, "");
-  const surname = key(name.words[name.words.length - 1]);
-  const given = key(name.words[0]);
-  const words = [surname, given].filter((w) => w.length >= 3);
-  if (words.length === 0) return false;
-  return back.some((l) => {
-    if (l === name.line || nameLines.has(l)) return false;
-    // A heading in capitals: every word is capitalised, which proves nothing for an everyday word.
-    const allCaps = /\p{Lu}/u.test(l.raw) && !/\p{Ll}/u.test(l.raw);
-    const toks = [...l.raw.matchAll(/\p{L}+/gu)].map((m) => ({ text: m[0], at: m.index ?? 0, key: key(m[0]) }));
-    return toks.some((t, i) => {
-      const hit = words.find((w) => t.key === w || (t.key.endsWith("s") && t.key.slice(0, -1) === w));
-      if (!hit) return false;
-      // The surname as a name: written with a capital ("the young passer" is a word).
-      if (!/^\p{Lu}/u.test(t.text)) return false;
-      if (!COMMON_NAME_WORDS.has(hit)) return true;
-      const before = l.raw.slice(0, t.at).trimEnd();
-      const sentenceStart = before === "" || /[.!?:;"(\u201c]$/.test(before);
-      if (!allCaps && !sentenceStart) return true;
-      // At a sentence start or in a heading: only with the other half of the name beside it.
-      const other = hit === surname ? given : surname;
-      return toks[i - 1]?.key === other || toks[i + 1]?.key === other;
-    });
-  });
+  const nameLines = new Set<Line>();
+  for (const n of [...frontReads, ...heads]) for (const l of n.place ? lineOf(n.place) : [n.line]) nameLines.add(l);
+  const banners = back
+    .filter((l) => bigType(l) && !isSentence(l) && !labelLine(l))
+    .flatMap((l) => nameRuns(l))
+    .filter((n) => n.words.length >= 2);
+  const backGlued = back.filter((l) => usual > 0 && l.box.h >= usual && !isSentence(l)).flatMap((l) => glued(l, bigType(l)) ?? []);
+  const signs: NameSigns = {
+    front: frontReads.map((n) => read(n, false)),
+    frontGlued,
+    heads: heads.map((n) => read(n, n.header || n.line.box.h >= HEADING_LARGE * usual)),
+    banners: banners.map((n) => read(n, true)),
+    backGlued,
+    words: [...front, ...back].flatMap((l) => l.up.split(/[^A-Z]+/).filter((w) => w.length >= 2).map((word) => ({ word, place: ids.get(l)! }))),
+    body: back.filter((l) => !nameLines.has(l)).map((l) => ({ raw: l.raw, place: ids.get(l)! })),
+    text: [...front, ...back].map((l) => l.raw),
+    nameLike: (words) => {
+      const core = words.map((w) => nameWord(w)).filter((w): w is NameWord => w !== null);
+      return core.length === words.length && looksLikeName(core) && !core.some((w) => STOP_WORDS.has(w.key));
+    },
+  };
+  return { signs, header, hint, nameLines, lineOf };
 }
 
 // ---------------------------------------------------------------------------
@@ -2811,6 +2569,8 @@ function emptyCard(): ParsedCard {
     isAutograph: false,
     isReprint: false,
     certainty: {},
+    observations: [],
+    conflicts: [],
     evidence: [],
   };
 }
@@ -2935,11 +2695,11 @@ function parseCardInner(front: Line[], back: Line[]): ParsedCard {
   const prose: Votes = new Map();
   leagueAndStatVotes(lines.filter((l) => isSentence(l)), prose);
   for (const [sp, w] of prose) vote(votes, sp, w / 4);
-  const players = choosePlayer(front, back);
+  const finds = nameFinds(front, back);
   // Positions must fit the sport the other clues point to. The position in a
   // name header ("Ken Griffey, Jr. * OF") beats one read elsewhere.
   const before = winner(new Map([...votes].filter(([, w]) => w >= 1)));
-  const header = players.header && (!before || !players.header.sport || players.header.sport === before) ? players.header : null;
+  const header = finds.header && (!before || !finds.header.sport || finds.header.sport === before) ? finds.header : null;
   let pos = header ?? findPosition([...front, ...back], before);
   if (pos) {
     out.position = pos.position;
@@ -2952,7 +2712,7 @@ function parseCardInner(front: Line[], back: Line[]): ParsedCard {
   const backRows = tableRows(back);
   const { team, hint } = olympic
     ? { team: null, hint: null }
-    : findTeam([...front, ...back, ...backRows], out.year, winner(votes), players.nameLines, pos);
+    : findTeam([...front, ...back, ...backRows], out.year, winner(votes), finds.nameLines, pos);
   // A nickname alone is not enough: the team's city, or a second sign of its
   // sport (league words, stat headers, a position, the maker) must be read too.
   const supported = (t: TeamFind) => !t.ambiguous && t.sport !== null && (t.city || (votes.get(t.sport) ?? 0) > 0);
@@ -2997,12 +2757,15 @@ function parseCardInner(front: Line[], back: Line[]): ParsedCard {
     ev.push(`Read signs of more than one sport: ${[top, ...others.map(([sp]) => sp)].join(", ")}`);
   } else if (top && (kinds.get(top) || out.teamHintSport === top)) out.sport = top;
   if (olympic) ev.push("Olympic card: sport other, no team");
+  // The player's name (D11), decided with the card's sport and year for the player table.
+  const named = decideName(finds.signs, { sport: out.sport, year: out.year });
+  for (const p of named.places) for (const l of finds.lineOf(p)) finds.nameLines.add(l);
   // A card that prints only the city under the player's name (cards made
   // without the league's team names, "RONALD ACUNA JR." over "ATLANTA"): the
   // one team of that city in the card's sport and year, never sure.
   let cityTeam: string | null = null;
   if (!olympic && out.team == null && out.teamHint == null && out.sport) {
-    cityTeam = teamFromCityUnderName([...front, ...back], players.nameLines, out.sport, out.year);
+    cityTeam = teamFromCityUnderName([...front, ...back], finds.nameLines, out.sport, out.year);
     if (cityTeam) {
       out.team = cityTeam;
       ev.push(`Read the city under the name: maybe team ${cityTeam} (not sure, check it)`);
@@ -3013,16 +2776,23 @@ function parseCardInner(front: Line[], back: Line[]): ParsedCard {
   // year: the copyright may show either year of the season (\u00a91993 on a
   // 1993-94 set, \u00a91999 on a 1998-99 one), so the year read stays, unsure.
 
-  out.player = players.player;
-  out.playerAgree = players.agree;
-  out.playerCandidates = players.names;
-  out.firstNameHint = players.hint;
-  if (players.keyMatch) ev.push(`Name matches the key card list: ${players.keyMatch}`);
+  out.player = named.player;
+  // The key card list's form of a read name (a suffix it prints): the value only, never a sign.
+  const canonical = named.player ? KEY_PLAYERS.get(normalizeName(named.player)) : undefined;
+  if (canonical) {
+    out.player = canonical;
+    if (named.names[0] === named.player) named.names[0] = canonical;
+    ev.push(`Name matches the key card list: ${canonical}`);
+  }
+  out.playerAgree = named.agree;
+  out.playerCandidates = named.names;
+  out.firstNameHint = finds.hint;
+  if (named.conflict) out.conflicts.push("player");
 
-  // Certainty per filled field (12R.5 round 2): sure only when two
-  // independent signs on the card agree, else unsure.
-  const sure: Record<CertainField, boolean> = {
-    player: players.echo === true && !players.corrected,
+  // Fields whose finders are rebuilt in tasks 8 and 9: each present "sure"
+  // is two observations (the old finder truly counted two independent
+  // places), anything else one; a year only from the stat table is a guess.
+  const oldSure: Record<Exclude<CertainField, "player">, boolean> = {
     year: out.yearSigns >= 2,
     brand: out.brandSigns >= 2,
     cardNumber: numberFind?.sure === true,
@@ -3030,8 +2800,21 @@ function parseCardInner(front: Line[], back: Line[]): ParsedCard {
     sport: !olympic && out.sport != null && [...(kinds.get(out.sport) ?? [])].length >= 2 && others.length === 0,
     team: cityTeam == null && out.team != null && team != null && (team.city || team.twoPlaces === true),
   };
+  const obs: Observation[] = [...named.observations];
+  for (const [f, sure] of Object.entries(oldSure) as [Exclude<CertainField, "player">, boolean][]) {
+    const value = out[f];
+    if (value == null) continue;
+    const v = String(value);
+    const guess = f === "year" && out.yearFromStats;
+    obs.push(observe(f, v, guess ? "old_guess" : "old_sign", "sign 1"));
+    if (sure) obs.push(observe(f, v, "old_sign", "sign 2"));
+  }
+  out.observations = obs;
   for (const f of CERTAIN_FIELDS) {
-    if (out[f] != null) out.certainty[f] = sure[f] ? "sure" : "unsure";
+    const value = out[f];
+    if (value == null) continue;
+    const sure = f === "player" ? named.sure : decide(obs, f as ObsField, String(value)).sure;
+    out.certainty[f] = sure ? "sure" : "unsure";
   }
   return out;
 }

@@ -28,6 +28,7 @@ import { keyCardsFor, matchKeyCard, normalizeBrand, normalizeName, type KeyCard 
 import { getPictureEngine, getTextReader, ReaderDownError, type OcrResult, type PictureEngine, type ReadOptions, type TextReader } from "./ocr";
 import { parseCardText, parseProductText, teamFromList, type ParsedCard } from "./parse";
 import { lookupPlayer, type PlayerFacts } from "./wikidata";
+import { confidenceOf, mayFile } from "./evidence";
 import { frontTwice, looksLikeBack, ONE_SIDE_NOTE, pairSides, repeatedSides, type SideRead } from "./multi";
 import { CUT_BLANK, cutOutCard, maskCard, untilt, type CardCut } from "./cut-out";
 import { hasPrint, readSides, type SideRecord, type SidesResult } from "./pipeline";
@@ -152,10 +153,6 @@ const FREE_NOTE = "Read with free text recognition. Check the details, then add 
 export const READER_DOWN = "The text reader is not working. Try again later.";
 const UNREAD_NOTE = "Could not read the printed text clearly. Fill in the details by hand, or try a sharper photo without glare.";
 const ADD_BACK_NOTE = "Add a photo of the back; the year and number are usually there.";
-const KEY_CONFIDENCE = 0.9;
-/** Below the review line (REVIEW_THRESHOLD), so the owner checks it. */
-const CHECK_CONFIDENCE = 0.7;
-const MAX_WITHOUT_KEY = 0.8;
 /**
  * The catalog part of a scan stops starting look ups after this long, so the
  * whole scan stays well inside its 5 minute limit. Cards after that keep the
@@ -795,34 +792,9 @@ export class FreeRecognizer implements Recognizer {
     notes.push(FREE_NOTE);
     item.notes = notes.join(" ").slice(0, 600);
 
-    // Confidence comes from how much was read and confirmed, then is held
-    // back when the text itself was hard to read.
-    let confidence: number;
-    if (key) {
-      confidence = KEY_CONFIDENCE;
-      if (errorCheck) confidence = Math.min(confidence, CHECK_CONFIDENCE);
-    } else {
-      // Each field counts by how many independent signs on the card agree
-      // (12R.4): a year printed on the front, the copyright year and the stat
-      // table; a logo on the front, on the back and the copyright line; the
-      // name on both sides. Clean reads can then be filed on their own later,
-      // unsure ones wait for the owner.
-      const more = (signs: number) => 0.05 * Math.min(2, Math.max(0, signs - 1));
-      confidence = 0.05;
-      if (item.year != null) confidence += 0.15 + (item.year === parsed.year ? more(parsed.yearSigns) : 0);
-      if (item.brand) confidence += 0.15 + (item.brand === parsed.brand ? more(parsed.brandSigns) : 0);
-      if (item.cardNumber) confidence += 0.15;
-      if (item.player) confidence += 0.1 + (parsed.playerAgree ? 0.05 : 0);
-      // The outside player lookup adds nothing (PLAN D3): the bench cannot
-      // measure it, and a name it knows says nothing about this card (live
-      // scan 15, "Greg Allen", was filed on it).
-      // Without a key card the best is 0.8, and only with year, brand and number read.
-      confidence = Math.min(confidence, MAX_WITHOUT_KEY);
-      if (!(item.year != null && item.brand && item.cardNumber)) confidence = Math.min(confidence, CHECK_CONFIDENCE);
-      if (match) confidence = Math.min(confidence, CHECK_CONFIDENCE);
-    }
-    // Certainty per field: the parser's, except where the key card list put
-    // in a value the card did not show (then it is not the card's own sign).
+    // Certainty per field: decided from the card's own signs (evidence.ts),
+    // except where the key card list or Wikidata put in a value the card did
+    // not show (then it is not the card's own sign).
     const certainty: FieldCertainty = {};
     for (const f of CERTAIN_FIELDS) {
       const value = item[f];
@@ -832,29 +804,17 @@ export class FreeRecognizer implements Recognizer {
         ? (parsed.certainty[f] ?? "unsure")
         : "unsure";
     }
-    // Only a card whose player, year and brand are all sure may be filed
-    // without the owner (12R.5 round 2): anything else waits in Review.
-    if (!(certainty.player === "sure" && certainty.year === "sure" && certainty.brand === "sure")) {
-      confidence = Math.min(confidence, CHECK_CONFIDENCE);
-    }
-    // The filing guard (PLAN D4, smallest form): the player's surname must be
-    // printed on both sides the app read. Otherwise the player is unsure and
-    // the card waits in Review, whatever the key card list or the catalog say.
+    // The filing guard (PLAN D4): the player's surname must be printed on
+    // both sides the app read. Otherwise the player is unsure and the card
+    // waits in Review, whatever the key card list or the catalog say.
     const nameBothSides = surnameOnBothSides(item.player ?? null, front, back);
-    if (!nameBothSides) {
-      confidence = Math.min(confidence, CHECK_CONFIDENCE);
-      if (certainty.player) certainty.player = "unsure";
-    }
-    if (textConfidence < 0.5) confidence = Math.min(confidence, 0.6);
-    if (opts.lone || opts.frontTwice) confidence = Math.min(confidence, CHECK_CONFIDENCE);
+    if (!nameBothSides && certainty.player) certainty.player = "unsure";
     // A reprint is never the valuable original: always let the owner check it.
     if (parsed.isReprint) {
-      confidence = Math.min(confidence, 0.6);
       item.rarityTier = null;
       item.rarityNotes = "Marked REPRINT: a later copy, usually worth far less than the original card.";
     }
-    item.confidence = Math.min(0.95, confidence);
-    // The hold backs above that no catalog link may lift (S1a rule C keeps them).
+    // The hold backs that no catalog link may lift (S1a rule C keeps them).
     const hold: HoldReason[] = [];
     if (parsed.isReprint) hold.push("reprint");
     if (opts.lone) hold.push("one_side");
@@ -863,6 +823,17 @@ export class FreeRecognizer implements Recognizer {
     if (errorCheck) hold.push("error_check");
     if (!key && match) hold.push("key_list_guess");
     if (!nameBothSides) hold.push("name_one_side");
+    if (parsed.conflicts.length > 0) hold.push("signs_disagree");
+    // Confidence is computed from the key fields' certainty (D3); only a card
+    // that may file by itself (D4) reaches the review line. The outside
+    // player lookup and the key card list add nothing: the bench cannot
+    // measure them, and a name they know says nothing about this card (live
+    // scan 15, "Greg Allen", was filed on the lookup).
+    const filled = {
+      player: Boolean(item.player), year: item.year != null, brand: Boolean(item.brand), cardNumber: Boolean(item.cardNumber),
+      team: Boolean(item.team), sport: Boolean(item.sport),
+    };
+    item.confidence = confidenceOf(filled, certainty, mayFile(certainty, nameBothSides, hold));
     // Filled fields the card itself did not give (the key card list or Wikidata).
     const notRead = CERTAIN_FIELDS.filter((f) => {
       const value = item[f];

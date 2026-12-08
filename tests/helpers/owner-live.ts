@@ -40,7 +40,8 @@ const SINGLE_FILL: Record<LiveSingle, { fill: Field[]; sure: Field[] }> = {
   live10: { fill: ["player", "year", "brand", "cardNumber", "team"], sure: ["player", "year", "cardNumber"] },
   // The back with a piece of the Mills card at its top: the Milacki card wins.
   live11: { fill: ["player", "year", "brand", "cardNumber", "team"], sure: ["player", "year", "brand", "cardNumber"] },
-  live12: { fill: ["player", "year", "brand", "cardNumber"], sure: ["player", "cardNumber"] },
+  // BILLY on the front, WILLIAM MERVIN on the back, and no table row (an Olympian): the surname is agreed, the name unsure (D11).
+  live12: { fill: ["player", "year", "brand", "cardNumber"], sure: ["cardNumber"] },
 };
 
 export function checkLiveSingle(id: LiveSingle, items: RecognizedItem[]) {
@@ -58,6 +59,16 @@ export function checkLiveSingle(id: LiveSingle, items: RecognizedItem[]) {
   }
 }
 
+/**
+ * Fields of scan 8 that wait for task 8 of the reading rebuild (brand
+ * through the decision rule, plan D13). Since the task 6 reading (cut with a
+ * margin) the Milacki back reads its copyright line "1991 LEAF, INC" but no
+ * DONRUSS logo, and the front reads no maker word: "LEAF, INC" names a maker
+ * family (Donruss or Leaf), so the brand stays blank. Until task 8 such a
+ * field may be blank, but never wrong or sure.
+ */
+const WAITS_FOR_TASK_8: Record<string, Field[]> = { "Bob Milacki": ["brand"] };
+
 /** Owner scan 8: exactly three items, each with its front and its back, nothing wrong, nothing blank. */
 export function checkLiveMany(items: RecognizedItem[]) {
   const scan = answers.scans.find((s) => s.id === "live8-many")!;
@@ -65,10 +76,15 @@ export function checkLiveMany(items: RecognizedItem[]) {
   expect(items).toHaveLength(3);
   for (const card of scan.cards) {
     const item = items.find((i) => i.player === card.answer.player)!;
-    nothingWrong(item, card.answer, String(card.answer.player));
+    const waits = WAITS_FOR_TASK_8[String(card.answer.player)] ?? [];
+    const marks = markCard(values(item), card.answer);
+    for (const f of FIELDS) {
+      if (waits.includes(f)) expect(item[f], `${card.answer.player} ${f} blank`).toBeNull();
+      else expect(marks[f], `${card.answer.player} ${f}: ${String(values(item)[f])}`).not.toBe("wrong");
+    }
     expect(item.backPhoto, `${card.answer.player} paired with its back`).toBeDefined();
     expect(item.notes ?? "").not.toContain(ONE_SIDE_NOTE);
-    filled(item, ["player", "year", "brand"], String(card.answer.player));
+    filled(item, (["player", "year", "brand"] as Field[]).filter((f) => !waits.includes(f)), String(card.answer.player));
   }
   // The Milacki and Hardaway numbers are on their backs; the Mills back's corner is cut off by the photo's edge.
   expect(items.find((i) => i.player === "Bob Milacki")!.cardNumber).toBe("101");

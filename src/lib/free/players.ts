@@ -37,6 +37,14 @@ export interface PlayerRow {
 export interface MatchOptions {
   sport?: PlayerSport | null;
   year?: number | null;
+  /**
+   * The suffix printed with the name ("Jr.", "Sr.", "II"; "" for none), when
+   * given: only rows with that suffix match. Printing convention: a card
+   * prints the suffix with the name (1990 Topps "Ken Griffey, Jr.", 1989
+   * Upper Deck "Ken Griffey Jr."), so a name read without one is not a Jr. or
+   * Sr. row, and two Ken Griffey rows never confirm a plain "Ken Griffey".
+   */
+  suffix?: string | null;
 }
 
 /** The card's name is only a name when it has a first word and a surname. */
@@ -137,8 +145,9 @@ function givenWordsMatch(r: PlayerRow, words: string[], surname: string): boolea
 }
 
 function filtered(rows: PlayerRow[], opts: MatchOptions): PlayerRow[] {
+  const suffix = opts.suffix == null ? null : foldWord(opts.suffix);
   return rows.filter(
-    (r) => (!opts.sport || r.sport === opts.sport) && (opts.year == null || yearFits(r, opts.year)),
+    (r) => (!opts.sport || r.sport === opts.sport) && (opts.year == null || yearFits(r, opts.year)) && (suffix == null || foldWord(r.suffix) === suffix),
   );
 }
 

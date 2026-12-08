@@ -37,6 +37,7 @@ export const HOLD_SHORT: Record<HoldReason, string> = {
   key_list_guess: "Only a possible key card",
   front_twice: "Both photos show the front",
   name_one_side: "Name not found on both sides, confirm it on its own",
+  signs_disagree: "Two places on the card disagree",
 };
 
 export type ReviewGrouping = {

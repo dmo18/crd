@@ -90,12 +90,15 @@ describe("the owner's four cards, from the recorded reader text", () => {
     }
   });
 
-  it("confidence counts agreeing signs: Milacki (front and back agree on name, year and brand) is surer than Hardaway", async () => {
+  it("certainty counts agreeing signs: Milacki (front and back agree on name, year and brand) has more sure key fields than Hardaway", async () => {
     const m = recordedRealCard("milacki");
     const h = recordedRealCard("hardaway");
     const milacki = await recognize(m.front, m.back);
     const hardaway = await recognize(h.front, h.back);
-    expect(milacki.confidence).toBeGreaterThan(hardaway.confidence);
-    expect(milacki.confidence).toBeLessThanOrEqual(0.8);
+    const sure = (i: typeof milacki) => (["player", "year", "brand", "cardNumber"] as const).filter((f) => i.evidence?.certainty?.[f] === "sure").length;
+    expect(sure(milacki)).toBeGreaterThanOrEqual(sure(hardaway));
+    expect(sure(milacki)).toBeGreaterThanOrEqual(3);
+    // D3: at most 0.2 + 0.15 x 4 + 0.05 + 0.05.
+    expect(milacki.confidence).toBeLessThanOrEqual(0.9);
   });
 });

@@ -36,13 +36,17 @@ describe("certainty: sure only when two signs agree", () => {
     const p = parse(null, [["© 1990 TOPPS CHEWING GUM, INC.", 0.95, 0.1, 0.8, 0.02]]);
     expect(p).toMatchObject({ year: 1990, brand: "Topps" });
     expect(p.certainty).toMatchObject({ year: "unsure", brand: "unsure" });
-    const name = parse([["MARK GRACE", 0.9, 0.3, 0.4, 0.05]], null);
-    expect(name.player).toBe("Mark Grace");
+    // A name the player table does not know, read on the front only: one sign.
+    const name = parse([["ZEB QUONSET", 0.9, 0.3, 0.4, 0.05]], null);
+    expect(name.player).toBe("Zeb Quonset");
     expect(name.certainty.player).toBe("unsure");
+    // The table is the second sign for a name it knows (D2): printed once plus the table.
+    expect(parse([["MARK GRACE", 0.9, 0.3, 0.4, 0.05]], null).certainty.player).toBe("sure");
   });
 
   it("a back heading backed by the bio's use of the name is sure; a name the card never repeats is not", () => {
-    const heading: Row = ["JIM KELLY", 0.06, 0.3, 0.4, 0.05];
+    // A name the player table does not know, so only the card's own signs count.
+    const heading: Row = ["JIM QUONSET", 0.06, 0.3, 0.4, 0.05];
     expect(parse(null, [heading, ["Jim threw for 3,000 yards in his", 0.3, 0.1, 0.8, 0.03]]).certainty.player).toBe("sure");
     expect(parse(null, [heading, ["He threw for 3,000 yards in his", 0.3, 0.1, 0.8, 0.03]]).certainty.player).toBe("unsure");
   });

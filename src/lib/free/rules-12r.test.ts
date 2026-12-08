@@ -62,8 +62,10 @@ describe("player name", () => {
   it("splits a front name read without its space at the back's surname", () => {
     const p = parse([["BOBMILACKI", 0.82, 0.24, 0.52, 0.075]], [["ROBERT", 0.08, 0.17, 0.19, 0.08], ["MILACKI", 0.14, 0.16, 0.2, 0.08], ["Trenton, NJ", 0.26, 0.26, 0.1, 0.043]]);
     expect(p.player).toBe("Bob Milacki");
-    // Without a back there is nothing to split it with: no name.
-    expect(parse([["BOBMILACKI", 0.82, 0.24, 0.52, 0.075]], null).player).toBeNull();
+    // Without a back the player table splits it (D11): exactly one row, Bob Milacki.
+    expect(parse([["BOBMILACKI", 0.82, 0.24, 0.52, 0.075]], null).player).toBe("Bob Milacki");
+    // A glued word the table does not know and no other line explains stays no name.
+    expect(parse([["ZEBQUONSETTLE", 0.82, 0.24, 0.52, 0.075]], null).player).toBeNull();
   });
 
   it("keeps a suffix shown on either side with the same name", () => {

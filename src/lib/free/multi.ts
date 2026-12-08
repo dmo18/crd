@@ -127,7 +127,9 @@ export function pairScore(front: SideRead, back: SideRead, parsed?: Parsed): num
   const own = nameWords(b.player);
   if (own.length > 0 && own[own.length - 1] !== surname) return 0;
   const onBack = capitalWords(back.text);
-  if (!onBack.has(surname)) return 0;
+  // The surname as a word, or ending a name read without its space ("TIMHARDAWAY", owner scan 8).
+  const glued = [...onBack].some((w) => surname.length >= GLUED_REST && w.length > surname.length && w.endsWith(surname));
+  if (!onBack.has(surname) && !glued) return 0;
   // The surname alone in running text (another player's story) is not the back's own name: the back
   // must name its player (its heading, parsed above), or show the front's given name with the surname.
   const given = words.length >= 2 && words[0].length >= 2 ? words[0] : null;

@@ -39,7 +39,7 @@ describe("FreeRecognizer with fake parts", () => {
     expect(lookups).toBe(0);
   });
 
-  it("files a key card on its own only when player, year and brand are each read in two places", async () => {
+  it("a key card is decided like any card (D3, D4): the list adds no confidence, and an unsure number keeps it in Review", async () => {
     const r = new FreeRecognizer({
       // The back has its stat table's head, so it reads as a back (the filing guard needs a front and a back).
       reader: reader({ 1: "1990 TOPPS\nFRANK THOMAS\nWHITE SOX", 2: "FRANK THOMAS\nNO. 414\nFIRST BASE\nYEAR CLUB G AB R H HR\n\u00a9 1990 THE TOPPS COMPANY, INC." }),
@@ -47,8 +47,8 @@ describe("FreeRecognizer with fake parts", () => {
     });
     const [item] = await r.recognize({ mode: "single", photos: [photo(1), photo(2, "back")] });
     expect(item).toMatchObject({ year: 1990, brand: "Topps", cardNumber: "414", player: "Frank Thomas", isRookie: true });
-    expect(item.evidence?.certainty).toMatchObject({ year: "sure", brand: "sure", player: "sure" });
-    expect(item.confidence).toBeGreaterThanOrEqual(REVIEW_THRESHOLD);
+    expect(item.evidence?.certainty).toMatchObject({ year: "sure", brand: "sure", player: "sure", cardNumber: "unsure" });
+    expect(item.confidence).toBeLessThan(REVIEW_THRESHOLD);
   });
 
   it("confirms an unlisted player on Wikidata and notes Hall of Fame and possible rookie", async () => {

@@ -288,7 +288,7 @@ const CASES: Case[] = [
     },
   },
   {
-    name: "the same card with the name and the maker on both sides and stats agreeing passes review but stays at 0.8 or less",
+    name: "the same card with the name and the maker on both sides and stats agreeing waits only for its number, read once (D4)",
     front: [
       ["TOPPS", 0.05, 0.1, 0.2, 0.04, 0.85],
       ["DWIGHT GOODEN", 0.9, 0.25, 0.5, 0.05, 0.85],
@@ -304,9 +304,10 @@ const CASES: Case[] = [
     ],
     facts: gooden,
     check: (i) => {
-      expect(i.evidence?.certainty).toMatchObject({ year: "sure", brand: "sure", player: "sure" });
-      expect(i.confidence).toBeGreaterThanOrEqual(REVIEW_THRESHOLD);
-      expect(i.confidence).toBeLessThanOrEqual(0.8);
+      expect(i.evidence?.certainty).toMatchObject({ year: "sure", brand: "sure", player: "sure", cardNumber: "unsure" });
+      // D3: three key fields sure and one unsure; D4: the number is not sure, so it may not file by itself.
+      expect(i.confidence).toBe(0.7);
+      expect(i.confidence).toBeLessThan(REVIEW_THRESHOLD);
     },
   },
   {

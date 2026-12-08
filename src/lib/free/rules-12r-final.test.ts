@@ -66,36 +66,40 @@ describe("the card number from one line is one sign", () => {
 });
 
 describe("a surname echo must be the name, not an everyday word", () => {
+  // Whether the back's text was counted as naming the player (a back_body_name
+  // observation, evidence.ts). The certainty itself also counts the player
+  // table, which knows these players.
+  const echo = (p: ReturnType<typeof parse>) => (p.observations.some((o) => o.kind === "back_body_name") ? "sure" : "unsure");
   const front: Row[] = [["STEVE YOUNG", 0.9, 0.3, 0.4, 0.05]];
 
   it("'the young passer' is not a second sign for Steve Young", () => {
     const p = parse(front, [["The young passer led the league in", 0.3, 0.1, 0.8, 0.03]]);
     expect(p.player).toBe("Steve Young");
-    expect(p.certainty.player).toBe("unsure");
+    expect(echo(p)).toBe("unsure");
   });
 
   it("'Young' starting a sentence proves nothing alone, but does beside the given name", () => {
-    expect(parse(front, [["Young led the league in passing", 0.3, 0.1, 0.8, 0.03]]).certainty.player).toBe("unsure");
-    expect(parse(front, [["Steve Young led the league in passing", 0.3, 0.1, 0.8, 0.03]]).certainty.player).toBe("sure");
+    expect(echo(parse(front, [["Young led the league in passing", 0.3, 0.1, 0.8, 0.03]]))).toBe("unsure");
+    expect(echo(parse(front, [["Steve Young led the league in passing", 0.3, 0.1, 0.8, 0.03]]))).toBe("sure");
   });
 
   it("'Young' inside a sentence is the name", () => {
-    expect(parse(front, [["In 1992 Young led the league in passing", 0.3, 0.1, 0.8, 0.03]]).certainty.player).toBe("sure");
+    expect(echo(parse(front, [["In 1992 Young led the league in passing", 0.3, 0.1, 0.8, 0.03]]))).toBe("sure");
   });
 
   it("'will' as a word is not a sign for Will Clark; 'Clark' is", () => {
     const f: Row[] = [["WILL CLARK", 0.9, 0.3, 0.4, 0.05]];
-    expect(parse(f, [["He will be the first baseman to beat", 0.3, 0.1, 0.8, 0.03]]).certainty.player).toBe("unsure");
-    expect(parse(f, [["Will hit .333 with 29 doubles", 0.3, 0.1, 0.8, 0.03]]).certainty.player).toBe("unsure");
-    expect(parse(f, [["Clark hit .333 with 29 doubles", 0.3, 0.1, 0.8, 0.03]]).certainty.player).toBe("sure");
+    expect(echo(parse(f, [["He will be the first baseman to beat", 0.3, 0.1, 0.8, 0.03]]))).toBe("unsure");
+    expect(echo(parse(f, [["Will hit .333 with 29 doubles", 0.3, 0.1, 0.8, 0.03]]))).toBe("unsure");
+    expect(echo(parse(f, [["Clark hit .333 with 29 doubles", 0.3, 0.1, 0.8, 0.03]]))).toBe("sure");
   });
 
   it("a surname in lower case is not the name", () => {
-    expect(parse([["MARK GRACE", 0.9, 0.3, 0.4, 0.05]], [["with grace and power at the plate", 0.3, 0.1, 0.8, 0.03]]).certainty.player).toBe("unsure");
+    expect(echo(parse([["MARK GRACE", 0.9, 0.3, 0.4, 0.05]], [["with grace and power at the plate", 0.3, 0.1, 0.8, 0.03]]))).toBe("unsure");
   });
 
   it("an all capitals heading counts for a plain surname, not for an everyday word alone", () => {
-    expect(parse([["MARK GRACE", 0.9, 0.3, 0.4, 0.05]], [["GRACE'S BIG YEAR AT FIRST", 0.3, 0.1, 0.8, 0.03]]).certainty.player).toBe("sure");
-    expect(parse(front, [["YOUNG GUNS OF THE LEAGUE", 0.3, 0.1, 0.8, 0.03]]).certainty.player).toBe("unsure");
+    expect(echo(parse([["MARK GRACE", 0.9, 0.3, 0.4, 0.05]], [["GRACE'S BIG YEAR AT FIRST", 0.3, 0.1, 0.8, 0.03]]))).toBe("sure");
+    expect(echo(parse(front, [["YOUNG GUNS OF THE LEAGUE", 0.3, 0.1, 0.8, 0.03]]))).toBe("unsure");
   });
 });

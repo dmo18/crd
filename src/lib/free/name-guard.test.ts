@@ -181,15 +181,19 @@ describe("the filing guard on a whole card", () => {
 });
 
 describe("the owner's scans 14 to 16, recorded reader text", () => {
-  it("live15 (Harris): the player is unsure and the card stays below the review line, also with a lookup that knows the name read", async () => {
+  it("live15 (Harris): Greg Harris, never Greg Allen, the same with a lookup that knows the name read", async () => {
     const { front, back } = recordedLiveSingle("live15");
+    const seen: number[] = [];
     for (const lookup of [async () => null, async (name: string) => ({ ...facts, name })]) {
       const [item] = await new FreeRecognizer({ reader: replay([front, back]), lookup })
         .recognize({ mode: "single", photos: await liveSinglePhotos("live15") });
-      if (item.player) expect(item.evidence?.certainty?.player).toBe("unsure");
-      expect(item.confidence).toBeLessThan(REVIEW_THRESHOLD);
-      expect(item.evidence?.hold).toContain("name_one_side");
+      // D11: GREGHARRIS split by GREG and HARRIS read on the back; the heading GREG ALLEN HARRIS confirms it.
+      expect(item.player).toBe("Greg Harris");
+      expect(item.evidence?.certainty?.player).toBe("sure");
+      seen.push(item.confidence);
     }
+    // The outside lookup adds nothing (D3).
+    expect(seen[1]).toBe(seen[0]);
   });
 
   for (const id of LIVE_NEW_SINGLES.filter((x) => x !== "live15")) {

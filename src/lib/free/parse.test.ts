@@ -349,6 +349,8 @@ describe("parseCardText", () => {
       isAutograph: false,
       isReprint: false,
       certainty: {},
+      observations: [],
+      conflicts: [],
       evidence: [],
     };
     expect(parseCardText(null, null)).toEqual(empty);
@@ -832,6 +834,22 @@ describe("Haslett 1985 Topps football: the stat table's last row misread (review
   });
 });
 
+describe("stat table on 1992 Donruss backs (owner scans 8 and 13)", () => {
+  const head: Row[] = [["© 1991 LEAF, INC. PRINTED IN U.S.A.", 0.95, 0.1, 0.8, 0.02], ["Year Team ERA IP ER", 0.59, 0.09, 0.5, 0.03]];
+  it("a cell of another column read as a line of its own is no season (games 98 of the career row)", () => {
+    const p = parseCardText(null, ocr([...head,
+      ["1990 Orioles 4.46 73 67", 0.71, 0.09, 0.5, 0.03], ["1991 Orioles 4.01 31 184", 0.74, 0.09, 0.5, 0.03],
+      ["Career 3.86", 0.77, 0.09, 0.2, 0.03], ["98 587.1 560 266", 0.78, 0.24, 0.4, 0.03]]));
+    expect(p.year).toBe(1992);
+  });
+  it("the last season alone under the table, with a club of two words as the rows above read it (Red Sax)", () => {
+    const p = parseCardText(null, ocr([...head,
+      ["1989 Phil/RS 3.31 59 103.1", 0.68, 0.09, 0.5, 0.03], ["1990 Red Sax 4.00 90 82", 0.71, 0.09, 0.5, 0.03],
+      ["1991 Red Sax", 0.74, 0.09, 0.12, 0.03]]));
+    expect(p.year).toBe(1992);
+  });
+});
+
 describe("owner scan 8 rules", () => {
   it("the maker's copyright line wins over a licensor's, with the maker's I read as a small l (lmpel)", () => {
     const back = ocr([
@@ -894,7 +912,7 @@ describe("owner scan 8 rules", () => {
     expect(parseCardText(null, back).cardNumber).toBe("55");
   });
 
-  it("only the end of the front's name read (DAWAY): the back's large name ending so, unsure", () => {
+  it("only the end of the front's name read (DAWAY): the back's large name ending so; sure only with the player table", () => {
     const front = ocr([["WARHOR", 0.5, 0.4, 0.2, 0.04], ["10", 0.55, 0.45, 0.05, 0.04], ["DAWAY", 0.1, 0.3, 0.2, 0.04]]);
     const back = ocr([
       ["65", 0.05, 0.9, 0.05, 0.03],
@@ -905,7 +923,9 @@ describe("owner scan 8 rules", () => {
     ]);
     const p = parseCardText(front, back);
     expect(p.player).toBe("Tim Hardaway");
-    expect(p.certainty.player).toBe("unsure");
+    // The front's part is no sign (D11); the back's name in large type and the player table are two (D2).
+    expect(p.observations.filter((o) => o.field === "player").map((o) => o.kind)).toEqual(["back_heading_name", "table_name"]);
+    expect(p.certainty.player).toBe("sure");
     // A word that ends no name on the back gives none.
     expect(parseCardText(ocr([["WARRIORS", 0.1, 0.3, 0.2, 0.04]]), back).player).toBeNull();
   });

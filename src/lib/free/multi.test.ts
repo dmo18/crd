@@ -314,7 +314,7 @@ describe("each card is read on its own", () => {
 });
 
 describe("rules met on the owner's try (12R.7)", () => {
-  it("a front name read without its space and first name takes the back's large name with that surname, unsure", async () => {
+  it("a front name read without its space and first name takes the back's large name with that surname; the front's part is no sign", async () => {
     const { parseCardText } = await import("./parse");
     const f = ocr([["NMHARDAWAY", 0.82, 0.05], ["WARRIORS G", 0.9, 0.04]]);
     const b = ocr([
@@ -323,7 +323,8 @@ describe("rules met on the owner's try (12R.7)", () => {
     ]);
     const p = parseCardText(f, b);
     expect(p.player).toBe("Tim Hardaway");
-    expect(p.certainty.player).toBe("unsure");
+    // D2: the back's name in large type and the player table, not NMHARDAWAY.
+    expect(p.observations.filter((o) => o.field === "player").map((o) => o.kind)).toEqual(["back_heading_name", "table_name"]);
     // Not without the front: a back's name outside its heading is no name on its own.
     expect(parseCardText(ocr([["WARRIORS G", 0.9, 0.04]]), b).player).toBeNull();
   });

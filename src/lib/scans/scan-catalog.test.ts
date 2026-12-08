@@ -66,22 +66,22 @@ describe("a scan with the catalog (fake, recorded answers, no network)", () => {
     expect(db.select().from(catalogSources).all().map((s) => s.sourceId)).toEqual(["551033"]);
     expect(item.catalogCardId).not.toBeNull();
     const stored = parseCatalog(item.catalogCandidates)!;
-    expect(stored).toMatchObject({ status: "linked", linked: { position: 0, auto: true, before: { status: "needs_review", confidence: 0.6 } } });
+    expect(stored).toMatchObject({ status: "linked", linked: { position: 0, auto: true, before: { status: "needs_review", confidence: 0.55 } } });
     // Nothing read is changed; the agreeing fields are confirmed by the catalog, the empty sport is filled.
     // One photo: the surname was read on one side only, so the filing guard
     // (PLAN D3, D4) holds the card and the link does not lift it.
     expect(item).toMatchObject({ player: "Ken Griffey Jr.", cardNumber: "336", year: 1990, brand: "Topps", status: "needs_review" });
     expect(marks(item)).toMatchObject({ player: "catalog", cardNumber: "catalog", year: "catalog", brand: "catalog" });
-    expect(item.confidence).toBe(0.6);
+    expect(item.confidence).toBe(0.55);
     expect(item.confidence).toBeLessThan(REVIEW_THRESHOLD);
     expect(JSON.parse(item.firstSuggestion!).hold).toEqual(["name_one_side"]);
     const first = JSON.parse(item.firstSuggestion!);
-    // 12R.4: one sign each for year, brand and number, the name on one side only.
-    expect(first.confidence).toBe(0.6);
+    // D3: year, brand, number and name each unsure (0.5), the sport sure.
+    expect(first.confidence).toBe(0.55);
 
     expect(undoLink(item.id, db)).toEqual({ ok: true });
     const back = db.select().from(items).where(eq(items.id, item.id)).get()!;
-    expect(back).toMatchObject({ catalogCardId: null, status: "needs_review", confidence: 0.6, player: "Ken Griffey Jr.", cardNumber: "336" });
+    expect(back).toMatchObject({ catalogCardId: null, status: "needs_review", confidence: 0.55, player: "Ken Griffey Jr.", cardNumber: "336" });
     expect(Object.values(marks(back)).every((m) => m === "reading")).toBe(true);
     const again = parseCatalog(back.catalogCandidates)!;
     expect(again.status).toBe("candidates");
