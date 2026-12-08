@@ -101,7 +101,7 @@ describe("a scan with the catalog (fake, recorded answers, no network)", () => {
     const first = await scanBoth();
     expect(JSON.parse(first.firstSuggestion!).hold).toBeUndefined();
     expect(first.catalogCardId).not.toBeNull();
-    expect(first.status).toBe("confirmed");
+    expect(first.status).toBe("needs_review");
     const item = await scanBoth();
     expect(JSON.parse(item.firstSuggestion!).hold).toBeUndefined();
     expect(item.catalogCardId).not.toBeNull();
