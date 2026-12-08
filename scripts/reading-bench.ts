@@ -47,7 +47,8 @@ const answersSchema = z.object({
     mode: z.literal("multi"),
     photos: z.array(z.string()).min(1).max(12),
     // How many cards each photo holds (counted by eye), in the order of photos.
-    photoCards: z.array(z.number().int().min(0).max(30)).optional(),
+    // Null when the card count is not known yet (add-owner-scan writes null).
+    photoCards: z.array(z.number().int().min(0).max(30)).nullable().optional(),
     cards: z.array(expectedCard).min(1),
     split: z.enum(["tune", "holdout"]).optional(),
     needsTruth: z.boolean().optional(),
@@ -80,7 +81,7 @@ async function loadDir(dir: string): Promise<{ cards: BenchCard[]; scans: BenchS
       id: c.id, split: c.split ?? "all", dir, front: c.front, back: c.back,
       answer: c.answer as Answer, mayBeBlank: c.mayBeBlank,
     })),
-    scans: scansKept.kept.map((s) => ({ id: s.id, split: s.split ?? "all", dir, photos: s.photos, photoCards: s.photoCards, answers: s.cards.map((c) => c.answer as Answer) })),
+    scans: scansKept.kept.map((s) => ({ id: s.id, split: s.split ?? "all", dir, photos: s.photos, photoCards: s.photoCards ?? undefined, answers: s.cards.map((c) => c.answer as Answer) })),
   };
 }
 
