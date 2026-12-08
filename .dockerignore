@@ -3,7 +3,8 @@
 .github
 node_modules
 .next
-data
+data/*
+!data/players
 .env*
 !.env.example
 coverage
@@ -14,6 +15,7 @@ next-env.d.ts
 docs
 infra
 *.md
+!data/players/README.md
 Dockerfile
 docker-compose.yaml
 .dockerignore

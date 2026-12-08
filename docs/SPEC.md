@@ -64,3 +64,10 @@ read only, rate limited" and nothing about storing):
   images (the app links to the card page instead).
 - "Clear stored answers" on the Connections screen empties the stored
   answers of a source.
+
+## Bundled data
+`data/players/players.tsv.gz` is a table of about 75,000 baseball, basketball,
+hockey and football players, used offline to check names read from cards.
+Baseball comes from the Chadwick Baseball Bureau Register (Open Data Commons
+Attribution License 1.0, credit and notice in `data/players/README.md`); the
+other three sports come from Wikidata (CC0).

@@ -73,6 +73,8 @@ COPY --from=build /app/public ./public
 COPY package.json package-lock.json next.config.ts ./
 COPY drizzle ./drizzle
 COPY scripts ./scripts
+# The bundled player table (data/players, with its licence notice).
+COPY data ./data
 COPY --from=ocr /opt/ocr /opt/ocr
 COPY ocr/worker.py ocr/models.txt ocr/README.txt ./ocr/
 # Next.js may write its own cache here at run time. Then fail the build early

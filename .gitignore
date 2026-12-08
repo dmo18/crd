@@ -43,5 +43,6 @@ next-env.d.ts
 /AGENTS.md
 
 # local data (database and uploaded card photos)
-/data/
+/data/*
+!/data/players/
 !.env.example
