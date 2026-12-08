@@ -26,6 +26,7 @@ numbers afterwards, in the order they went live.
 
 | Number | Tag | Commit | Commit date | What changed | Data backup before it |
 |---|---|---|---|---|---|
+| 15.0 | reading-b-live | 6593fff | 2026-12-08 | Reading rebuild: finds every card in a photo, cuts and turns it straight, reads year, brand, number and team from several signs, names checked against a free player table, a card files only when all four key fields are sure, reasons shown in Review, Read again button. | reading-b-20261208T2103 |
 | 14.4 | reset-live | 0da75c0 | 2026-12-08 | Delete for good (one card or a selection), Empty the bin now, and a full reset page with a safety copy | delete-reset-20261208T1643 |
 | 14.3 | footer-live | 174c54a | 2026-12-08 | The footer and the sign in page show the release number | footer-20261208T1437 |
 | 14.2 | reading-a-live | 0e61b13 | 2026-12-08 | A card files by itself only when its surname is printed on both sides; the outside name lookup adds nothing | reading-a-20261208T0258 |

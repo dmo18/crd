@@ -1,5 +1,7 @@
 # Status
 
+Release 15.0 (2026-12-08): reading rebuild live. Measured: 0 wrong sure fields, 0 wrongly filed cards on every set; owner photos 96 right, 0 wrong, 30 blank (was 86/0/40). Open: pairing by elimination and card count note (D14), scans about 27 s per card.
+
 ## Delete for good and full reset (2026-12-08, branch work/reset, not deployed)
 - "Delete for good" on the item page, in Manage's selection bar and in Review's selection bar (two step sheet). It uses the bin's purge (`purgeItems(ids, db, true)`), so rows, photos, value history and undo entries go; live and binned items both work.
 - "Empty the bin now" in Recently deleted (it already existed as "Empty the bin"; renamed).
