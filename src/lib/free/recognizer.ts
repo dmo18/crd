@@ -211,10 +211,63 @@ export function applyFills(item: RecognizedItem, result: Pick<FindResult, "fills
     // A blank filled from the set list is the catalog's value, not the card's: it is kept apart (source `checklist`).
     if ((now == null || now === "") && !checklist.includes(fill.field)) checklist.push(fill.field);
     item[fill.field] = fill.value;
-    certainty[fill.field] = fill.sure ? "sure" : "unsure";
+    // A card held because its surname was not read on both sides keeps its
+    // player unsure: the set list is no sign printed on the card (PLAN D4).
+    const nameHeld = fill.field === "player" && item.evidence?.hold?.includes("name_one_side") === true;
+    certainty[fill.field] = fill.sure && !nameHeld ? "sure" : "unsure";
   }
   item.evidence = { ...(item.evidence ?? {}), certainty, ...(checklist.length > 0 ? { checklist } : {}) };
   if (result.notes.length > 0) item.notes = [item.notes, ...result.notes].filter(Boolean).join(" ").slice(0, 600);
+}
+
+/** Name endings that are not the surname. */
+const NAME_SUFFIXES = new Set(["JR", "SR", "II", "III"]);
+
+/** Capitals with accents taken off ("Acuña" is ACUNA). */
+function plainCaps(s: string): string {
+  return s.normalize("NFD").replace(/\p{M}/gu, "").toUpperCase();
+}
+
+/**
+ * The last word of a player's name in capitals, without punctuation or
+ * accents, a suffix (Jr, Sr, II, III) left out: "Ken Griffey Jr." is GRIFFEY.
+ */
+export function surnameOf(player: string | null): string | null {
+  if (!player) return null;
+  const words = plainCaps(player).split(/\s+/).map((w) => w.replace(/[^\p{L}\p{N}]/gu, "")).filter(Boolean);
+  while (words.length > 0 && NAME_SUFFIXES.has(words[words.length - 1])) words.pop();
+  return words.at(-1) ?? null;
+}
+
+/**
+ * Whether one side's read text shows the surname: on one line, as a whole
+ * word or as the end of a word ("GREGHARRIS" ends with HARRIS: the reader
+ * often loses the space of a name printed in large letters). Case, accents
+ * and punctuation do not count; a word is tried with its punctuation dropped
+ * ("O'NEILL") and with it as a space ("HARRIS,GREG").
+ */
+export function sideShowsSurname(side: OcrResult | null, surname: string): boolean {
+  if (!side || !surname) return false;
+  const lines = side.lines.length > 0 ? side.lines.map((l) => l.text) : side.text.split("\n");
+  return lines.some((line) => {
+    const caps = plainCaps(line);
+    const joined = caps.replace(/[^\p{L}\p{N}\s]/gu, "").split(/\s+/);
+    const spaced = caps.replace(/[^\p{L}\p{N}]+/gu, " ").split(/\s+/);
+    return [...joined, ...spaced].some((w) => w.endsWith(surname));
+  });
+}
+
+/**
+ * The filing guard (PLAN D4): the player's surname is in the text read from
+ * the front and in the text read from the back. One side only (one photo,
+ * the front twice, a lone side of a many-cards scan, or both photos showing
+ * a back) never passes.
+ */
+export function surnameOnBothSides(player: string | null, front: OcrResult | null, back: OcrResult | null): boolean {
+  const surname = surnameOf(player);
+  if (!surname || !front || !back) return false;
+  if (looksLikeBack(front) && looksLikeBack(back)) return false;
+  return sideShowsSurname(front, surname) && sideShowsSurname(back, surname);
 }
 
 function cornersOf(b: Box): [number, number][] {
@@ -531,7 +584,8 @@ export class FreeRecognizer implements Recognizer {
     if (!readAnything) {
       const notes = opts.frontTwice ? `${FRONT_TWICE} ${UNREAD_NOTE}` : opts.lone ? `${ONE_SIDE_NOTE} ${UNREAD_NOTE}` : back ? UNREAD_NOTE : `${UNREAD_NOTE} ${ADD_BACK_NOTE}`;
       const item: RecognizedItem = recognizedItemSchema.parse({ kind: "card", confidence: 0.05, ...where, notes });
-      if (opts.frontTwice) item.evidence = { hold: ["front_twice"] };
+      // Nothing read: no name on either side, so the guard holds it too (PLAN D4).
+      item.evidence = { hold: opts.frontTwice ? ["front_twice", "name_one_side"] : ["name_one_side"] };
       return { item, names: [] };
     }
 
@@ -647,9 +701,10 @@ export class FreeRecognizer implements Recognizer {
       if (item.brand) confidence += 0.15 + (item.brand === parsed.brand ? more(parsed.brandSigns) : 0);
       if (item.cardNumber) confidence += 0.15;
       if (item.player) confidence += 0.1 + (parsed.playerAgree ? 0.05 : 0);
-      if (facts) confidence += 0.15;
-      // Without a key card the best is 0.8, and only with year, brand and number read:
-      // Wikidata knowing the player does not say which card this is.
+      // The outside player lookup adds nothing (PLAN D3): the bench cannot
+      // measure it, and a name it knows says nothing about this card (live
+      // scan 15, "Greg Allen", was filed on it).
+      // Without a key card the best is 0.8, and only with year, brand and number read.
       confidence = Math.min(confidence, MAX_WITHOUT_KEY);
       if (!(item.year != null && item.brand && item.cardNumber)) confidence = Math.min(confidence, CHECK_CONFIDENCE);
       if (match) confidence = Math.min(confidence, CHECK_CONFIDENCE);
@@ -670,6 +725,14 @@ export class FreeRecognizer implements Recognizer {
     if (!(certainty.player === "sure" && certainty.year === "sure" && certainty.brand === "sure")) {
       confidence = Math.min(confidence, CHECK_CONFIDENCE);
     }
+    // The filing guard (PLAN D4, smallest form): the player's surname must be
+    // printed on both sides the app read. Otherwise the player is unsure and
+    // the card waits in Review, whatever the key card list or the catalog say.
+    const nameBothSides = surnameOnBothSides(item.player ?? null, front, back);
+    if (!nameBothSides) {
+      confidence = Math.min(confidence, CHECK_CONFIDENCE);
+      if (certainty.player) certainty.player = "unsure";
+    }
     if (textConfidence < 0.5) confidence = Math.min(confidence, 0.6);
     if (opts.lone || opts.frontTwice) confidence = Math.min(confidence, CHECK_CONFIDENCE);
     // A reprint is never the valuable original: always let the owner check it.
@@ -687,6 +750,7 @@ export class FreeRecognizer implements Recognizer {
     if (textConfidence < 0.5) hold.push("hard_to_read");
     if (errorCheck) hold.push("error_check");
     if (!key && match) hold.push("key_list_guess");
+    if (!nameBothSides) hold.push("name_one_side");
     // Filled fields the card itself did not give (the key card list or Wikidata).
     const notRead = CERTAIN_FIELDS.filter((f) => {
       const value = item[f];

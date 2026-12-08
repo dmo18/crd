@@ -61,9 +61,13 @@ describe("a scan with the catalog (fake, recorded answers, no network)", () => {
     const stored = parseCatalog(item.catalogCandidates)!;
     expect(stored).toMatchObject({ status: "linked", linked: { position: 0, auto: true, before: { status: "needs_review", confidence: 0.6 } } });
     // Nothing read is changed; the agreeing fields are confirmed by the catalog, the empty sport is filled.
-    expect(item).toMatchObject({ player: "Ken Griffey Jr.", cardNumber: "336", year: 1990, brand: "Topps", status: "confirmed" });
+    // One photo: the surname was read on one side only, so the filing guard
+    // (PLAN D3, D4) holds the card and the link does not lift it.
+    expect(item).toMatchObject({ player: "Ken Griffey Jr.", cardNumber: "336", year: 1990, brand: "Topps", status: "needs_review" });
     expect(marks(item)).toMatchObject({ player: "catalog", cardNumber: "catalog", year: "catalog", brand: "catalog" });
-    expect(item.confidence).toBe(REVIEW_THRESHOLD);
+    expect(item.confidence).toBe(0.6);
+    expect(item.confidence).toBeLessThan(REVIEW_THRESHOLD);
+    expect(JSON.parse(item.firstSuggestion!).hold).toEqual(["name_one_side"]);
     const first = JSON.parse(item.firstSuggestion!);
     // 12R.4: one sign each for year, brand and number, the name on one side only.
     expect(first.confidence).toBe(0.6);

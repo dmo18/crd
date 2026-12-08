@@ -85,11 +85,12 @@ describe("FreeRecognizer catalog step", () => {
     expect(item.evidence?.checklist).toEqual(["cardNumber"]);
   });
 
-  it("holds back what no catalog link may lift: a REPRINT, hard to read text; a plain clean read has none", async () => {
-    expect((await run()).evidence?.hold).toBeUndefined();
-    expect((await run({}, `${TEXT}\nREPRINT`)).evidence?.hold).toEqual(["reprint"]);
+  it("holds back what no catalog link may lift: a REPRINT, hard to read text, a name read on one side only", async () => {
+    // One photo: the surname has no second side (PLAN D4), so even a plain clean read is held.
+    expect((await run()).evidence?.hold).toEqual(["name_one_side"]);
+    expect((await run({}, `${TEXT}\nREPRINT`)).evidence?.hold).toEqual(["reprint", "name_one_side"]);
     const blurry: TextReader = { async read(img, o) { return { ...(await reader(TEXT).read(img, o)), confidence: 0.4 }; } };
-    expect((await run({ reader: blurry })).evidence?.hold).toEqual(["hard_to_read"]);
+    expect((await run({ reader: blurry })).evidence?.hold).toEqual(["hard_to_read", "name_one_side"]);
   });
 
   it("tells the look up which values did not come from the card (Wikidata's sport)", async () => {

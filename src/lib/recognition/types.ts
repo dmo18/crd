@@ -137,9 +137,11 @@ export type ReadEvidence = {
  * - hard_to_read: the text itself was hard to read;
  * - error_check: the card may be a listed error version, which text cannot tell;
  * - key_list_guess: only a possible key list card, its player or number not read;
- * - front_twice: a one card scan whose second photo shows the front again.
+ * - front_twice: a one card scan whose second photo shows the front again;
+ * - name_one_side: the player's surname was not read on both the front and
+ *   the back (PLAN D4), so the name has no second sign on the card.
  */
-export const HOLD_REASONS = ["reprint", "one_side", "hard_to_read", "error_check", "key_list_guess", "front_twice"] as const;
+export const HOLD_REASONS = ["reprint", "one_side", "hard_to_read", "error_check", "key_list_guess", "front_twice", "name_one_side"] as const;
 export type HoldReason = (typeof HOLD_REASONS)[number];
 
 /** Shown on the scan result and the item when both photos of a one card scan show the front. */
@@ -153,6 +155,7 @@ export const HOLD_WORDS: Record<HoldReason, string> = {
   error_check: "This may be a known error version, which the reader cannot tell. Check it yourself.",
   key_list_guess: "Only a possible key card: the player or number was not read. Check it yourself.",
   front_twice: FRONT_TWICE,
+  name_one_side: "The player's last name was not found on both the front and the back of the card. Check the name yourself.",
 };
 
 /** The fields a reader may say it is sure of. */
