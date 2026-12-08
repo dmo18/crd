@@ -6,6 +6,7 @@ import { itemFromRecognition } from "@/lib/items/from-recognition";
 import { HOLD_WORDS, recognizedItemSchema, type ReadEvidence, type RecognizedItem } from "@/lib/recognition/types";
 import { FakeCatalog, recordedSearch } from "../../../tests/helpers/fake-catalog";
 import { isVerifiedMatch, type FindRead } from "./find";
+import { insertRecognized } from "@/lib/scans/process";
 import { autoLinkIn, linkedFacts, lookUpAgain, resetLookupLimitForTests, reviewCatalogView, undoLink } from "./pick";
 import { fieldsToCheck, markOwnerChanges, notReadFields, parseFirstSuggestion } from "./sources";
 
@@ -41,6 +42,21 @@ describe("fix 1: the reader's hold backs survive an automatic link", () => {
     const id = scanned({});
     expect(autoLinkIn(db, id, T0)).toBe(true);
     expect(get(id)).toMatchObject({ status: "confirmed", confidence: 0.75 });
+  });
+
+  it("a card the reader's filing rule refused (mayFile false, no hold reason) is linked by a scan but still waits (PLAN D4)", () => {
+    const r: RecognizedItem = recognizedItemSchema.parse({
+      kind: "card", confidence: 0.7, sourceIndex: 0, box: null, sport: "baseball", year: 1992, brand: "Donruss", cardNumber: "101", player: "Bob Milacki",
+    });
+    r.evidence = { certainty: { year: "unsure", brand: "sure", cardNumber: "sure", player: "sure", sport: "sure" }, mayFile: false };
+    r.catalog = { status: "matched", candidates: [{ ...MILACKI[0], score: 0, why: "Agrees with the card" }] };
+    const [id] = insertRecognized(db, {
+      scanId: null as unknown as number, locationId: null, recognized: [r], crops: new Map(), backs: new Map(), uncut: [],
+      valueSource: "ai_estimate", at: T0, recognizer: "free",
+    });
+    const item = get(id!);
+    expect(item.catalogCardId).not.toBeNull();
+    expect(item).toMatchObject({ status: "needs_review", confidence: 0.7 });
   });
 
   it("a card marked REPRINT is never linked by itself: the original's entry stays a suggestion, with the reason shown", () => {
