@@ -3,6 +3,7 @@ import { connection } from "next/server";
 import { Card, LinkButton, Notice } from "@/components/ui";
 import { isOwner } from "@/lib/auth/guard";
 import { passwordSource, setupAvailable } from "@/lib/auth/password";
+import { appVersion } from "@/lib/version";
 import { LoginForm } from "./LoginForm";
 
 export const metadata = { title: "Sign in" };
@@ -31,6 +32,7 @@ export default async function LoginPage() {
       ) : (
         <LoginForm />
       )}
+      <p className="text-center text-xs text-muted">{appVersion()}</p>
     </main>
   );
 }
