@@ -20,7 +20,7 @@ let dir: string;
 let db: Db;
 const NOW = new Date("2026-12-08T10:00:00Z");
 const DAY = 24 * 60 * 60 * 1000;
-const defaults: ResetOptions = { readerPhotos: true, catalog: false, locations: false, backup: true };
+const defaults: ResetOptions = { readerPhotos: false, catalog: false, locations: false, backup: true };
 const everything: ResetOptions = { readerPhotos: true, catalog: true, locations: true, backup: true };
 const upExists = (f: string) => fs.access(path.join(uploadsDir(), f)).then(() => true, () => false);
 
@@ -79,7 +79,7 @@ afterEach(async () => { await fs.rm(dir, { recursive: true, force: true }); });
 describe("full reset", () => {
   it("with default options erases the cards and keeps the rest", async () => {
     const files = await fill();
-    const out = await runReset(" reset ", defaults, { db, dataDir: dir, now: NOW, who: { ip: "9.9.9.9", deviceId: null } });
+    const out = await runReset(" reset ", { ...defaults, readerPhotos: true }, { db, dataDir: dir, now: NOW, who: { ip: "9.9.9.9", deviceId: null } });
     expect(out.ok).toBe(true);
     if (!out.ok) return;
     for (const t of [items, images, scans, valuations, collectionSnapshots, bulkOps, wantedCards]) expect(rows(t)).toBe(0);
@@ -116,6 +116,8 @@ describe("full reset", () => {
     expect(old.prepare("select count(*) c from items").get()).toEqual({ c: 2 });
     expect(old.prepare("select count(*) c from images").get()).toEqual({ c: 3 });
     old.close();
+    // The safety copy also holds the photos, so a restore has them.
+    expect((await fs.readdir(path.join(dir, "backups", "before-reset-20261208T100000Z-photos"))).sort()).toEqual([...files].sort());
     // The location is still there under its old id (counter kept).
     expect(db.select().from(locations).get()?.id).toBe(1);
   });
@@ -175,12 +177,14 @@ describe("full reset", () => {
     const old = `before-reset-${new Date(NOW.getTime() - 31 * DAY).toISOString().replace(/[-:]/g, "").replace(/\.\d+Z$/, "Z")}.db`;
     const fresh = `before-reset-${new Date(NOW.getTime() - 29 * DAY).toISOString().replace(/[-:]/g, "").replace(/\.\d+Z$/, "Z")}.db`;
     for (const f of [old, fresh, "notes.txt"]) await fs.writeFile(path.join(b, f), "x");
+    await fs.mkdir(path.join(b, old.slice(0, -3) + "-photos"));
     const out = await runReset("RESET", defaults, { db, dataDir: dir, now: NOW });
     expect(out.ok && out.counts.oldBackupsRemoved).toBe(1);
     const left = await fs.readdir(b);
     expect(left).toContain(fresh);
     expect(left).toContain("notes.txt");
     expect(left).not.toContain(old);
+    expect(left).not.toContain(old.slice(0, -3) + "-photos");
     expect(await pruneBackups(path.join(dir, "missing"), NOW)).toBe(0);
   });
 

@@ -5,6 +5,7 @@ import { getDb, type Db } from "@/db";
 import { items } from "@/db/schema";
 import { env } from "@/lib/env";
 import { errorKind, log } from "@/lib/log";
+import { removeReaderSamples } from "@/lib/scans/samples";
 import { pruneOps } from "./bulk";
 import { scrubUndo } from "./undo-scrub";
 
@@ -73,25 +74,66 @@ export async function purgeItems(ids: number[], db: Db = getDb(), anyItem = fals
   let total = 0;
   // One short transaction per batch, files deleted after each, so the app is never blocked for long.
   for (const part of chunks(ids)) {
-    const { removed, files } = db.transaction((tx) => {
-      const t = tx as unknown as Db;
-      let count = 0;
-      const toDelete: string[] = [];
-      const removedIds: number[] = [];
-      // Reads deleted rows on purpose (purge).
-      const inBin = t.select({ id: items.id }).from(items)
-        .where(anyItem ? inArray(items.id, part) : and(inArray(items.id, part), isNotNull(items.deletedAt))).all();
-      for (const { id } of inBin) {
-        const f = removeItemRows(t, id);
-        if (f) { count += 1; toDelete.push(...f); removedIds.push(id); }
-      }
-      scrubUndo(t, removedIds);
-      return { removed: count, files: toDelete };
-    }, { behavior: "immediate" });
-    await deletePhotoFiles(files);
-    total += removed;
+    const out = db.transaction((tx) => purgeInTx(tx as unknown as Db, part, anyItem), { behavior: "immediate" });
+    await finishPurge(out, db);
+    total += out.removed;
   }
   return total;
+}
+
+type PurgeOut = { removed: number; files: string[]; scanIds: number[] };
+
+/** Row removal for one batch of ids. Must run inside a transaction. */
+function purgeInTx(t: Db, part: number[], anyItem: boolean): PurgeOut {
+  let count = 0;
+  const toDelete: string[] = [];
+  const removedIds: number[] = [];
+  const scanIds = new Set<number>();
+  // Reads deleted rows on purpose (purge).
+  const inBin = t.select({ id: items.id, scanId: items.scanId }).from(items)
+    .where(anyItem ? inArray(items.id, part) : and(inArray(items.id, part), isNotNull(items.deletedAt))).all();
+  for (const { id, scanId } of inBin) {
+    const f = removeItemRows(t, id);
+    if (f) {
+      count += 1; toDelete.push(...f); removedIds.push(id);
+      if (scanId !== null) scanIds.add(scanId);
+    }
+  }
+  scrubUndo(t, removedIds);
+  return { removed: count, files: toDelete, scanIds: [...scanIds] };
+}
+
+/** After the rows are gone: the photo files, and the reader samples of scans left with no items. */
+async function finishPurge(out: PurgeOut, db: Db): Promise<void> {
+  await deletePhotoFiles(out.files);
+  if (out.scanIds.length === 0) return;
+  // Reads deleted rows on purpose: an item in the bin still belongs to its scan.
+  const stillUsed = new Set(db.select({ scanId: items.scanId }).from(items).where(inArray(items.scanId, out.scanIds)).all().map((r) => r.scanId));
+  await removeReaderSamples(out.scanIds.filter((id) => !stillUsed.has(id)));
+}
+
+/**
+ * "Delete for good" on a selection: works out the list and removes the rows
+ * in ONE transaction, so the list cannot go stale in between. Files go after.
+ * `select` runs inside the transaction. Returns the error it gave, or the count removed.
+ */
+export async function purgeSelection<E extends { error: string }>(
+  select: (db: Db) => number[] | E, db: Db = getDb(),
+): Promise<number | E> {
+  const result = db.transaction((tx) => {
+    const t = tx as unknown as Db;
+    const ids = select(t);
+    if (!Array.isArray(ids)) return ids;
+    const all: PurgeOut = { removed: 0, files: [], scanIds: [] };
+    for (const part of chunks(ids)) {
+      const o = purgeInTx(t, part, true);
+      all.removed += o.removed; all.files.push(...o.files); all.scanIds.push(...o.scanIds);
+    }
+    return all;
+  }, { behavior: "immediate" });
+  if ("error" in result) return result;
+  await finishPurge(result, db);
+  return result.removed;
 }
 
 /** Removes for good every item deleted at least BIN_DAYS days before `now`. Returns how many. */

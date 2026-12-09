@@ -45,22 +45,13 @@ Tag names and dates are commit dates; the row order is the deploy order.
 
 ## Built but not published yet
 
-The reading work in progress is on `work/reading-pipeline-wip` (not green yet, see STATUS).
-The items below are on `work/product`.
-
-| Commit | What | Used by the app yet? |
-|---|---|---|
-| f16c72d to a25dfbb | Bundled player table (75,249 pro players, free public data, licence notice) | No, wired in later |
-| 57c5d35 to 1dc58ba | New card finder and straight cut (OpenCV in the reader worker) | No, wired in by Task 6 |
-
-These two are inert, so they are published together with the work that uses them
-(next release, "reading-b"), after the milestone review and a backup.
+Nothing. The player table and the new card finder shipped in release 15.0 ("reading-b").
 
 ## Next numbers
-- 15.0: the reading rebuild ("reading-b").
+- 16.0: the redesign.
 
 ## Reading rebuild release plan
 - reading-a (done): filing guard.
-- reading-b: finder wired in, turn and front or back by text, extra reading passes,
+- reading-b (done, release 15.0): finder wired in, turn and front or back by text, extra reading passes,
   player table, one decision rule for sure and unsure. Published after the final
   independent review.

@@ -6,7 +6,7 @@ import { resetEnvCache } from "@/lib/env";
 import { sessionIsCurrent } from "./guard";
 import {
   BCRYPT_COST, bumpSessionVersion, changeOwnerPassword, checkOwnerPassword, createOwnerPassword, currentSessionVersion, hashNewPassword,
-  newPasswordProblem, passwordSource, setupAvailable, setupCodeMatches, verifyPassword,
+  newPasswordProblem, passwordSource, setupAvailable, setupCodeMatches,
 } from "./password";
 
 const saved = { OWNER_PASSWORD_HASH_B64: process.env.OWNER_PASSWORD_HASH_B64, SETUP_CODE: process.env.SETUP_CODE };
@@ -24,16 +24,15 @@ afterEach(() => withEnv(saved));
 const fastHash = (plain: string) => bcrypt.hashSync(plain, 4);
 const CODE = "setup-code-0123456789";
 
-describe("verifyPassword with the password in the server settings", () => {
+describe("checkOwnerPassword with the password in the server settings", () => {
   it("accepts the right password", async () => {
-    expect(await verifyPassword("test-password")).toBe(true);
-    expect(await checkOwnerPassword("test-password")).toBe(0);
+        expect(await checkOwnerPassword("test-password")).toBe(0);
   });
   it("rejects wrong, empty and over-long input", async () => {
-    expect(await verifyPassword("nope")).toBe(false);
-    expect(await verifyPassword("")).toBe(false);
-    expect(await verifyPassword("a".repeat(201))).toBe(false);
-    expect(await verifyPassword("test-password" + "x".repeat(200))).toBe(false);
+    expect(await checkOwnerPassword("nope")).toBeNull();
+    expect(await checkOwnerPassword("")).toBeNull();
+    expect(await checkOwnerPassword("a".repeat(201))).toBeNull();
+    expect(await checkOwnerPassword("test-password" + "x".repeat(200))).toBeNull();
     expect(await checkOwnerPassword(null)).toBeNull();
   });
   it("wins over a password saved in the database", async () => {
@@ -43,6 +42,17 @@ describe("verifyPassword with the password in the server settings", () => {
     expect(currentSessionVersion(db)).toBe(0);
     expect(await checkOwnerPassword("database-password-1234", db)).toBeNull();
     expect(await checkOwnerPassword("test-password", db)).toBe(0);
+  });
+});
+
+describe("new password length", () => {
+  it("refuses more than 72 bytes with a plain message, but allows 72", () => {
+    const ok = "a".repeat(72);
+    expect(newPasswordProblem({ password: ok, confirm: ok })).toBeNull();
+    const long = "a".repeat(73);
+    expect(newPasswordProblem({ password: long, confirm: long })).toMatch(/too long/);
+    const accents = "é".repeat(40);
+    expect(newPasswordProblem({ password: accents, confirm: accents })).toMatch(/too long/);
   });
 });
 

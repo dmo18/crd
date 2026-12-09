@@ -20,7 +20,7 @@ function Tick({ id, checked, onChange, title, children }: { id: string; checked:
 }
 
 export function ResetForm({ now }: { now: Now }) {
-  const [readerPhotos, setReaderPhotos] = useState(true);
+  const [readerPhotos, setReaderPhotos] = useState(false);
   const [catalog, setCatalog] = useState(false);
   const [locations, setLocations] = useState(false);
   const [backup, setBackup] = useState(true);
@@ -58,7 +58,7 @@ export function ResetForm({ now }: { now: Now }) {
           {done.options.readerPhotos ? <li>{num(c.readerFiles)} reader check photos removed</li> : null}
           {done.options.catalog ? <li>{num(c.catalogRows)} stored catalog answers erased</li> : null}
           {done.options.locations ? <li>{num(c.locations)} {c.locations === 1 ? "location" : "locations"} erased</li> : null}
-          {done.backupFile ? <li>Safety copy saved as {done.backupFile}. It holds the old card records, not their photos. The photos are erased. {c.oldBackupsRemoved > 0 ? `${num(c.oldBackupsRemoved)} older ${c.oldBackupsRemoved === 1 ? "copy" : "copies"} removed.` : ""}</li> : null}
+          {done.backupFile ? <li>Safety copy saved as {done.backupFile}. It holds the old card records and their photos. {c.oldBackupsRemoved > 0 ? `${num(c.oldBackupsRemoved)} older ${c.oldBackupsRemoved === 1 ? "copy" : "copies"} removed.` : ""}</li> : null}
         </ul>
         {done.warning ? <Notice tone="warn">{done.warning}</Notice> : null}
         <Notice tone="accent">Your password and settings were not changed.</Notice>
@@ -95,7 +95,7 @@ export function ResetForm({ now }: { now: Now }) {
 
       <Card className="flex flex-col gap-2">
         <Tick id="reset-backup" checked={backup} onChange={setBackup} title="Keep a safety copy of the database for 30 days (recommended)">
-          The copy is made first. It holds the card records, not the photos; the photos are erased. Copies older than 30 days are removed the next time you reset.
+          The copy is made first. It holds the card records and their photos. Copies older than 30 days are removed the next time you reset.
         </Tick>
       </Card>
 

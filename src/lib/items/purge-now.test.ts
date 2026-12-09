@@ -114,3 +114,20 @@ describe("empty the bin", () => {
     expect(await on(b.file)).toBe(false);
   });
 });
+
+describe("reader samples of a scan", () => {
+  it("are removed when the last item of the scan is deleted for good, not before", async () => {
+    const { samplesDir, keepReaderSamples } = await import("@/lib/scans/samples");
+    const scan = db.insert(scans).values({ mode: "bulk" }).returning({ id: scans.id }).get().id;
+    const other = db.insert(scans).values({ mode: "bulk" }).returning({ id: scans.id }).get().id;
+    await keepReaderSamples(scan, [{ role: "front", data: Buffer.from("a") }]);
+    await keepReaderSamples(other, [{ role: "front", data: Buffer.from("a") }]);
+    const a = await make("A", scan), b = await make("B", scan);
+    await purgeItems([a.id], db, true);
+    expect(await fs.readdir(samplesDir())).toContain(`scan${scan}-0-front.jpg`);
+    await purgeItems([b.id], db, true);
+    const left = await fs.readdir(samplesDir());
+    expect(left).not.toContain(`scan${scan}-0-front.jpg`);
+    expect(left).toContain(`scan${other}-0-front.jpg`);
+  });
+});

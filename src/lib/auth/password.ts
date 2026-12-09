@@ -68,11 +68,6 @@ export async function checkOwnerPassword(plain: unknown, db: Db = getDb()): Prom
   }
 }
 
-/** True only when `plain` matches the owner password. */
-export async function verifyPassword(plain: string, db?: Db): Promise<boolean> {
-  return (await checkOwnerPassword(plain, db)) !== null;
-}
-
 export function hashNewPassword(plain: string): Promise<string> {
   return bcrypt.hash(plain, BCRYPT_COST);
 }
@@ -152,12 +147,16 @@ export function bumpSessionVersion(expectedVersion: number, db: Db = getDb(), no
 }
 
 const SHORT = `Use at least ${MIN_NEW_PASSWORD_LENGTH} characters.`;
+/** The password hash only reads the first 72 bytes, so a longer new password is refused (sign-in is not limited this way). */
+export const MAX_NEW_PASSWORD_BYTES = 72;
+const TOO_MANY_BYTES = "That password is too long. Use at most 72 bytes (about 72 letters and digits; accented letters and symbols count for more).";
 const LONG = `Use at most ${MAX_PASSWORD_LENGTH} characters.`;
 
 /** A new password typed twice. The messages are shown to the owner. */
 export const newPasswordSchema = z
   .object({
-    password: z.string(SHORT).min(MIN_NEW_PASSWORD_LENGTH, SHORT).max(MAX_PASSWORD_LENGTH, LONG),
+    password: z.string(SHORT).min(MIN_NEW_PASSWORD_LENGTH, SHORT).max(MAX_PASSWORD_LENGTH, LONG)
+      .refine((v) => Buffer.byteLength(v, "utf8") <= MAX_NEW_PASSWORD_BYTES, { message: TOO_MANY_BYTES }),
     confirm: z.string("Type the new password a second time."),
   })
   .refine((v) => v.password === v.confirm, { message: "The two new passwords are not the same.", path: ["confirm"] });
