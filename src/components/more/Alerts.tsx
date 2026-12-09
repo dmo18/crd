@@ -15,7 +15,7 @@ export function Alerts({ channels }: { channels: string[] }) {
   const on = channels.length > 0;
   return (
     <Card className="flex flex-col gap-3">
-      <h2 className="text-lg font-semibold">Alerts</h2>
+      <h2 className="text-[17px] font-semibold">Alerts</h2>
       <p className="text-sm text-muted">
         A message to your phone when someone keeps guessing your password, signs in on a new device, changes the password, or when scans keep failing.
       </p>

@@ -48,7 +48,7 @@ export function BatchReportCard({ report, skippedLine }: { report: BatchReport; 
   }
 
   return (
-    <section aria-label="Many photos upload" className="flex flex-col gap-2 rounded-2xl border border-border bg-surface p-3">
+    <section aria-label="Many photos upload" className="flex flex-col gap-2 panel p-3">
       <h2 className="font-semibold">Many photos, sent <LocalTime ms={report.startedAt} /></h2>
       <p className="text-base font-semibold tabular" role="status">{batchCountsLine(report)}</p>
       {report.waiting > 0 ? <p className="text-sm text-muted">They are read one at a time, about half a minute each. This page updates by itself.</p> : null}

@@ -77,7 +77,7 @@ export function PhotoTools({ itemId, imageId, src, alt, hasOriginal, canReplace 
         <input type="hidden" name="itemId" value={itemId} />
         <input type="hidden" name="imageId" value={imageId} />
         <input type="hidden" name="kind" value="turn" />
-        <h2 className="text-lg font-semibold">Turn</h2>
+        <h2 className="text-[17px] font-semibold">Turn</h2>
         <div className="flex gap-2">
           <Button type="submit" name="direction" value="left" variant="secondary" className="flex-1" disabled={working}>Turn left</Button>
           <Button type="submit" name="direction" value="right" variant="secondary" className="flex-1" disabled={working}>Turn right</Button>
@@ -89,7 +89,7 @@ export function PhotoTools({ itemId, imageId, src, alt, hasOriginal, canReplace 
         <input type="hidden" name="itemId" value={itemId} />
         <input type="hidden" name="imageId" value={imageId} />
         <input type="hidden" name="kind" value="trim" />
-        <h2 className="text-lg font-semibold">Trim</h2>
+        <h2 className="text-[17px] font-semibold">Trim</h2>
         <p className="text-sm text-muted">Cut away the edges you do not want. The dark parts above show what will go.</p>
         {SIDES.map(([side, label]) => (
           <div key={side} className="flex flex-col gap-1">
@@ -115,7 +115,7 @@ export function PhotoTools({ itemId, imageId, src, alt, hasOriginal, canReplace 
 
       {hasOriginal ? (
         <div className="flex flex-col gap-2">
-          <h2 className="text-lg font-semibold">The original</h2>
+          <h2 className="text-[17px] font-semibold">The original</h2>
           {asking ? (
             <form action={restoreAction} className="flex flex-col gap-3">
               <input type="hidden" name="itemId" value={itemId} />

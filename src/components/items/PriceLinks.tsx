@@ -8,7 +8,7 @@ import { formatCents } from "@/lib/money";
 import { guidePrice } from "@/lib/valuation/guide";
 
 const LINK_CLASS =
-  "flex min-h-11 items-center justify-center rounded-xl border border-border bg-surface-2 px-4 text-center text-base font-semibold text-text";
+  "flex min-h-11 items-center justify-center gap-2 rounded-xl border border-hairline bg-surface px-4 text-center leading-tight text-[15px] font-semibold text-text shadow-raised hover:bg-surface-2";
 
 function LinkList({ links }: { links: PriceLink[] }) {
   return (
@@ -39,7 +39,7 @@ export function PriceLinks({ item }: { item: Item }) {
 
   return (
     <Card className="flex flex-col gap-3">
-      <h2 className="text-lg font-semibold">Find the value</h2>
+      <h2 className="text-[17px] font-semibold">Find the value</h2>
       {!guide.ok ? <p className="text-sm">{guide.missing}</p> : null}
       {guideBehindOwnValue ? (
         <p className="text-sm text-muted">

@@ -47,7 +47,7 @@ export default async function InventoryPage({ searchParams }: { searchParams: Pr
   return (
     <>
       <PageHeader title="Inventory" subtitle={subtitle} />
-      <div className="grid grid-cols-1 gap-2 pb-4 sm:grid-cols-2">
+      <div className="grid grid-cols-2 gap-2 pb-4 [&_a]:text-sm [&_a]:leading-tight [&_a]:text-center">
         <LinkButton href={`/manage${filterParams(filters).size ? `?${filterParams(filters).toString()}` : ""}`} variant="secondary" className="w-full">
           Select and edit
         </LinkButton>

@@ -9,7 +9,7 @@ const initial: LoginState = { error: null };
 export function LoginForm() {
   const [state, formAction, pending] = useActionState(login, initial);
   return (
-    <Card>
+    <Card className="p-5">
       <form action={formAction} className="flex flex-col gap-4">
         <Field label="Password" htmlFor="password">
           <input

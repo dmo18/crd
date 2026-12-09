@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 
 const svg = (children: ReactNode) => (
-  <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+  <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
     {children}
   </svg>
 );
@@ -35,9 +35,9 @@ export function TabBar({ reviewCount = 0 }: { reviewCount?: number }) {
   return (
     <nav
       aria-label="Main"
-      className="fixed inset-x-0 bottom-0 z-10 border-t border-border bg-surface pb-[env(safe-area-inset-bottom)]"
+      className="pointer-events-none fixed inset-x-0 bottom-0 z-10 px-3 pb-[max(0.5rem,env(safe-area-inset-bottom))]"
     >
-      <ul className="mx-auto flex max-w-xl items-stretch justify-around px-1">
+      <ul className="pointer-events-auto mx-auto flex max-w-xl items-stretch justify-around rounded-[1.375rem] border border-hairline bg-glass p-1 shadow-float backdrop-blur-xl backdrop-saturate-150">
         {TABS.map((tab) => {
           const active = isActive(pathname, tab.href);
           const waiting = tab.href === "/review" ? reviewCount : 0;
@@ -48,14 +48,14 @@ export function TabBar({ reviewCount = 0 }: { reviewCount?: number }) {
                 aria-current={active ? "page" : undefined}
                 className={
                   tab.emphasis
-                    ? "my-1 flex min-h-12 min-w-14 flex-col items-center justify-center gap-0.5 rounded-xl bg-accent px-3 text-xs font-semibold text-accent-text"
-                    : `flex min-h-14 min-w-14 flex-col items-center justify-center gap-0.5 px-2 text-xs font-medium ${active ? "text-accent" : "text-muted"}`
+                    ? "flex min-h-14 min-w-14 flex-col items-center justify-center gap-0.5 rounded-2xl bg-accent px-3 text-[11px] font-semibold text-accent-text shadow-accent active:scale-95"
+                    : `flex min-h-14 min-w-14 flex-col items-center justify-center gap-0.5 rounded-2xl px-2 text-[11px] font-semibold ${active ? "bg-accent-soft text-accent" : "text-muted hover:text-text"}`
                 }
               >
                 <span className="relative">
                   {tab.icon}
                   {waiting > 0 ? (
-                    <span aria-hidden="true" className="absolute -top-1.5 left-3.5 min-w-5 rounded-full bg-accent px-1 text-center text-[11px] leading-5 font-bold text-accent-text">
+                    <span aria-hidden="true" className="absolute -top-1.5 left-3.5 min-w-5 rounded-full bg-danger px-1 text-center text-[11px] leading-5 font-bold text-surface ring-2 ring-surface">
                       {waiting > 99 ? "99+" : waiting}
                     </span>
                   ) : null}

@@ -7,7 +7,7 @@ import { formatCents } from "@/lib/money";
 import type { Sport } from "@/db/schema";
 
 const plural = (n: number, one: string, many: string) => `${n.toLocaleString("en-US")} ${n === 1 ? one : many}`;
-const rowClass = "flex min-h-11 items-center justify-between gap-3 rounded-xl bg-surface-2 px-3 py-2";
+const rowClass = "flex min-h-11 items-center justify-between gap-3 tile px-3 py-2";
 
 /** Where a row leads: the Inventory list filtered that way. */
 export function breakdownHref(by: BreakdownBy, label: string): string {
@@ -16,12 +16,15 @@ export function breakdownHref(by: BreakdownBy, label: string): string {
 
 function Section({ title, hint, children }: { title: string; hint?: string; children: React.ReactNode }) {
   return (
-    <details className="rounded-2xl border border-border bg-surface">
-      <summary className="flex min-h-11 cursor-pointer items-center justify-between gap-2 px-4 font-semibold">
+    <details className="group/sec rounded-xl border border-hairline bg-surface-2 open:bg-surface open:shadow-raised">
+      <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-2 px-4 font-semibold [&::-webkit-details-marker]:hidden">
         <span>{title}</span>
-        {hint ? <span className="text-sm font-normal text-muted">{hint}</span> : null}
+        <span className="flex items-center gap-2">
+          {hint ? <span className="text-[13px] font-medium text-muted">{hint}</span> : null}
+          <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-subtle transition-transform group-open/sec:rotate-90"><path d="M9 6l6 6-6 6" /></svg>
+        </span>
       </summary>
-      <div className="flex flex-col gap-1 px-3 pb-3">{children}</div>
+      <div className="flex flex-col gap-1.5 px-2.5 pb-2.5">{children}</div>
     </details>
   );
 }
@@ -69,7 +72,7 @@ export function Breakdowns({ sports, players, teams, sets, graded, raw, noPrice,
 }) {
   return (
     <Card className="flex flex-col gap-2">
-      <h2 className="pb-1 text-lg font-semibold">Break it down</h2>
+      <h2 className="pb-1 text-[17px] font-semibold">Break it down</h2>
       <Section title="By sport"><Rows by="sport" rows={sports} /></Section>
       <Section title="By player" hint="Top 10"><Rows by="player" rows={players} /></Section>
       <Section title="By team" hint="Top 10"><Rows by="team" rows={teams} /></Section>

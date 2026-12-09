@@ -71,7 +71,7 @@ export function InventoryFilters({ filters, locations, action = "/items" }: {
   return (
     <>
     <SmartChips filters={filters} basePath={action} />
-    <form method="get" action={action} className="flex flex-col gap-3 pb-4">
+    <form method="get" action={action} className="panel mb-4 flex flex-col gap-3 p-4">
       {filters.missing ? <input type="hidden" name="missing" value={filters.missing} /> : null}
       {filters.flag ? <input type="hidden" name="flag" value={filters.flag} /> : null}
       {filters.player ? <input type="hidden" name="player" value={filters.player} /> : null}

@@ -127,7 +127,7 @@ export function ScanFlow({ rules, locations = [] }: { rules: Rules; locations?: 
           {MODES.map((m) => (
             <label
               key={m.value}
-              className="flex min-h-11 cursor-pointer items-start gap-3 rounded-2xl border border-border bg-surface p-4 has-[:checked]:border-accent has-[:checked]:bg-accent-soft has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-accent"
+              className="flex min-h-11 cursor-pointer items-start gap-3 panel p-4 has-[:checked]:border-accent has-[:checked]:bg-accent-soft has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-accent"
             >
               <input
                 type="radio"
@@ -242,7 +242,7 @@ export function ScanFlow({ rules, locations = [] }: { rules: Rules; locations?: 
 
       {list.length > 0 ? (
         <section aria-labelledby="scan-entries" className="flex flex-col gap-3">
-          <h2 id="scan-entries" className="text-lg font-semibold">This visit</h2>
+          <h2 id="scan-entries" className="text-[17px] font-semibold">This visit</h2>
           <p className="text-sm font-semibold">{summaryText(summary(state))}</p>
           <ul className="flex flex-col gap-3">
             {list.map(({ entry, n }) => (
@@ -290,16 +290,16 @@ function EntryRow({ entry, n, onRetry, onCheck }: { entry: QueueEntry; n: number
         thumb ? (
           // Photos come from our own /api/images route, already resized.
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={`/api/images/${thumb}`} alt="" className="size-16 shrink-0 rounded-lg bg-surface-2 object-contain" />
+          <img src={`/api/images/${thumb}`} alt="" className="size-16 shrink-0 rounded-lg bg-surface-2 shadow-inset object-contain" />
         ) : (
-          <div aria-hidden="true" className="size-16 shrink-0 rounded-lg bg-surface-2" />
+          <div aria-hidden="true" className="size-16 shrink-0 rounded-lg bg-surface-2 shadow-inset" />
         )
       ) : entry.previewUrl ? (
         // Local preview of the photo just taken; not a server image.
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={entry.previewUrl} alt={`Photo for scan ${n}`} className="size-16 shrink-0 rounded-lg bg-surface-2 object-cover" />
+        <img src={entry.previewUrl} alt={`Photo for scan ${n}`} className="size-16 shrink-0 rounded-lg bg-surface-2 shadow-inset object-cover" />
       ) : (
-        <div aria-hidden="true" className="size-16 shrink-0 rounded-lg bg-surface-2" />
+        <div aria-hidden="true" className="size-16 shrink-0 rounded-lg bg-surface-2 shadow-inset" />
       )}
       <div className="flex min-w-0 flex-1 flex-col gap-1.5">
         <p className="text-xs text-muted break-words">Scan {n}: {entry.name}</p>

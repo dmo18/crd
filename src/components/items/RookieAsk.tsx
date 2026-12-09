@@ -15,7 +15,7 @@ export type RookieAskView = { lines: string[]; suggested: RookieState | null; cu
 export function RookieAsk({ itemId, title, view }: { itemId: number; title: string; view: RookieAskView }) {
   const [state, action, pending] = useActionState(rookieAnswerAction, NONE);
   return (
-    <form action={action} className="flex flex-col gap-2 rounded-xl border border-border bg-surface-2 p-3" aria-label={`Rookie card? ${title}`}>
+    <form action={action} className="flex flex-col gap-2 tile p-3" aria-label={`Rookie card? ${title}`}>
       <input type="hidden" name="id" value={itemId} />
       <p className="text-base font-semibold">Rookie card?</p>
       {view.current ? <p className="text-sm">Now marked: {ROOKIE_STATE_LABELS[view.current]}.</p> : null}

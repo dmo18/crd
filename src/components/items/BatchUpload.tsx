@@ -73,7 +73,7 @@ export function BatchUpload({ hint, locationId }: { hint: string; locationId: st
         <legend className="pb-2 text-base font-semibold">How are the photos laid out?</legend>
         {LAYOUTS.map((l) => (
           <label key={l.value}
-            className="flex min-h-11 cursor-pointer items-start gap-3 rounded-2xl border border-border bg-surface p-3 has-[:checked]:border-accent has-[:checked]:bg-accent-soft has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-accent">
+            className="flex min-h-11 cursor-pointer items-start gap-3 panel p-3 has-[:checked]:border-accent has-[:checked]:bg-accent-soft has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-accent">
             <input type="radio" name="batch-layout" value={l.value} checked={layout === l.value} onChange={() => setLayout(l.value)}
               disabled={preparing !== null} className="mt-1 size-5 shrink-0 accent-accent" />
             <span className="flex min-w-0 flex-col gap-0.5">
@@ -113,15 +113,15 @@ export function BatchUpload({ hint, locationId }: { hint: string; locationId: st
             {plan.cards.map((card, i) => {
               const at = layout === "pairs" ? i * 2 : i;
               return (
-                <li key={at} className="flex flex-col gap-1 rounded-xl border border-border bg-surface p-2">
+                <li key={at} className="flex flex-col gap-1 tile p-2">
                   <span className="text-xs font-semibold">Card {i + 1}</span>
                   <div className="flex gap-1">
                     {/* Local previews of the picked photos; not server images. */}
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={previews[at]} alt={`Card ${i + 1} front`} loading="lazy" className="h-16 min-w-0 flex-1 rounded-md bg-surface-2 object-contain" />
+                    <img src={previews[at]} alt={`Card ${i + 1} front`} loading="lazy" className="h-16 min-w-0 flex-1 rounded-md bg-surface-2 shadow-inset object-contain" />
                     {card.back ? (
                       // eslint-disable-next-line @next/next/no-img-element
-                      <img src={previews[at + 1]} alt={`Card ${i + 1} back`} loading="lazy" className="h-16 min-w-0 flex-1 rounded-md bg-surface-2 object-contain" />
+                      <img src={previews[at + 1]} alt={`Card ${i + 1} back`} loading="lazy" className="h-16 min-w-0 flex-1 rounded-md bg-surface-2 shadow-inset object-contain" />
                     ) : null}
                   </div>
                 </li>
@@ -137,7 +137,7 @@ export function BatchUpload({ hint, locationId }: { hint: string; locationId: st
       {note ? <Notice tone="warn">{note}</Notice> : null}
 
       {progress.map((p) => (
-        <div key={p.batch} className="flex flex-col gap-2 rounded-2xl border border-border bg-surface p-3">
+        <div key={p.batch} className="flex flex-col gap-2 panel p-3">
           <p className="font-semibold" role="status">{progressLine(p)}</p>
           {p.notSent > 0 ? (
             <>

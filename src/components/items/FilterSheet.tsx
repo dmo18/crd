@@ -18,7 +18,7 @@ export function FilterSheet({ count, clearHref, children }: { count: number; cle
       <dialog
         ref={ref}
         aria-labelledby="filter-sheet-title"
-        className="m-auto max-h-[92dvh] w-[calc(100%-1.5rem)] max-w-lg flex-col overflow-hidden rounded-2xl border border-border bg-surface p-0 text-text backdrop:bg-text/40 open:flex"
+        className="m-auto max-h-[92dvh] w-[calc(100%-1.5rem)] max-w-lg flex-col overflow-hidden panel p-0 text-text shadow-float backdrop:bg-text/40 backdrop:backdrop-blur-sm open:flex"
       >
         <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-2">
           <h2 id="filter-sheet-title" className="text-xl font-bold">Filters{count > 0 ? ` (${count} on)` : ""}</h2>

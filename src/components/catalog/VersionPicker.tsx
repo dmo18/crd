@@ -20,7 +20,7 @@ export function VersionPicker({ itemId, title, view }: { itemId: number; title: 
   return (
     <section id="version" className="scroll-mt-4" aria-labelledby="version-heading">
       <Card className="flex flex-col gap-3">
-        <h2 id="version-heading" className="text-lg font-semibold">Which version is it?</h2>
+        <h2 id="version-heading" className="text-[17px] font-semibold">Which version is it?</h2>
         <p className={view.assumed ? "text-sm font-semibold break-words" : "text-sm break-words"}>{view.stateLine}</p>
         {view.several ? <p className="text-sm font-semibold">There is more than one version of this card.</p> : null}
         <form action={show}>
@@ -38,7 +38,7 @@ export function VersionPicker({ itemId, title, view }: { itemId: number; title: 
             <fieldset className="flex flex-col gap-2">
               <legend className="pb-1 text-sm font-semibold">{view.assumed ? "The normal version is selected for now. Tap Save to keep it, or pick another" : "Pick one, then tap Save"}</legend>
               {view.list.options.map((o) => (
-                <div key={o.position} className="flex flex-col gap-1 rounded-xl border border-border bg-surface-2 p-3">
+                <div key={o.position} className="flex flex-col gap-1 tile p-3">
                   <label htmlFor={`version-${o.position}`} className="flex min-h-11 items-center gap-3 text-base font-semibold">
                     <input id={`version-${o.position}`} type="radio" name="position" value={o.position} required defaultChecked={view.assumed && o.kind === "base"} className="size-6 shrink-0 accent-accent" />
                     <span className="break-words">{o.name}</span>
@@ -81,10 +81,10 @@ export function VersionPicker({ itemId, title, view }: { itemId: number; title: 
 /** Review: the short way into the picker on the item page. */
 export function ChooseVersionLink({ itemId, title }: { itemId: number; title: string }) {
   return (
-    <div className="flex flex-col gap-2 rounded-xl border border-warn bg-warn-soft p-3">
+    <div className="flex flex-col gap-2 rounded-xl border border-warn/30 bg-warn-soft p-3">
       <p className="text-sm font-semibold">There is more than one version of this card.</p>
       <Link href={`/items/${itemId}#version`} aria-label={`Choose the version of ${title}`}
-        className="inline-flex min-h-11 items-center justify-center rounded-xl border border-border bg-surface-2 px-4 text-base font-semibold text-text">
+        className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-hairline bg-surface px-4 text-center leading-tight text-[15px] font-semibold text-text shadow-raised hover:bg-surface-2">
         Choose the version
       </Link>
     </div>

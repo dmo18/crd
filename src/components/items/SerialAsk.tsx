@@ -18,7 +18,7 @@ export function SerialAsk({ itemId, title, view }: { itemId: number; title: stri
   const read = `${view.copy ?? ""}/${view.edition}`;
   const hid = `serial-ask-${itemId}`;
   return (
-    <form action={action} className="flex flex-col gap-2 rounded-xl border border-border bg-surface-2 p-3" aria-labelledby={`${hid}-q`}>
+    <form action={action} className="flex flex-col gap-2 tile p-3" aria-labelledby={`${hid}-q`}>
       <input type="hidden" name="id" value={itemId} />
       <p id={`${hid}-q`} className="text-base font-semibold break-words">The reader read {read}. Is this the serial number?</p>
       {view.weak ? (

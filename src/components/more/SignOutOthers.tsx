@@ -11,7 +11,7 @@ export function SignOutOthers() {
   const [state, formAction, pending] = useActionState(signOutOtherDevices, initial);
   return (
     <Card className="flex flex-col gap-3">
-      <h2 className="text-lg font-semibold">Other devices</h2>
+      <h2 className="text-[17px] font-semibold">Other devices</h2>
       <p className="text-sm text-muted">
         Signs out every other phone and computer, for example one you lost or sold. Your password stays the same. This one stays signed in.
       </p>

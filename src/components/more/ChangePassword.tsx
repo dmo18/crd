@@ -7,7 +7,7 @@ export function ChangePassword() {
   const source = passwordSource().source;
   return (
     <Card className="flex flex-col gap-3">
-      <h2 className="text-lg font-semibold">Password</h2>
+      <h2 className="text-[17px] font-semibold">Password</h2>
       {source === "db" ? (
         <>
           <p className="text-sm text-muted">Changing it signs out every other phone and computer.</p>

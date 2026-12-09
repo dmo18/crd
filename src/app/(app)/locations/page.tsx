@@ -16,7 +16,7 @@ export default async function LocationsPage() {
       <PageHeader title="Locations" subtitle="Where your cards physically live, so you can find them again." />
 
       <Card className="flex flex-col gap-3">
-        <h2 className="text-lg font-semibold">Add a location</h2>
+        <h2 className="text-[17px] font-semibold">Add a location</h2>
         <AddLocationForm />
       </Card>
 
@@ -31,7 +31,7 @@ export default async function LocationsPage() {
             <li key={l.id}>
               <Card className="flex flex-col gap-3">
                 <div className="flex flex-wrap items-center gap-2">
-                  <h2 className="min-w-0 text-lg font-semibold break-words">{l.name}</h2>
+                  <h2 className="min-w-0 text-[17px] font-semibold break-words">{l.name}</h2>
                   {l.kind ? <Badge>{l.kind}</Badge> : null}
                 </div>
                 <p className="text-sm text-muted">
@@ -39,7 +39,7 @@ export default async function LocationsPage() {
                 </p>
                 {l.notes ? <p className="text-sm break-words">{l.notes}</p> : null}
                 <LinkButton href={`/items?location=${l.id}`} variant="secondary">View items</LinkButton>
-                <details className="rounded-xl border border-border px-3">
+                <details className="tile px-3">
                   <summary className="flex min-h-11 cursor-pointer items-center text-base font-semibold">Edit</summary>
                   <div className="pb-3">
                     <EditLocationForm location={{ id: l.id, name: l.name, kind: l.kind, notes: l.notes }} />

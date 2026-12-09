@@ -9,7 +9,7 @@ const initial: SetupState = { error: null };
 export function SetupForm() {
   const [state, formAction, pending] = useActionState(setupOwner, initial);
   return (
-    <Card>
+    <Card className="p-5">
       <form action={formAction} className="flex flex-col gap-4">
         <Field label="Setup code" htmlFor="code">
           <input

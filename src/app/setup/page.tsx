@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { setupAvailable } from "@/lib/auth/password";
 import { SetupForm } from "./SetupForm";
+import { BrandMark } from "@/components/ui";
 
 export const metadata = { title: "Set up" };
 
@@ -14,8 +15,9 @@ export default async function SetupPage() {
   if (!setupAvailable()) notFound();
   return (
     <main className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center gap-6 p-4">
-      <div className="flex flex-col gap-1">
-        <h1 className="text-2xl font-bold">Set up Card Vault</h1>
+      <div className="flex flex-col items-center gap-3 text-center">
+        <BrandMark size={64} />
+        <h1 className="text-[28px] leading-tight font-bold tracking-[-0.025em]">Set up Card Vault</h1>
         <p className="text-sm text-muted">
           Choose the password you will use to sign in. You need the setup code from the server settings
           (in Coolify: your app, then Environment Variables, SETUP_CODE).

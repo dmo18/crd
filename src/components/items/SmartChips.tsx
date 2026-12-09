@@ -27,7 +27,7 @@ export function SmartChips({ filters, basePath }: { filters: InventoryFilters; b
               <Link
                 href={qs ? `${basePath}?${qs}` : basePath}
                 aria-current={on ? "true" : undefined}
-                className={`inline-flex min-h-11 items-center rounded-full border px-4 text-sm font-semibold whitespace-nowrap ${on ? "border-accent bg-accent text-accent-text" : "border-border bg-surface-2 text-text"}`}
+                className={`inline-flex min-h-11 items-center rounded-full border px-4 text-sm font-semibold whitespace-nowrap ${on ? "border-accent bg-accent text-accent-text shadow-accent" : "border-hairline bg-surface text-text shadow-xs hover:bg-surface-2"}`}
               >
                 {c.label}
               </Link>

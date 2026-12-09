@@ -26,7 +26,7 @@ function Row({ r, setKey, hasList }: { r: SetRow; setKey: string; hasList: boole
     const copies = copiesLine(r.items.reduce((n, i) => n + i.quantity, 0));
     return (
       <li>
-        <Link href={`/items/${first.id}`} className="flex min-h-11 items-center justify-between gap-3 rounded-xl bg-surface-2 px-3 py-2">
+        <Link href={`/items/${first.id}`} className="flex min-h-11 items-center justify-between gap-3 tile px-3 py-2">
           <span className="min-w-0">
             <span className="block font-semibold break-words">{num} {r.player ?? ""}</span>
             {r.listSays ? <span className="block text-sm text-warn">The list says {r.listSays}. Check the name.</span> : null}
@@ -102,12 +102,12 @@ export default async function SetPage({ params, searchParams }: { params: Promis
       </div>
 
       <Card className="flex flex-col gap-3">
-        <h2 className="text-lg font-semibold">Checklist</h2>
+        <h2 className="text-[17px] font-semibold">Checklist</h2>
         {present && checklist ? (
           <>
             {view.percent != null ? (
               <div className="flex flex-col gap-1">
-                <p className="text-3xl font-bold tabular">{view.percent}% complete</p>
+                <p className="tabular text-[32px] leading-tight font-bold tracking-[-0.03em]">{view.percent}% complete</p>
                 <div
                   role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={view.percent} aria-label="Percent complete"
                   className="h-3 w-full overflow-hidden rounded-full bg-surface-2"
@@ -165,7 +165,7 @@ export default async function SetPage({ params, searchParams }: { params: Promis
           <CopyMissing text={missingText(view)} count={missingCount} />
           <a
             href={`/api/sets/${key}/missing`} download
-            className="inline-flex min-h-11 items-center justify-center rounded-xl border border-border bg-surface-2 px-4 text-base font-semibold text-text"
+            className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-hairline bg-surface px-4 text-center leading-tight text-[15px] font-semibold text-text shadow-raised hover:bg-surface-2"
           >
             Download missing and wanted (CSV)
           </a>
@@ -184,12 +184,12 @@ export default async function SetPage({ params, searchParams }: { params: Promis
 
       {view.noNumber.length > 0 && (show === "all" || show === "owned") ? (
         <section className="flex flex-col gap-2">
-          <h2 className="text-lg font-semibold">Owned, number not known</h2>
+          <h2 className="text-[17px] font-semibold">Owned, number not known</h2>
           <p className="text-sm text-muted">Add the card number on the card&apos;s page to place it on the list.</p>
           <ul className="flex flex-col gap-2">
             {view.noNumber.map((c) => (
               <li key={c.id}>
-                <Link href={`/items/${c.id}`} className="flex min-h-11 items-center justify-between gap-3 rounded-xl bg-surface-2 px-3 py-2">
+                <Link href={`/items/${c.id}`} className="flex min-h-11 items-center justify-between gap-3 tile px-3 py-2">
                   <span className="min-w-0 font-semibold break-words">{c.player ?? c.title}</span>
                   {c.inReview ? <Badge tone="warn">In Review</Badge> : null}
                 </Link>

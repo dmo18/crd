@@ -32,9 +32,9 @@ export default async function SetsPage() {
       <PageHeader title="Sets" subtitle={`${plural(sets.length, "set", "sets")} you have cards from. Open one to see what you are missing.`} />
       {sports.map((sport) => (
         <Card key={sport ?? "none"} className="flex flex-col gap-1">
-          <h2 className="pb-1 text-lg font-semibold">{sport ? SPORT_LABELS[sport] : "Sport not known"}</h2>
+          <h2 className="pb-1 text-[17px] font-semibold">{sport ? SPORT_LABELS[sport] : "Sport not known"}</h2>
           {sets.filter((s) => s.sport === sport).map((s) => (
-            <Link key={s.key} href={`/sets/${s.key}`} className="flex min-h-11 items-center justify-between gap-3 rounded-xl bg-surface-2 px-3 py-2">
+            <Link key={s.key} href={`/sets/${s.key}`} className="flex min-h-11 items-center justify-between gap-3 tile px-3 py-2">
               <span className="min-w-0">
                 <span className="block font-semibold break-words">{s.title}</span>
                 <span className="block text-sm text-muted">

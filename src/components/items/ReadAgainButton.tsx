@@ -45,7 +45,7 @@ export function ReadAgainButton({ scanId }: { scanId: number }) {
     );
   }
   return (
-    <div className="flex flex-col gap-2 rounded-xl bg-surface-2 p-3">
+    <div className="flex flex-col gap-2 tile p-3">
       <p className="text-sm">
         Read this scan again with the latest reader? The cards waiting in Review for it are replaced by the new reading.
         Nothing you confirmed or changed is touched. Undo is under Manage.

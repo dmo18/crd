@@ -136,7 +136,7 @@ export function ItemForm({ item: given, create, locations = [], check = [], chec
               {!create && !rookie.sourceRecorded && rookie.state === "yes" ? <p className="pb-1 text-sm text-muted">Source not recorded.</p> : null}
               <div className="grid grid-cols-2 gap-2">
                 {ROOKIE_STATES.map((v) => (
-                  <label key={v} className="flex min-h-11 items-center gap-3 rounded-xl border border-border bg-surface-2 px-3">
+                  <label key={v} className="flex min-h-11 items-center gap-3 tile px-3">
                     <input type="radio" name="rookieState" value={v} defaultChecked={rookie.state === v} className="size-5 accent-accent" />
                     <span>{ROOKIE_STATE_LABELS[v]}</span>
                   </label>
