@@ -16,12 +16,12 @@ export function breakdownHref(by: BreakdownBy, label: string): string {
 
 function Section({ title, hint, children }: { title: string; hint?: string; children: React.ReactNode }) {
   return (
-    <details className="rounded-control border border-border bg-surface-2/60 open:bg-surface-2/40">
-      <summary className="flex min-h-11 cursor-pointer items-center justify-between gap-2 px-3 font-semibold">
-        <span>{title}</span>
+    <details className="rounded-control border border-border/70 bg-surface shadow-control transition-[background-color,box-shadow] hover:bg-surface-hover open:border-transparent open:bg-surface-2 open:shadow-recessed">
+      <summary className="flex min-h-11 cursor-pointer items-center gap-2 px-3 font-semibold">
+        <span className="flex-1">{title}</span>
         {hint ? <span className="text-sm font-normal text-muted">{hint}</span> : null}
       </summary>
-      <div className="flex flex-col gap-1 px-3 pb-3">{children}</div>
+      <div className="flex flex-col gap-2 px-2 pb-2">{children}</div>
     </details>
   );
 }

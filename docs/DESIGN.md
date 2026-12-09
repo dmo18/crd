@@ -18,12 +18,12 @@ tones. Light and dark both, following the phone's setting.
 
 | Token | Light | Dark | Use |
 | --- | --- | --- | --- |
-| `bg` | `#eef0f3` | `#0d1013` | the page |
-| `surface` | `#fbfcfd` | `#171b20` | cards, panels, controls at rest |
-| `surface-hover` | `#f3f5f7` | `#1e2329` | a control under the pointer |
-| `surface-2` | `#e6e9ed` | `#101317` | recessed wells, pressed controls |
-| `field` | `#f6f7f9` | `#0f1216` | text inputs and selects |
-| `border` | `#d5dae0` | `#2b323a` | hairlines (decoration only) |
+| `bg` | `#e9ecf0` | `#0b0d10` | the page |
+| `surface` | `#fcfdfe` | `#181c22` | cards, panels, controls at rest |
+| `surface-hover` | `#f3f5f8` | `#1f242b` | a control under the pointer |
+| `surface-2` | `#e3e7ec` | `#0f1216` | recessed wells, pressed controls |
+| `field` | `#f4f6f8` | `#0e1115` | text inputs and selects |
+| `border` | `#d2d8df` | `#2c333c` | hairlines (decoration only) |
 | `border-strong` | `#848e99` | `#68737f` | outline of inputs (needs 3:1) |
 | `text` | `#13171c` | `#e8ecf0` | body text |
 | `muted` | `#505964` | `#9ea8b3` | secondary text |
@@ -43,27 +43,31 @@ surface in both modes, so "sunk in" reads the same way in light and dark.
 
 | Pair | Light | Dark |
 | --- | --- | --- |
-| text on bg / surface / surface-2 / field | 15.8 / 17.5 / 14.8 / 16.8 | 16.1 / 14.6 / 15.7 / 15.8 |
-| muted on bg / surface / surface-2 / field | 6.2 / 6.9 / 5.8 / 6.6 | 7.9 / 7.2 / 7.7 / 7.8 |
-| accent on surface / bg / surface-2 | 6.4 / 5.8 / 5.4 | 7.9 / 8.7 / 8.5 |
+| text on bg / surface / surface-2 / field | 15.2 / 17.7 / 14.5 / 16.6 | 16.4 / 14.4 / 15.8 / 15.9 |
+| muted on bg / surface / surface-2 / field | 6.0 / 7.0 / 5.7 / 6.6 | 8.1 / 7.1 / 7.8 / 7.9 |
+| accent on surface / bg / surface-2 | 6.5 / 5.6 / 5.3 | 7.8 / 8.9 / 8.6 |
 | accent on accent-soft (selected) | 5.5 | 6.3 |
 | accent-text on accent / hover / pressed | 6.6 / 8.3 / 10.0 | 8.5 / 9.8 / 6.2 |
-| warn on warn-soft / surface | 5.7 / 6.3 | 8.7 / 10.2 |
-| danger on danger-soft / surface | 5.6 / 6.4 | 7.9 / 8.5 |
-| gold on gold-soft / surface | 5.6 / 6.4 | 9.3 / 11.3 |
-| border-strong on field / surface (input outline) | 3.1 / 3.2 | 3.9 / 3.6 |
-| focus ring (accent) on bg | 5.8 | 8.7 |
+| warn on warn-soft / surface | 5.7 / 6.4 | 8.7 / 10.1 |
+| danger on danger-soft / surface | 5.6 / 6.5 | 7.9 / 8.4 |
+| gold on gold-soft / surface | 5.6 / 6.5 | 9.3 / 11.1 |
+| border-strong on field / surface (input outline) | 3.1 / 3.3 | 3.9 / 3.5 |
+| focus ring (accent) on bg | 5.6 | 8.9 |
 
 Every text pair passes AA. Disabled controls use `muted` on `surface-2`
-(5.8 light, 7.7 dark): clearly "off" by losing color and shadow, yet still
+(5.7 light, 7.8 dark): clearly "off" by losing color and shadow, yet still
 readable. Translucent bars are 85 to 95% opaque so text on them keeps these
 ratios.
 
 ## Elevation
 
-Three levels plus two floating ones. Each pairs a soft shadow below with a
-faint highlight on the top edge, which is what makes surfaces feel soft and
-dimensional without hard edges.
+Three levels plus two floating ones. Each pairs soft shadows below (a tight
+contact shadow plus a wide, faint drop) with a lit top edge. In light mode,
+raised surfaces and controls also get a faint white glow toward the upper
+left, and wells get a light lip on their bottom edge: the understated
+"pillow and dent" of soft neumorphism. The page (`bg`) is a step darker than
+the panels so that glow and the drop both read. Strengthened on 2026-12-09
+after the first pass looked almost flat.
 
 | Utility | Looks like | Use |
 | --- | --- | --- |
@@ -145,7 +149,15 @@ input. Do not write `on ? ... : ...` class strings for this any more.
 - `INPUT_CLASS` for inputs, selects and textareas.
 - `CHIP_CLASS` (pill filter), `SEGMENT_CLASS` (option in a row or grid,
   also for a radio or checkbox label), `ROW_CLASS` (tappable row).
-- `SHEET_CLASS`, `SHEET_HEAD_CLASS`, `SHEET_FOOT_CLASS` for `<dialog>` sheets.
+- `SHEET_CLASS`, `SHEET_HEAD_CLASS`, `SHEET_FOOT_CLASS` for `<dialog>` sheets;
+  `SHEET_DANGER_CLASS` for a sheet that asks before something can not be undone.
+- `BackLink` for the link back to the page above (left chevron, ghost look),
+  placed above the page title.
+- `Card` and `buttonClass` take a padding, text size or `text-left` in
+  `className` in place of their default, so the two never fight in the CSS.
+- Every `<details>` gets the same chevron on the right of its `summary`
+  (from `globals.css`), turning when open; file inputs get a button-like
+  "Choose file".
 - `ACTION_BAR_CLASS` for the bar above the tab bar while things are selected.
 
 ## App shell

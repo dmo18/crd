@@ -40,7 +40,7 @@ export function UndoNotice({ offer, message, onUndone }: { offer: UndoOffer | nu
   }
 
   return (
-    <div className="flex flex-col gap-2 pb-4">
+    <div className="flex flex-col gap-2 pb-4 empty:hidden">
       {message ? <Notice tone="accent"><span role="status">{message}</span></Notice> : null}
       {result ? <Notice tone={result.bad ? "danger" : "accent"}><span role="status">{result.text}</span></Notice> : null}
       {offer ? (

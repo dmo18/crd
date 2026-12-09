@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { z } from "zod";
 import { LocalTime } from "@/components/activity/LocalTime";
-import { Badge, Card, EmptyState, LinkButton, PageHeader, SEGMENT_CLASS } from "@/components/ui";
+import { BackLink, Badge, Card, EmptyState, LinkButton, PageHeader, SEGMENT_CLASS } from "@/components/ui";
 import { requireOwner } from "@/lib/auth/guard";
 import { describeAudit, outcomeLabel, outcomeTone } from "@/lib/audit/labels";
 import { AUDIT_FILTERS, listAudit, type AuditFilter } from "@/lib/audit/store";
@@ -28,11 +28,13 @@ export default async function ActivityPage({ searchParams }: { searchParams: Pro
 
   return (
     <div className="flex flex-col gap-4">
-      <PageHeader
-        title="Activity"
-        subtitle="Newest first. Kept for one year."
-        action={<LinkButton href="/more" variant="ghost">Back</LinkButton>}
-      />
+      <div>
+        <BackLink href="/more">Back</BackLink>
+        <PageHeader
+          title="Activity"
+          subtitle="Newest first. Kept for one year."
+        />
+      </div>
 
       <nav aria-label="Show" className="grid grid-cols-2 gap-2">
         {AUDIT_FILTERS.map((f) => (

@@ -167,7 +167,7 @@ export default async function Home() {
 
       {top.length > 0 ? (
         <Card className="flex flex-col gap-3">
-          <SectionTitle action={<LinkButton href="/items?sort=value_desc" variant="ghost">See all by value</LinkButton>}>Most valuable</SectionTitle>
+          <SectionTitle action={<LinkButton href="/items?sort=value_desc" variant="ghost" className="-mr-2 px-2.5 text-sm">See all by value</LinkButton>}>Most valuable</SectionTitle>
           <div className="flex flex-col gap-2">
             {top.map((item) => <ItemRow key={item.id} item={item} />)}
           </div>
@@ -182,7 +182,7 @@ export default async function Home() {
       ) : null}
 
       <Card className="flex flex-col gap-3">
-        <SectionTitle action={<LinkButton href="/items" variant="ghost">See everything</LinkButton>}>Recently added</SectionTitle>
+        <SectionTitle action={<LinkButton href="/items" variant="ghost" className="-mr-2 px-2.5 text-sm">See everything</LinkButton>}>Recently added</SectionTitle>
         <div className="flex flex-col gap-2">
           {recent.map((item) => <ItemRow key={item.id} item={item} />)}
         </div>

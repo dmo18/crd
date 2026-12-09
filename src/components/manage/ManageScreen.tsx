@@ -151,7 +151,7 @@ export function ManageScreen({ rows, total, page, pageCount, pageLinks, filterKe
                   </td>
                   <td className="px-2 py-1"><Thumb file={r.thumb} title={r.title} small /></td>
                   <td className="max-w-64 px-2 py-1 font-semibold">
-                    <Link href={`/items/${r.id}`} onClick={(e) => e.stopPropagation()} className="inline-flex min-h-11 items-center text-accent underline break-words">{r.title}</Link>
+                    <Link href={`/items/${r.id}`} onClick={(e) => e.stopPropagation()} className="inline-flex min-h-11 items-center text-text underline decoration-border-strong/50 underline-offset-2 break-words hover:text-accent hover:decoration-accent">{r.title}</Link>
                   </td>
                   <td className="px-2 text-right tabular">{r.year ?? ""}</td>
                   <td className="px-2">{r.brand ?? ""}</td>
@@ -160,7 +160,7 @@ export function ManageScreen({ rows, total, page, pageCount, pageLinks, filterKe
                   <td className="px-2">{r.team ?? ""}</td>
                   <td className="px-2">{r.location ?? ""}</td>
                   <td className="px-2 text-right whitespace-nowrap tabular">{r.value}</td>
-                  <td className="px-2">{r.outcome ? <Badge>{r.outcome}</Badge> : r.needsReview ? <Badge tone="warn">Needs review</Badge> : <Badge tone="accent">Checked</Badge>}</td>
+                  <td className="px-2 pr-4">{r.outcome ? <Badge>{r.outcome}</Badge> : r.needsReview ? <Badge tone="warn">Needs review</Badge> : <Badge tone="accent">Checked</Badge>}</td>
                 </tr>
               ))}
             </tbody>

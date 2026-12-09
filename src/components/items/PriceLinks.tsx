@@ -7,11 +7,11 @@ import { linkLabel, POPULATION_NOTE, priceLinks, type PriceLink } from "@/lib/li
 import { formatCents } from "@/lib/money";
 import { guidePrice } from "@/lib/valuation/guide";
 
-const LINK_CLASS = buttonClass("secondary", "w-full text-center");
+const LINK_CLASS = buttonClass("secondary", "h-full w-full text-sm");
 
 function LinkList({ links }: { links: PriceLink[] }) {
   return (
-    <ul className="grid grid-cols-1 gap-2 min-[400px]:grid-cols-2">
+    <ul className="grid grid-cols-1 gap-2 min-[380px]:grid-cols-2">
       {links.map((link) => (
         <li key={link.label}>
           <a href={link.href} target="_blank" rel="noopener noreferrer" className={LINK_CLASS}>

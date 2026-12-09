@@ -1,6 +1,6 @@
 import { count, asc, isNotNull } from "drizzle-orm";
 import { DeletedList, type BinRow } from "@/components/manage/DeletedList";
-import { EmptyState, LinkButton, PageHeader } from "@/components/ui";
+import { BackLink, EmptyState, PageHeader } from "@/components/ui";
 import { getDb } from "@/db";
 import { items } from "@/db/schema";
 import { requireOwner } from "@/lib/auth/guard";
@@ -32,8 +32,10 @@ export default async function DeletedPage({ searchParams }: { searchParams: Prom
 
   return (
     <div className="flex flex-col gap-4">
-      <PageHeader title="Recently deleted" subtitle={`${total.toLocaleString("en-US")} ${total === 1 ? "item" : "items"}. Each stays here for 30 days, then is removed for good.`} />
-      <LinkButton href="/manage" variant="secondary">Back to Manage records</LinkButton>
+      <div>
+        <BackLink href="/manage">Back to Manage records</BackLink>
+        <PageHeader title="Recently deleted" subtitle={`${total.toLocaleString("en-US")} ${total === 1 ? "item" : "items"}. Each stays here for 30 days, then is removed for good.`} />
+      </div>
       {total === 0 ? (
         <EmptyState title="Nothing deleted" body="Items you delete wait here for 30 days, so you can bring them back." />
       ) : (

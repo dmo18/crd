@@ -1,5 +1,5 @@
 import { ConnectionCard } from "@/components/connections/ConnectionCard";
-import { LinkButton, PageHeader } from "@/components/ui";
+import { BackLink, PageHeader } from "@/components/ui";
 import { getDb } from "@/db";
 import { requireOwner } from "@/lib/auth/guard";
 import { SOURCES } from "@/lib/outside/sources";
@@ -13,11 +13,13 @@ export default async function ConnectionsPage() {
   const views = connectionsView(getDb());
   return (
     <div className="flex flex-col gap-4">
-      <PageHeader
-        title="Connections"
-        subtitle="Free outside sources the app asks for card facts. Each call is counted and kept within limits."
-        action={<LinkButton href="/more" variant="ghost">Back</LinkButton>}
-      />
+      <div>
+        <BackLink href="/more">Back</BackLink>
+        <PageHeader
+          title="Connections"
+          subtitle="Free outside sources the app asks for card facts. Each call is counted and kept within limits."
+        />
+      </div>
       {views.map((v) => (
         <ConnectionCard key={v.id} view={v} keyHint={SOURCES[v.id].key?.hint ?? ""} />
       ))}

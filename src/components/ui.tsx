@@ -19,7 +19,7 @@ const PRESS = "motion-safe:active:translate-y-px";
 const TRANSITION = "transition-[background-color,border-color,color,box-shadow,transform]";
 
 const BUTTON_BASE = cx(
-  "inline-flex min-h-11 items-center justify-center gap-2 rounded-control px-4 text-base font-semibold select-none",
+  "inline-flex min-h-11 items-center justify-center gap-2 rounded-control px-4 py-2 text-center text-base leading-tight font-semibold select-none",
   TRANSITION,
   PRESS,
   "disabled:pointer-events-none disabled:border-transparent disabled:bg-surface-2 disabled:text-muted disabled:shadow-none",
@@ -50,7 +50,12 @@ type Variant = keyof typeof BUTTON_VARIANTS;
 
 /** The class string a Button of this variant gets, for the rare control that cannot be a Button (a file picker label). */
 export function buttonClass(variant: Variant = "primary", className?: string) {
-  return cx(BUTTON_BASE, BUTTON_VARIANTS[variant], className);
+  // A size or side padding in className replaces the default one (two would fight in the CSS).
+  let base = BUTTON_BASE;
+  if (className && /(^|\s)text-(xs|sm|lg|xl)/.test(className)) base = base.replace(" text-base ", " ");
+  if (className && /(^|\s)px-/.test(className)) base = base.replace(" px-4 ", " ");
+  if (className && /(^|\s)text-left/.test(className)) base = base.replace(" justify-center ", " justify-start ").replace(" text-center ", " ");
+  return cx(base, BUTTON_VARIANTS[variant], className);
 }
 
 export function Button({ variant = "primary", className, ...props }: ComponentProps<"button"> & { variant?: Variant }) {
@@ -70,8 +75,11 @@ const CARD_LEVELS = {
   recessed: "bg-surface-2 shadow-recessed",
 } as const;
 
+/** Padding set in `className` (p-0, p-3, p-5 ...) replaces the default 16px; two `p-` classes would fight. */
+const HAS_PADDING = /(^|\s)p-/;
+
 export function Card({ className, level = "raised", ...props }: ComponentProps<"div"> & { level?: keyof typeof CARD_LEVELS }) {
-  return <div {...props} className={cx("rounded-card p-4", CARD_LEVELS[level], className)} />;
+  return <div {...props} className={cx("rounded-card", !HAS_PADDING.test(className ?? "") && "p-4", CARD_LEVELS[level], className)} />;
 }
 
 export function PageHeader({ title, subtitle, action }: { title: string; subtitle?: string; action?: ReactNode }) {
@@ -90,8 +98,8 @@ export function PageHeader({ title, subtitle, action }: { title: string; subtitl
 export function SectionTitle({ children, action, id }: { children: ReactNode; action?: ReactNode; id?: string }) {
   return (
     <div className="flex min-h-11 items-center justify-between gap-3">
-      <h2 id={id} className="text-lg font-semibold tracking-tight">{children}</h2>
-      {action}
+      <h2 id={id} className="min-w-0 text-lg font-semibold tracking-tight">{children}</h2>
+      {action ? <div className="shrink-0 whitespace-nowrap">{action}</div> : null}
     </div>
   );
 }
@@ -138,7 +146,7 @@ export const CHIP_CLASS = cx(
  * radio or checkbox (selected while it is checked).
  */
 export const SEGMENT_CLASS = cx(
-  "flex min-h-11 items-center justify-center gap-2 rounded-control border border-border bg-surface px-3 text-center text-sm font-semibold text-text shadow-control",
+  "flex min-h-11 items-center justify-center gap-2 rounded-control border border-border bg-surface px-3 py-2 text-center text-sm leading-tight font-semibold text-text shadow-control",
   TRANSITION,
   PRESS,
   "hover:border-border-strong/60 hover:bg-surface-hover active:bg-surface-2 active:shadow-recessed",
@@ -152,9 +160,12 @@ export const ROW_CLASS = cx(
   "hover:border-border-strong/50 hover:bg-surface-hover active:bg-surface-2 active:shadow-recessed",
 );
 
+const SHEET_BASE =
+  "m-auto max-h-[92dvh] w-[calc(100%-1.5rem)] max-w-lg flex-col overflow-hidden rounded-sheet border bg-surface p-0 text-text shadow-float backdrop:bg-scrim";
 /** A modal sheet (`<dialog>`): add `open:flex` and the layout you need. */
-export const SHEET_CLASS =
-  "m-auto max-h-[92dvh] w-[calc(100%-1.5rem)] max-w-lg flex-col overflow-hidden rounded-sheet border border-border/70 bg-surface p-0 text-text shadow-float backdrop:bg-scrim";
+export const SHEET_CLASS = cx(SHEET_BASE, "border-border/70");
+/** A sheet that asks before something cannot be undone: same as SHEET_CLASS with a red edge. */
+export const SHEET_DANGER_CLASS = cx(SHEET_BASE, "border-danger/40");
 /** The title row at the top of a sheet. */
 export const SHEET_HEAD_CLASS = "flex items-center justify-between gap-3 border-b border-border px-4 py-2";
 /** The button row at the bottom of a sheet. */
@@ -163,6 +174,18 @@ export const SHEET_FOOT_CLASS = "grid grid-cols-2 gap-3 border-t border-border b
 /** The bar that sits just above the tab bar while something is selected. Height of the tab bar: 3.75rem. */
 export const ACTION_BAR_CLASS =
   "fixed inset-x-0 bottom-[calc(3.75rem+env(safe-area-inset-bottom))] z-20 mx-auto w-full max-w-xl border-t border-border bg-surface/95 p-3 shadow-bar backdrop-blur-md lg:max-w-3xl lg:rounded-t-sheet lg:border";
+
+/** A quiet link back to the page above, with a left chevron. Same height as a button. */
+export function BackLink({ href, children }: { href: string; children: ReactNode }) {
+  return (
+    <Link href={href} className={buttonClass("ghost", "-ml-1.5 self-start pr-3 pl-1.5")}>
+      <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.25" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M15 6l-6 6 6 6" />
+      </svg>
+      {children}
+    </Link>
+  );
+}
 
 /** A labeled form control. Pass the input, select or textarea as children. */
 export function Field({ label, hint, error, htmlFor, check, why, children }: {

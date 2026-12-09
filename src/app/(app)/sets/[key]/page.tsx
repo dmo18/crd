@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { LocalTime } from "@/components/activity/LocalTime";
 import { CopyMissing } from "@/components/sets/CopyMissing";
 import { GetChecklist } from "@/components/sets/GetChecklist";
-import { Badge, Button, buttonClass, Card, CHIP_CLASS, Notice, PageHeader, ROW_CLASS, SectionTitle } from "@/components/ui";
+import { BackLink, Badge, Button, buttonClass, Card, CHIP_CLASS, Notice, PageHeader, ROW_CLASS, SectionTitle } from "@/components/ui";
 import { requireOwner } from "@/lib/auth/guard";
 import { toggleWantAction } from "@/lib/sets/actions";
 import { SET_KEY_RE } from "@/lib/sets/identity";
@@ -94,7 +94,7 @@ export default async function SetPage({ params, searchParams }: { params: Promis
   return (
     <div className="flex flex-col gap-4">
       <div>
-        <Link href="/sets" className="inline-flex min-h-11 items-center text-base font-semibold text-accent">All sets</Link>
+        <BackLink href="/sets">All sets</BackLink>
         <PageHeader
           title={view.label}
           subtitle={ownedLine(counts.owned, counts.inReview)}

@@ -154,15 +154,15 @@ export default async function ItemPage({ params }: { params: Promise<{ id: strin
         <Card className="px-0">
         <ul className="flex snap-x gap-3 overflow-x-auto px-4 pb-1">
           {photos.map((p) => (
-            <li key={p.id} className="w-56 shrink-0 snap-start">
+            <li key={p.id} className="w-56 shrink-0 snap-start first:ml-auto last:mr-auto">
               <Link href={`/items/${item.id}/photo/${p.id}`} className="flex min-h-11 flex-col gap-1">
                 {/* Plain img: photos come from our own /api/images route. */}
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={`/api/images/${p.thumbFile}`} alt={`${ROLE_NAMES[p.role]} photo of ${item.title}`} className="aspect-[3/4] w-full rounded-card bg-surface-2 object-contain shadow-recessed" />
-                <span className="text-sm text-muted">{ROLE_NAMES[p.role]} (tap to zoom, turn or trim)</span>
+                <span className="text-center text-sm text-muted">{ROLE_NAMES[p.role]} (tap to zoom, turn or trim)</span>
               </Link>
               {offerTrim(item, p) ? (
-                <p className="text-xs text-muted">
+                <p className="text-center text-xs text-muted">
                   The app did not cut this photo to the card.{" "}
                   <Link href={`/items/${item.id}/photo/${p.id}`} className="inline-flex min-h-11 items-center text-sm font-semibold text-accent underline">
                     Trim the photo
@@ -194,7 +194,7 @@ export default async function ItemPage({ params }: { params: Promise<{ id: strin
           {location ? ` · Stored in ${location.name}` : ""}
         </p>
         {setKey && item.year != null ? (
-          <LinkButton href={`/sets/${setKey}`} variant="secondary" className="self-start text-sm">
+          <LinkButton href={`/sets/${setKey}`} variant="secondary" className="self-start text-left text-sm">
             Set: {setLabel({ ...item, year: item.year })}. See the set
           </LinkButton>
         ) : null}

@@ -1,5 +1,5 @@
 import { and, eq, isNull } from "drizzle-orm";
-import Link from "next/link";
+import { BackLink } from "@/components/ui";
 import { notFound } from "next/navigation";
 import { PhotoTools } from "@/components/items/PhotoTools";
 import { getDb } from "@/db";
@@ -21,7 +21,7 @@ export default async function PhotoPage({ params }: { params: Promise<{ id: stri
   const { image, title } = row;
   return (
     <div className="flex flex-col gap-4">
-      <Link href={`/items/${rawId}`} className="inline-flex min-h-11 items-center text-base font-semibold text-accent">Back to the card</Link>
+      <BackLink href={`/items/${rawId}`}>Back to the card</BackLink>
       <h1 className="text-[1.75rem] leading-tight font-bold tracking-tight text-balance break-words">{ROLE_NAMES[image.role]} photo</h1>
       <p className="text-sm text-muted break-words">{title}</p>
       <PhotoTools
