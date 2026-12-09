@@ -71,16 +71,18 @@ export function InventoryFilters({ filters, locations, action = "/items" }: {
   return (
     <>
     <SmartChips filters={filters} basePath={action} />
-    <form method="get" action={action} className="mb-4 flex flex-col gap-3 rounded-card border border-border/70 bg-surface p-4 shadow-raised">
+    <form method="get" action={action} className="mb-4 grid grid-cols-2 items-end gap-2.5 rounded-card bg-surface p-3 shadow-raised">
       {filters.missing ? <input type="hidden" name="missing" value={filters.missing} /> : null}
       {filters.flag ? <input type="hidden" name="flag" value={filters.flag} /> : null}
       {filters.player ? <input type="hidden" name="player" value={filters.player} /> : null}
       {filters.team ? <input type="hidden" name="team" value={filters.team} /> : null}
       {filters.set ? <input type="hidden" name="set" value={filters.set} /> : null}
+      <div className="col-span-2">
       <Field label="Search" htmlFor="inv-q">
         <input id="inv-q" name="q" type="search" defaultValue={filters.q ?? ""} maxLength={100}
           placeholder="Player, set, team, number" className={INPUT_CLASS} />
       </Field>
+      </div>
       <Field label="Sort by" htmlFor="inv-sort">
         <SubmitOnChange id="inv-sort" name="sort" defaultValue={filters.sort} className={INPUT_CLASS}>
           {SORT_OPTIONS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
@@ -183,11 +185,9 @@ export function InventoryFilters({ filters, locations, action = "/items" }: {
           </Field>
         </div>
       </FilterSheet>
-      {active.length > 0 ? <p className="rounded-control bg-surface-2 px-3 py-2 text-sm text-muted shadow-recessed">Filters on: {active.join(", ")}</p> : null}
-      <div className="grid grid-cols-2 gap-3">
-        <Button type="submit">Search</Button>
-        <LinkButton href={action} variant="secondary">Clear all</LinkButton>
-      </div>
+      {active.length > 0 ? <p className="col-span-2 rounded-control bg-surface-2 px-3 py-2 text-[0.8125rem] text-muted shadow-recessed">Filters on: {active.join(", ")}</p> : null}
+      <Button type="submit">Search</Button>
+      <LinkButton href={action} variant="secondary">Clear all</LinkButton>
     </form>
     </>
   );

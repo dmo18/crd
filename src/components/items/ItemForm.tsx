@@ -20,11 +20,16 @@ const FLAGS = [
 
 function Group({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <Card className="flex flex-col gap-3">
+    <section className="flex flex-col gap-2">
       <SectionTitle>{title}</SectionTitle>
-      {children}
-    </Card>
+      <Card className="flex flex-col gap-3">{children}</Card>
+    </section>
   );
+}
+
+/** Two short fields side by side. */
+function Pair({ children }: { children: ReactNode }) {
+  return <div className="grid grid-cols-2 items-start gap-2.5">{children}</div>;
 }
 
 function Select<T extends string>({ id, name, value, values, labels }: {
@@ -90,13 +95,21 @@ export function ItemForm({ item: given, create, locations = [], check = [], chec
         <Field label="Sport" error={e.sport} htmlFor="f-sport" check={check.includes("sport")} why={checkWhy.sport}>
           <Select id="f-sport" name="sport" value={item.sport} values={SPORTS} labels={SPORT_LABELS} />
         </Field>
-        {text("year", isBulk ? "First year" : "Year", { inputMode: "numeric", max: 4 })}
-        {isBulk ? text("yearEnd", "Last year", { inputMode: "numeric", max: 4 }) : null}
-        {text("brand", "Brand", { max: 80 })}
-        {text("setName", "Set", { max: 120 })}
-        {isCard ? text("cardNumber", "Card number", { max: 30 }) : null}
-        {isCard ? text("player", "Player", { max: 120 }) : null}
-        {isCard ? text("team", "Team", { max: 80 }) : null}
+        <Pair>
+          {text("year", isBulk ? "First year" : "Year", { inputMode: "numeric", max: 4 })}
+          {isBulk ? text("yearEnd", "Last year", { inputMode: "numeric", max: 4 }) : null}
+          {isCard ? text("cardNumber", "Card number", { max: 30 }) : null}
+        </Pair>
+        <Pair>
+          {text("brand", "Brand", { max: 80 })}
+          {text("setName", "Set", { max: 120 })}
+        </Pair>
+        {isCard ? (
+          <Pair>
+            {text("player", "Player", { max: 120 })}
+            {text("team", "Team", { max: 80 })}
+          </Pair>
+        ) : null}
         {text("variation", "Variation", { hint: "Parallel, insert or subset name, if any.", max: 120 })}
         {isSealed ? (
           <>
@@ -121,8 +134,8 @@ export function ItemForm({ item: given, create, locations = [], check = [], chec
         </Field>
         {isCard ? (
           <>
-            <fieldset className="grid grid-cols-1 gap-2 min-[400px]:grid-cols-2">
-              <legend className="pb-2 text-sm font-semibold">This card is a</legend>
+            <fieldset className="grid grid-cols-2 gap-2">
+              <legend className="px-0.5 pb-1.5 text-[0.8125rem] font-semibold">This card is a</legend>
               {FLAGS.map(([name, label]) => (
                 <label key={name} className={`${SEGMENT_CLASS} justify-start text-left`}>
                   <input type="checkbox" name={name} defaultChecked={item[name]} className="size-5 shrink-0 accent-accent" />
@@ -131,9 +144,9 @@ export function ItemForm({ item: given, create, locations = [], check = [], chec
               ))}
             </fieldset>
             <fieldset className="flex flex-col gap-1">
-              <legend className="pb-1 text-sm font-semibold">Rookie card?</legend>
-              {rookie.source === "key_list" && rookie.note ? <p className="pb-1 text-sm text-muted">{rookie.note}</p> : null}
-              {!create && !rookie.sourceRecorded && rookie.state === "yes" ? <p className="pb-1 text-sm text-muted">Source not recorded.</p> : null}
+              <legend className="px-0.5 pb-1 text-[0.8125rem] font-semibold">Rookie card?</legend>
+              {rookie.source === "key_list" && rookie.note ? <p className="px-0.5 pb-1 text-xs text-muted">{rookie.note}</p> : null}
+              {!create && !rookie.sourceRecorded && rookie.state === "yes" ? <p className="px-0.5 pb-1 text-xs text-muted">Source not recorded.</p> : null}
               <div className="grid grid-cols-2 gap-2">
                 {ROOKIE_STATES.map((v) => (
                   <label key={v} className={`${SEGMENT_CLASS} justify-start text-left`}>
@@ -144,8 +157,8 @@ export function ItemForm({ item: given, create, locations = [], check = [], chec
               </div>
             </fieldset>
             <fieldset className="flex flex-col gap-1">
-              <legend className="pb-1 text-sm font-semibold">Serial number</legend>
-              <p className="pb-1 text-sm text-muted">Only if the card is numbered, like 045 of 100. Keep the zeros.</p>
+              <legend className="px-0.5 pb-1 text-[0.8125rem] font-semibold">Serial number</legend>
+              <p className="px-0.5 pb-1 text-xs text-muted">Only if the card is numbered, like 045 of 100. Keep the zeros.</p>
               <div className="grid grid-cols-2 gap-3">
                 <Field label="Copy" error={e.serialCopy} htmlFor="f-serialCopy">
                   <input id="f-serialCopy" name="serialCopy" type="text" inputMode="numeric" pattern="[0-9]*" maxLength={6} defaultValue={serialParts?.copy ?? ""} className={INPUT_CLASS} />
@@ -166,8 +179,10 @@ export function ItemForm({ item: given, create, locations = [], check = [], chec
             <Field label="Condition" error={e.condition} htmlFor="f-condition">
               <Select id="f-condition" name="condition" value={item.condition} values={CONDITIONS} labels={CONDITION_LABELS} />
             </Field>
-            {text("grader", "Grading company", { hint: "Only if the card is in a graded holder, like PSA.", max: 20 })}
-            {text("grade", "Grade", { max: 20 })}
+            <Pair>
+              {text("grader", "Grading company", { hint: "Only if graded, like PSA.", max: 20 })}
+              {text("grade", "Grade", { max: 20 })}
+            </Pair>
             {text("certNumber", "Certificate number", { max: 40 })}
           </>
         ) : null}
@@ -205,7 +220,7 @@ export function ItemForm({ item: given, create, locations = [], check = [], chec
 
       {e.form ? <div role="alert"><Notice tone="danger">{e.form}</Notice></div> : null}
       <div aria-live="polite">
-        {state.status === "saved" && !create ? <Notice tone="accent">Saved</Notice> : null}
+        {state.status === "saved" && !create ? <Notice tone="success">Saved</Notice> : null}
       </div>
       <Button type="submit" disabled={pending}>{pending ? "Saving..." : create ? "Save" : "Save changes"}</Button>
     </form>

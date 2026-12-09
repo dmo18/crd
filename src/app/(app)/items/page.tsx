@@ -47,11 +47,11 @@ export default async function InventoryPage({ searchParams }: { searchParams: Pr
   return (
     <>
       <PageHeader title="Inventory" subtitle={subtitle} />
-      <div className="grid grid-cols-2 gap-3 pb-4">
+      <div className="grid grid-cols-2 gap-2.5 pb-3">
         <LinkButton href={`/manage${filterParams(filters).size ? `?${filterParams(filters).toString()}` : ""}`} variant="secondary" className="w-full">
           Select and edit
         </LinkButton>
-        <ExportLink query={exportQuery(filters)} label="Export what I am looking at" />
+        <ExportLink query={exportQuery(filters)} label="Export this list" />
       </div>
       <InventoryFilters filters={filters} locations={locationList} />
       {result.total === 0 ? (

@@ -72,8 +72,8 @@ export function PhotoPicker({ label, max = 1, value, onChange, disabled = false,
     );
 
   return (
-    <div className="flex flex-col gap-3">
-      <p className="text-sm font-semibold">{label}</p>
+    <div className="flex flex-col gap-2">
+      <p className="px-0.5 text-[0.8125rem] font-semibold">{label}</p>
 
       <div className="flex flex-wrap gap-2">
         <label htmlFor={takeId} className={buttonLook(captureFirst)}>
@@ -115,7 +115,7 @@ export function PhotoPicker({ label, max = 1, value, onChange, disabled = false,
       {value.length > 0 ? (
         <ul className="grid grid-cols-2 gap-3">
           {value.map((file, i) => (
-            <li key={`${file.name}-${file.lastModified}-${i}`} className="flex flex-col gap-2 rounded-card border border-border/70 bg-surface p-2 shadow-raised">
+            <li key={`${file.name}-${file.lastModified}-${i}`} className="flex flex-col gap-2 rounded-control bg-surface p-2 shadow-control">
               {/* Plain img: this is a local blob URL, which next/image cannot optimize. */}
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={urls[i]} alt={`Photo ${i + 1}`} className="aspect-[3/4] w-full rounded-thumb bg-surface-2 object-cover" />

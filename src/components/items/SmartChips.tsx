@@ -18,8 +18,8 @@ const CHIPS: Chip[] = [
 /** One row of quick filters. Tap one to turn it on, tap it again to turn it off. */
 export function SmartChips({ filters, basePath }: { filters: InventoryFilters; basePath: string }) {
   return (
-    <nav aria-label="Quick filters" className="-mx-4 pb-3">
-      <ul className="flex gap-2 overflow-x-auto px-4 pt-0.5 pb-2">
+    <nav aria-label="Quick filters" className="-mx-4 pb-1">
+      <ul className="flex gap-2 overflow-x-auto px-4 pt-1 pb-3">
         {CHIPS.map((c) => {
           const on = filters[c.key] === c.value;
           const qs = filterParams(filters, { [c.key]: on ? null : c.value }).toString();

@@ -21,7 +21,7 @@ export default async function LoginPage() {
       </div>
       {noPassword ? (
         <Card className="flex flex-col gap-3">
-          <h2 className="text-lg font-semibold">Finish setup first</h2>
+          <h2 className="text-[0.9375rem] font-semibold">Finish setup first</h2>
           {setupAvailable() ? (
             <>
               <p className="text-sm text-muted">No password has been set yet. Choose one to start using Card Vault.</p>

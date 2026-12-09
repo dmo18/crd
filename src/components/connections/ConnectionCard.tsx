@@ -14,7 +14,7 @@ const n = (v: number) => v.toLocaleString("en-US");
 function StateBadge({ view }: { view: ConnectionView }) {
   const s = view.state;
   switch (s.kind) {
-    case "on": return <Badge tone="accent">On</Badge>;
+    case "on": return <Badge tone="success">On</Badge>;
     case "off": return <Badge>Off</Badge>;
     case "paused": return <Badge tone="warn">Paused</Badge>;
     case "needs_key": return <Badge tone="warn">Needs a key</Badge>;
@@ -31,7 +31,7 @@ function Usage({ view }: { view: ConnectionView }) {
   const u = view.usage;
   return (
     <section aria-label={`Usage of ${view.name}`} className="flex flex-col gap-2">
-      <h3 className="text-base font-semibold">Usage</h3>
+      <h3 className="text-[0.875rem] font-semibold">Usage</h3>
       <dl className="grid grid-cols-2 gap-x-4 gap-y-1 text-sm">
         <dt className="text-muted">Calls today</dt>
         <dd className="text-right font-semibold">{u.perDay === null ? n(u.callsToday) : `${n(u.callsToday)} of ${n(u.perDay)}`}</dd>
@@ -80,7 +80,7 @@ function KeyPart({ view, hint }: { view: ConnectionView; hint: string }) {
   if (!k) return null;
   return (
     <section aria-label={`Key of ${view.name}`} className="flex flex-col gap-2">
-      <h3 className="text-base font-semibold">Key</h3>
+      <h3 className="text-[0.875rem] font-semibold">Key</h3>
       {k.state === "none" ? (
         <>
           <p className="text-sm text-muted">Paste the key once. It is locked on this server and never shown again.</p>
@@ -115,7 +115,7 @@ export function ConnectionCard({ view, keyHint }: { view: ConnectionView; keyHin
   return (
     <Card className="flex flex-col gap-3">
       <div className="flex items-start justify-between gap-3">
-        <h2 className="text-lg font-semibold">{view.name}</h2>
+        <h2 className="text-[0.9375rem] font-semibold">{view.name}</h2>
         <StateBadge view={view} />
       </div>
       <p className="text-sm text-muted">{view.usedFor}</p>

@@ -80,7 +80,7 @@ export function VersionPicker({ itemId, title, view }: { itemId: number; title: 
 /** Review: the short way into the picker on the item page. */
 export function ChooseVersionLink({ itemId, title }: { itemId: number; title: string }) {
   return (
-    <div className="flex flex-col gap-2 rounded-control border border-warn/30 bg-warn-soft p-3">
+    <div className="flex flex-col gap-2 rounded-control bg-warn-soft p-3">
       <p className="text-sm font-semibold">There is more than one version of this card.</p>
       <LinkButton href={`/items/${itemId}#version`} variant="secondary" aria-label={`Choose the version of ${title}`}>
         Choose the version

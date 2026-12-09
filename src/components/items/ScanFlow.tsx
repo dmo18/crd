@@ -20,13 +20,13 @@ export type LocationOption = { id: number; name: string };
 const LOCATION_KEY = "crd.scan.location";
 const BUTTON_LABEL = "w-full cursor-pointer py-3 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent has-[input:disabled]:pointer-events-none has-[input:disabled]:border-transparent has-[input:disabled]:bg-surface-2 has-[input:disabled]:text-muted has-[input:disabled]:shadow-none";
 
-const MODES: { value: Choice; title: string; text: string }[] = [
-  { value: "single", title: "One card", text: "Front photo, and a back photo if you have one. The back makes it more accurate." },
-  { value: "batch", title: "Many photos, one card each", text: "Pick up to 60 photos from your gallery at once. Fronts only, or each card's front then its back. Each card is read on its own." },
-  { value: "multi", title: "Many cards in one photo", text: "Lay cards flat, not overlapping, and fill the photo with them as much as you can. Take as many photos as you like, with fronts and backs in any order and any way round. Up to about 9 cards per photo works best." },
-  { value: "sealed", title: "Sealed pack or box", text: "Never open it. Photograph the front, plus the seal or back if you can." },
-  { value: "bulk", title: "Bulk lot", text: "Photograph the box or stack and its label. You get a count estimate and a list of cards worth pulling out." },
-  { value: "rapid", title: "One card, fronts only, many in a row", text: "Take a photo and it is saved at once. Take the next one right away." },
+const MODES: { value: Choice; title: string; short: string; text: string }[] = [
+  { value: "single", title: "One card", short: "Front, and back if you have one", text: "Front photo, and a back photo if you have one. The back makes it more accurate." },
+  { value: "batch", title: "Many photos, one card each", short: "Up to 60 photos from your gallery", text: "Pick up to 60 photos from your gallery at once. Fronts only, or each card's front then its back. Each card is read on its own." },
+  { value: "multi", title: "Many cards in one photo", short: "Several cards laid flat in one photo", text: "Lay cards flat, not overlapping, and fill the photo with them as much as you can. Take as many photos as you like, with fronts and backs in any order and any way round. Up to about 9 cards per photo works best." },
+  { value: "sealed", title: "Sealed pack or box", short: "A pack or box, never opened", text: "Never open it. Photograph the front, plus the seal or back if you can." },
+  { value: "bulk", title: "Bulk lot", short: "A box or stack, with a count", text: "Photograph the box or stack and its label. You get a count estimate and a list of cards worth pulling out." },
+  { value: "rapid", title: "One card, fronts only, many in a row", short: "Fronts only, each saved at once", text: "Take a photo and it is saved at once. Take the next one right away." },
 ];
 
 const MODE_NAME: Record<ScanMode, string> = { single: "One card", multi: "Many cards", sealed: "Sealed product", bulk: "Bulk lot" };
@@ -114,20 +114,20 @@ export function ScanFlow({ rules, locations = [] }: { rules: Rules; locations?: 
   const list = state.entries.map((entry) => ({ entry, n: entry.key })).reverse();
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-5">
       <form
-        className="flex flex-col gap-6"
+        className="flex flex-col gap-5"
         onSubmit={(e) => {
           e.preventDefault();
           if (!rapid && !batch) save();
         }}
       >
-        <fieldset className="flex flex-col gap-3">
-          <legend className="pb-2 text-base font-semibold">What are you scanning?</legend>
+        <fieldset className="flex flex-col gap-2.5">
+          <legend className="px-1 pb-2 text-xs font-semibold tracking-[0.05em] text-muted uppercase">What are you scanning?</legend>
           {MODES.map((m) => (
             <label
               key={m.value}
-              className={`${SEGMENT_CLASS} cursor-pointer items-start justify-start p-4 text-left has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-accent`}
+              className={`${SEGMENT_CLASS} min-h-[3.25rem] cursor-pointer items-start justify-start gap-3 rounded-row px-3.5 py-2 text-left has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-accent`}
             >
               <input
                 type="radio"
@@ -135,11 +135,14 @@ export function ScanFlow({ rules, locations = [] }: { rules: Rules; locations?: 
                 value={m.value}
                 checked={choice === m.value}
                 onChange={() => changeMode(m.value)}
-                className="mt-1 size-5 shrink-0 accent-accent"
+                className="mt-1.5 size-5 shrink-0 accent-accent"
               />
-              <span className="flex min-w-0 flex-col gap-0.5">
-                <span className="text-base font-semibold">{m.title}</span>
-                <span className="text-sm font-normal text-muted">{m.text}</span>
+              <span className="flex min-w-0 flex-col">
+                <span className="text-[0.96875rem] font-medium">{m.title}</span>
+                {/* The chosen kind shows its full advice; the others one short line. */}
+                <span className={choice === m.value ? "text-[0.78125rem] font-normal text-accent-ink" : "truncate text-[0.78125rem] font-normal text-muted"}>
+                  {choice === m.value ? m.text : m.short}
+                </span>
               </span>
             </label>
           ))}
@@ -147,7 +150,7 @@ export function ScanFlow({ rules, locations = [] }: { rules: Rules; locations?: 
 
         {locations.length > 0 ? (
           <div className="flex flex-col gap-1">
-            <label htmlFor="scan-location" className="text-sm font-semibold">Store in</label>
+            <label htmlFor="scan-location" className="px-0.5 text-[0.8125rem] font-semibold">Store in</label>
             <select
               id="scan-location"
               value={locationId}
@@ -163,7 +166,7 @@ export function ScanFlow({ rules, locations = [] }: { rules: Rules; locations?: 
         ) : null}
 
         {rapid || batch ? null : single ? (
-          <div className="flex flex-col gap-5 rounded-card bg-surface-2/60 p-3 shadow-recessed">
+          <div className="flex flex-col gap-4 rounded-card bg-surface p-3.5 shadow-raised">
             <PhotoPicker label="Front" max={1} value={front} onChange={setFront} captureFirst />
             <PhotoPicker label="Back (optional)" max={1} value={back} onChange={setBack} />
           </div>
@@ -180,7 +183,7 @@ export function ScanFlow({ rules, locations = [] }: { rules: Rules; locations?: 
         )}
 
         <div className="flex flex-col gap-1">
-          <label htmlFor="scan-hint" className="text-sm font-semibold">Hint</label>
+          <label htmlFor="scan-hint" className="px-0.5 text-[0.8125rem] font-semibold">Hint</label>
           <input
             id="scan-hint"
             type="text"
@@ -285,21 +288,21 @@ function EntryRow({ entry, n, onRetry, onCheck }: { entry: QueueEntry; n: number
   const tone = kind === "not_saved" || kind === "did_not_work" ? "text-danger" : "text-text";
 
   return (
-    <Card className="flex items-start gap-3 p-3">
+    <Card className="flex items-start gap-3 rounded-row p-3 shadow-control">
       {entry.status === "done" ? (
         thumb ? (
           // Photos come from our own /api/images route, already resized.
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={`/api/images/${thumb}`} alt="" className="size-16 shrink-0 rounded-thumb bg-surface-2 object-contain shadow-recessed" />
+          <img src={`/api/images/${thumb}`} alt="" className="h-14 w-11 shrink-0 rounded-thumb bg-surface-2 object-contain shadow-recessed" />
         ) : (
-          <div aria-hidden="true" className="size-16 shrink-0 rounded-thumb bg-surface-2 shadow-recessed" />
+          <div aria-hidden="true" className="h-14 w-11 shrink-0 rounded-thumb bg-surface-2 shadow-recessed" />
         )
       ) : entry.previewUrl ? (
         // Local preview of the photo just taken; not a server image.
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={entry.previewUrl} alt={`Photo for scan ${n}`} className="size-16 shrink-0 rounded-thumb bg-surface-2 object-cover shadow-recessed" />
+        <img src={entry.previewUrl} alt={`Photo for scan ${n}`} className="h-14 w-11 shrink-0 rounded-thumb bg-surface-2 object-cover shadow-recessed" />
       ) : (
-        <div aria-hidden="true" className="size-16 shrink-0 rounded-thumb bg-surface-2 shadow-recessed" />
+        <div aria-hidden="true" className="h-14 w-11 shrink-0 rounded-thumb bg-surface-2 shadow-recessed" />
       )}
       <div className="flex min-w-0 flex-1 flex-col gap-1.5">
         <p className="text-xs text-muted break-words">Scan {n}: {entry.name}</p>

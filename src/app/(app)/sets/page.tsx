@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Card, EmptyState, LinkButton, PageHeader, ROW_CLASS, SectionTitle } from "@/components/ui";
+import { EmptyState, LinkButton, NavRow, PageHeader, RowGroup } from "@/components/ui";
 import { requireOwner } from "@/lib/auth/guard";
 import { SPORT_LABELS } from "@/lib/items/labels";
 import { cardsWithoutSet, listOwnedSets, ownedLine } from "@/lib/sets/view";
@@ -28,28 +28,18 @@ export default async function SetsPage() {
   }
   const sports = [...new Set(sets.map((s) => s.sport))];
   return (
-    <div className="flex flex-col gap-4">
-      <PageHeader title="Sets" subtitle={`${plural(sets.length, "set", "sets")} you have cards from. Open one to see what you are missing.`} />
+    <div className="flex flex-col gap-5">
+      <PageHeader title="Sets" subtitle={`${plural(sets.length, "set", "sets")} you have cards from. Open one to see what is missing.`} />
       {sports.map((sport) => (
-        <Card key={sport ?? "none"} className="flex flex-col gap-2">
-          <SectionTitle>{sport ? SPORT_LABELS[sport] : "Sport not known"}</SectionTitle>
+        <RowGroup key={sport ?? "none"} title={sport ? SPORT_LABELS[sport] : "Sport not known"}>
           {sets.filter((s) => s.sport === sport).map((s) => (
-            <Link key={s.key} href={`/sets/${s.key}`} className={`${ROW_CLASS} justify-between`}>
-              <span className="min-w-0">
-                <span className="block font-semibold break-words">{s.title}</span>
-                <span className="block text-sm text-muted">
-                  {ownedLine(s.owned, s.inReview)}
-                </span>
-              </span>
-              <span className="tabular shrink-0 text-sm font-semibold">
-                {s.percent != null ? `${s.percent}%` : s.hasChecklist ? "List kept" : ""}
-              </span>
-            </Link>
+            <NavRow key={s.key} href={`/sets/${s.key}`} title={s.title} subtitle={ownedLine(s.owned, s.inReview)}
+              detail={s.percent != null ? `${s.percent}%` : s.hasChecklist ? <span className="text-xs font-medium text-muted">List kept</span> : undefined} />
           ))}
-        </Card>
+        </RowGroup>
       ))}
       {noYear > 0 ? (
-        <p className="text-sm text-muted">
+        <p className="px-1 text-[0.8125rem] text-muted">
           {plural(noYear, "card has", "cards have")} no year or brand, so {noYear === 1 ? "it is" : "they are"} not in a set.{" "}
           <Link href="/items?kind=card" className="inline-flex min-h-11 items-center font-semibold text-accent">See your cards</Link>
         </p>

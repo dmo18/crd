@@ -127,7 +127,7 @@ export function ActionSheet({ kind, selection, count, locations, onClose, onDone
       className={`${SHEET_CLASS} open:flex`}
     >
       <div className={`${SHEET_HEAD_CLASS} flex-col items-start gap-0 py-3`}>
-        <h2 id={`${idp}-title`} className="text-lg font-semibold tracking-tight">{TITLES[kind]}</h2>
+        <h2 id={`${idp}-title`} className="text-base font-semibold">{TITLES[kind]}</h2>
         <p className="text-sm text-muted">{items(count)} selected.</p>
       </div>
       <div className="overflow-y-auto p-4">
@@ -158,7 +158,7 @@ export function ActionSheet({ kind, selection, count, locations, onClose, onDone
               {preview.count > preview.samples.length ? <p className="text-sm text-muted">Showing {preview.samples.length} examples.</p> : null}
             </>
           )}
-          {error ? <p role="alert" className="rounded-control border border-danger/30 bg-danger-soft p-3 text-sm text-danger">{error}</p> : null}
+          {error ? <p role="alert" className="rounded-control bg-danger-soft p-3 text-sm text-danger">{error}</p> : null}
           <div className="flex flex-col gap-3 sm:flex-row">
             {preview.count > 0 ? (
               <Button type="button" variant={kind === "delete" ? "danger" : "primary"} disabled={busy} onClick={doApply}>
@@ -234,7 +234,7 @@ export function ActionSheet({ kind, selection, count, locations, onClose, onDone
           ) : null}
           {kind === "removed" ? <Notice tone="accent">For cards you gave away, lost or traded. They leave your totals and lists. You can put them back from the Sold and removed list.</Notice> : null}
           {kind === "back" ? <Notice tone="accent">These go back into your totals and lists, as they were before.</Notice> : null}
-          {error ? <p role="alert" className="rounded-control border border-danger/30 bg-danger-soft p-3 text-sm text-danger">{error}</p> : null}
+          {error ? <p role="alert" className="rounded-control bg-danger-soft p-3 text-sm text-danger">{error}</p> : null}
           <p className="text-sm text-muted">Next you see how many items would change. Nothing changes until you confirm.</p>
           <div className="flex flex-col gap-3 sm:flex-row">
             <Button type="submit" variant={kind === "delete" ? "danger" : "primary"} disabled={busy || needsValue}>{busy ? "Checking" : "See what would change"}</Button>

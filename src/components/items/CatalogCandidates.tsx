@@ -25,7 +25,7 @@ function SourceLink({ url }: { url: string | null }) {
 
 function CandidateRow({ id, row, action, pending }: { id: number; row: Row; action: (f: FormData) => void; pending: boolean }) {
   return (
-    <li className="flex flex-col gap-1 rounded-card border border-border/70 bg-surface p-3 shadow-control">
+    <li className="flex flex-col gap-1 rounded-row bg-surface p-2.5 shadow-control">
       <p className="font-semibold break-words">{row.line}</p>
       {row.verified ? null : <div><Badge tone="warn">Unverified listing</Badge></div>}
       {row.differs ? <p className="text-sm break-words">{row.differs}</p> : null}
@@ -72,7 +72,7 @@ export function CatalogCandidates({ id, title, view, notCheckedLine }: {
           {view.linked.verified ? null : <p className="text-sm font-semibold">From an unverified listing. Not checked.</p>}
           <SourceLink url={view.linked.url} />
           {view.linked.differences.length > 0 ? (
-            <div className="flex flex-col gap-2 rounded-control border border-warn/30 bg-warn-soft p-3">
+            <div className="flex flex-col gap-2 rounded-control bg-warn-soft p-3">
               <p className="text-sm font-semibold">Some details differ from the catalog:</p>
               <ul className="flex flex-col gap-1 text-sm">
                 {view.linked.differences.map((d) => (

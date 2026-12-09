@@ -48,9 +48,9 @@ export function BatchReportCard({ report, skippedLine }: { report: BatchReport; 
   }
 
   return (
-    <Card aria-label="Many photos upload" role="region" className="flex flex-col gap-2 p-4">
+    <Card aria-label="Many photos upload" role="region" className="flex flex-col gap-2">
       <h2 className="font-semibold">Many photos, sent <LocalTime ms={report.startedAt} /></h2>
-      <p className="text-base font-semibold tabular" role="status">{batchCountsLine(report)}</p>
+      <p className="tabular text-[0.9375rem] font-semibold" role="status">{batchCountsLine(report)}</p>
       {report.waiting > 0 ? <p className="text-sm text-muted">They are read one at a time, about half a minute each. This page updates by itself.</p> : null}
       {report.inReview > 0 ? <p className="text-sm">{report.inReview} {report.inReview === 1 ? "waits" : "wait"} in Review.</p> : null}
       {skippedLine ? <Notice tone="warn">{skippedLine}</Notice> : null}

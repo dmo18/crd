@@ -1,4 +1,6 @@
-import { Badge, Card, EmptyState, LinkButton, PageHeader, SectionTitle } from "@/components/ui";
+import Link from "next/link";
+import { Chevron, IconTile } from "@/components/icons";
+import { Badge, DisclosureRow, EmptyState, PageHeader, RowGroup, RowText } from "@/components/ui";
 import { formatCents } from "@/lib/money";
 import { listLocations } from "@/lib/locations/locations";
 import { AddLocationForm, DeleteLocationButton, EditLocationForm } from "./LocationForms";
@@ -15,10 +17,9 @@ export default async function LocationsPage() {
     <div className="flex flex-col gap-5">
       <PageHeader title="Locations" subtitle="Where your cards physically live, so you can find them again." />
 
-      <Card className="flex flex-col gap-3">
-        <SectionTitle>Add a location</SectionTitle>
+      <DisclosureRow feature="add" title="Add a location" subtitle="A box, binder or shelf" open={list.length === 0}>
         <AddLocationForm />
-      </Card>
+      </DisclosureRow>
 
       {list.length === 0 ? (
         <EmptyState
@@ -26,30 +27,28 @@ export default async function LocationsPage() {
           body={'A location is a place where you keep cards, like "Box 1" or "Rookies binder". Add one above, then choose it when you scan or edit an item.'}
         />
       ) : (
-        <ul className="flex flex-col gap-3">
+        <RowGroup title="Your locations">
           {list.map((l) => (
-            <li key={l.id}>
-              <Card className="flex flex-col gap-3">
-                <div className="flex flex-wrap items-center gap-2">
-                  <h2 className="min-w-0 text-lg font-semibold tracking-tight break-words">{l.name}</h2>
-                  {l.kind ? <Badge>{l.kind}</Badge> : null}
+            <div key={l.id} className="rounded-row bg-surface shadow-control">
+              <Link href={`/items?location=${l.id}`} className="flex min-h-[3.25rem] items-center gap-3 rounded-t-row px-3.5 py-2 transition-colors hover:bg-surface-hover">
+                <IconTile feature="locations" />
+                <RowText
+                  title={<>{l.name}{l.kind ? <span className="pl-2 align-middle"><Badge>{l.kind}</Badge></span> : null}<span className="sr-only">. View items</span></>}
+                  subtitle={[plural(l.itemCount, "item", "items"), plural(l.unitCount, "card and product", "cards and products"), formatCents(l.totalValueCents)].join(" · ")}
+                />
+                <Chevron />
+              </Link>
+              {l.notes ? <p className="px-3.5 pb-2 text-xs break-words text-muted">{l.notes}</p> : null}
+              <details className="border-t border-border">
+                <summary className="min-h-11 rounded-b-row px-3.5 text-[0.8125rem] font-semibold text-accent transition-colors hover:bg-surface-hover">Edit or delete</summary>
+                <div className="flex flex-col gap-3 px-3.5 pb-3.5">
+                  <EditLocationForm location={{ id: l.id, name: l.name, kind: l.kind, notes: l.notes }} />
+                  <DeleteLocationButton id={l.id} name={l.name} />
                 </div>
-                <p className="text-sm text-muted">
-                  {[plural(l.itemCount, "item", "items"), plural(l.unitCount, "card and product", "cards and products"), formatCents(l.totalValueCents)].join(" · ")}
-                </p>
-                {l.notes ? <p className="text-sm break-words">{l.notes}</p> : null}
-                <LinkButton href={`/items?location=${l.id}`} variant="secondary">View items</LinkButton>
-                <details className="rounded-control border border-border bg-surface-2/50 px-3">
-                  <summary className="flex min-h-11 cursor-pointer items-center text-base font-semibold">Edit</summary>
-                  <div className="pb-3">
-                    <EditLocationForm location={{ id: l.id, name: l.name, kind: l.kind, notes: l.notes }} />
-                  </div>
-                </details>
-                <DeleteLocationButton id={l.id} name={l.name} />
-              </Card>
-            </li>
+              </details>
+            </div>
           ))}
-        </ul>
+        </RowGroup>
       )}
     </div>
   );

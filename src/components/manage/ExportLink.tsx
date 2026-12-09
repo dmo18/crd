@@ -9,7 +9,7 @@ export function ExportLink({ query, label }: { query: string; label: string }) {
   return (
     <a
       href={`/api/export${query ? `?${query}` : ""}`} download
-      className={buttonClass("secondary", "w-full")}
+      className={buttonClass("secondary", "w-full px-3")}
     >
       {label}
     </a>

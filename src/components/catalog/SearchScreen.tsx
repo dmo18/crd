@@ -19,7 +19,7 @@ function ResultRow({ row, itemId }: { row: SearchRow; itemId: number | null }) {
     <li>
       <Card className="flex flex-col gap-3">
         <div className="flex flex-col gap-1">
-          <p className="font-semibold break-words">{row.line}</p>
+          <p className="text-[0.96875rem] font-medium break-words">{row.line}</p>
           {row.verified ? null : <div><Badge tone="warn">Unverified listing</Badge></div>}
         </div>
         {row.verified ? null : (
@@ -70,22 +70,24 @@ export function SearchScreen({ initialText, initialSport, initialYear, itemId, i
       {itemId !== null ? (
         <Notice tone="accent">Finding the catalog card for {itemTitle}. Your own words on the item are kept.</Notice>
       ) : null}
-      <form action={action} className="flex flex-col gap-3 rounded-card border border-border/70 bg-surface p-4 shadow-raised">
+      <form action={action} className="flex flex-col gap-3 rounded-card bg-surface p-3.5 shadow-raised">
         <Field label="Words to search" htmlFor="s-q" hint="Year, brand, player. For example: 1990 Topps Griffey.">
           <input id="s-q" name="q" type="search" value={text} onChange={(e) => setText(e.target.value)} minLength={2} maxLength={SEARCH_MAX} required className={INPUT_CLASS} />
         </Field>
+        <div className="grid grid-cols-2 items-start gap-2.5">
         <Field label="Sport (optional)" htmlFor="s-sport">
           <select id="s-sport" name="sport" value={sport} onChange={(e) => setSport(e.target.value)} className={INPUT_CLASS}>
             <option value="">Any sport</option>
             {SPORTS.map((s) => <option key={s} value={s}>{SPORT_LABELS[s]}</option>)}
           </select>
         </Field>
-        {sport === "basketball" || sport === "hockey" ? (
-          <Notice tone="warn">The catalog has few checked entries for this sport. Most results will be unverified listings.</Notice>
-        ) : null}
         <Field label="Year (optional)" htmlFor="s-year">
           <input id="s-year" name="year" type="text" inputMode="numeric" maxLength={4} value={year} onChange={(e) => setYear(e.target.value)} className={INPUT_CLASS} />
         </Field>
+        </div>
+        {sport === "basketball" || sport === "hockey" ? (
+          <Notice tone="warn">The catalog has few checked entries for this sport. Most results will be unverified listings.</Notice>
+        ) : null}
         <Button type="submit" disabled={pending} className="w-full">{pending ? "Searching..." : "Search"}</Button>
       </form>
 
@@ -104,8 +106,8 @@ export function SearchScreen({ initialText, initialSport, initialYear, itemId, i
           <Notice tone="warn">Only unverified listings were found. Read each one before you use it.</Notice>
         ) : null}
         {loose.length > 0 ? (
-          <details className="rounded-card border border-border/70 bg-surface px-4 shadow-raised">
-            <summary className="flex min-h-11 cursor-pointer items-center text-base font-semibold">Unverified listings ({loose.length})</summary>
+          <details className="rounded-row bg-surface px-3.5 shadow-control">
+            <summary className="flex min-h-12 cursor-pointer items-center text-[0.9375rem] font-medium">Unverified listings ({loose.length})</summary>
             <ul className="flex flex-col gap-3 pt-2 pb-4">{loose.map((r) => <ResultRow key={r.sourceId} row={r} itemId={itemId} />)}</ul>
           </details>
         ) : null}

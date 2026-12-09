@@ -45,7 +45,7 @@ export function ForGoodSheet({ count, run, onClose, onDone }: {
     <dialog ref={ref} aria-labelledby="forgood-title" onClose={onClose} onCancel={(e) => { if (busy) e.preventDefault(); }}
       className={FOR_GOOD_SHEET}>
       <div className={SHEET_HEAD_CLASS}>
-        <h2 id="forgood-title" className="text-lg font-semibold tracking-tight text-danger">Delete for good</h2>
+        <h2 id="forgood-title" className="text-base font-semibold text-danger">Delete for good</h2>
       </div>
       <div className="flex flex-col gap-3 overflow-y-auto p-4">
         {step === 1 ? (
@@ -64,8 +64,8 @@ export function ForGoodSheet({ count, run, onClose, onDone }: {
           </>
         ) : (
           <>
-            <p role="alert" className="text-base font-bold text-danger">Delete {what} for good? This can not be undone.</p>
-            {error ? <p role="alert" className="rounded-control border border-danger/30 bg-danger-soft p-3 text-sm text-danger">{error}</p> : null}
+            <p role="alert" className="text-[0.9375rem] font-semibold text-danger">Delete {what} for good? This can not be undone.</p>
+            {error ? <p role="alert" className="rounded-control bg-danger-soft p-3 text-sm text-danger">{error}</p> : null}
             <div className="flex flex-col gap-2">
               <Button type="button" variant="danger" disabled={busy} onClick={() => void go()}>{busy ? "Deleting" : `Yes, delete ${count === 1 ? "it" : items(count)} for good`}</Button>
               <Button type="button" variant="secondary" disabled={busy} onClick={() => ref.current?.close()}>No, keep {count === 1 ? "it" : "them"}</Button>

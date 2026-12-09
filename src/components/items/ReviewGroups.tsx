@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import { UndoNotice, type UndoOffer } from "@/components/manage/UndoNotice";
 import { ForGoodSheet } from "@/components/ForGoodSheet";
-import { ACTION_BAR_CLASS, Badge, Button, Card, SectionTitle } from "@/components/ui";
+import { ACTION_BAR_CLASS, Button, SectionTitle } from "@/components/ui";
 import { deleteForGoodAction } from "@/lib/items/bulk-actions";
 import { confirmReviewItemsAction, deleteReviewItemsAction } from "@/lib/items/review-actions";
 import type { ReviewGroupId } from "@/lib/items/review-groups";
@@ -97,70 +97,75 @@ export function ReviewGroups({ groups, details, undo }: { groups: ReviewGroupVie
   }
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-5">
       <UndoNotice offer={undo} message={message} onUndone={() => setMessage(null)} />
-      {error ? <p role="alert" className="rounded-control border border-danger/30 bg-danger-soft p-3 text-sm text-danger">{error}</p> : null}
+      {error ? <p role="alert" className="rounded-control bg-danger-soft px-3 py-2 text-[0.8125rem] text-danger">{error}</p> : null}
 
       {groups.map((g) => {
         const allTicked = g.rows.length > 0 && g.rows.every((r) => isTicked(r.id));
         return (
-          <Card key={g.id} aria-labelledby={`group-${g.id}`} className="flex flex-col gap-3">
-            <div className="flex flex-col">
-              <SectionTitle id={`group-${g.id}`} action={<Badge tone="neutral"><span className="tabular">{g.rows.length}</span></Badge>}>{g.title}</SectionTitle>
-              <p className="text-sm text-muted">{g.help}</p>
-            </div>
-            {g.rows.length === 0 ? (
-              <p className="text-sm text-muted">None right now.</p>
-            ) : (
-              <>
-                <Button type="button" variant="secondary" onClick={() => toggleGroup(g)}>
+          <section key={g.id} aria-labelledby={`group-${g.id}`} className="flex flex-col gap-2">
+            <SectionTitle
+              id={`group-${g.id}`}
+              action={g.rows.length > 0 ? (
+                <Button type="button" variant="ghost" className="-mr-2 px-2.5 text-[0.8125rem]" onClick={() => toggleGroup(g)}>
                   {allTicked ? "Unselect this group" : "Select all in this group"}
                 </Button>
-                <ul className="flex flex-col divide-y divide-border">
-                  {g.rows.map((r) => (
-                    <li key={r.id} className="flex flex-col gap-2 py-2 first:pt-0 last:pb-0">
-                      <div className="flex items-start gap-1">
+              ) : undefined}
+            >
+              {g.title} <span className="tabular">({g.rows.length})</span>
+            </SectionTitle>
+            <p className="-mt-1.5 px-1 text-xs text-muted">{g.help}</p>
+            {g.rows.length === 0 ? (
+              <p className="rounded-row bg-surface-2 px-3.5 py-2.5 text-[0.8125rem] text-muted shadow-recessed">None right now.</p>
+            ) : (
+              <ul className="flex flex-col gap-3">
+                {g.rows.map((r) => {
+                  const note = r.check.length > 0 ? `Check this: ${r.check.join(", ")}` : null;
+                  return (
+                    <li key={r.id} className="flex flex-col rounded-row bg-surface shadow-control">
+                      <div className="flex items-center gap-0.5 py-1 pr-2">
                         <label className="flex size-11 shrink-0 items-center justify-center">
                           <input type="checkbox" aria-label={`Select ${r.title}`} checked={isTicked(r.id)} onChange={() => toggle(r.id)}
-                            className="size-6 accent-accent" />
+                            className="size-5 accent-accent" />
                         </label>
-                        <Link href={`/items/${r.id}`} className="flex min-h-11 min-w-0 flex-1 items-start gap-3 rounded-control p-1 hover:bg-surface-hover">
+                        <Link href={`/items/${r.id}`} className="flex min-h-11 min-w-0 flex-1 items-center gap-3 rounded-control py-1 pr-1 transition-colors hover:text-accent">
                           {r.thumb ? (
                             // Plain img: photos come from our own /api/images route, already resized.
                             // eslint-disable-next-line @next/next/no-img-element
-                            <img src={`/api/images/${r.thumb}`} alt={`Photo of ${r.title}`} className="size-16 shrink-0 rounded-thumb bg-surface-2 object-contain shadow-recessed" />
+                            <img src={`/api/images/${r.thumb}`} alt={`Photo of ${r.title}`} className="h-12 w-10 shrink-0 rounded-thumb bg-surface-2 object-contain shadow-recessed" />
                           ) : (
-                            <div aria-hidden="true" className="size-16 shrink-0 rounded-thumb bg-surface-2 shadow-recessed" />
+                            <div aria-hidden="true" className="h-12 w-10 shrink-0 rounded-thumb bg-surface-2 shadow-recessed" />
                           )}
-                          <div className="flex min-w-0 flex-1 flex-col gap-1">
-                            <p className="font-semibold break-words">{r.title}</p>
-                            <p className="text-sm text-muted tabular">{r.value}</p>
-                            {r.check.length > 0 ? <p className="text-sm font-semibold text-warn break-words">Check this: {r.check.join(", ")}</p> : null}
+                          <div className="flex min-w-0 flex-1 flex-col">
+                            <p className="line-clamp-2 text-[0.96875rem] leading-snug font-medium break-words">{r.title}</p>
+                            <p className="tabular truncate text-[0.78125rem] text-muted">{r.value}</p>
+                            {note ? <p className="truncate text-[0.78125rem] font-semibold text-warn">{note}</p> : null}
                             {r.checkWhy && r.checkWhy.length > 0 ? (
-                              <ul className="flex flex-col gap-0.5 text-sm text-warn break-words">
-                                {r.checkWhy.map((why) => <li key={why}>{why}</li>)}
+                              <ul className="flex flex-col text-[0.78125rem] text-warn">
+                                {r.checkWhy.map((why) => <li key={why} className="truncate">{why}</li>)}
                               </ul>
                             ) : null}
                             {r.reasons.length > 0 ? (
-                              <ul className="flex flex-col gap-0.5 text-sm break-words">
-                                {r.reasons.map((why) => <li key={why}>{why}</li>)}
+                              <ul className="flex flex-col text-[0.78125rem] text-muted">
+                                {r.reasons.map((why) => <li key={why} className="truncate">{why}</li>)}
                               </ul>
                             ) : null}
                           </div>
                         </Link>
                       </div>
                       {details[r.id] ? (
-                        <details className="rounded-control border border-border bg-surface-2 shadow-recessed">
-                          <summary className="flex min-h-11 cursor-pointer items-center px-3 text-sm font-semibold text-accent">More for this card</summary>
-                          <div className="flex flex-col gap-3 p-3 pt-0">{details[r.id]}</div>
+                        <details className="border-t border-border">
+                          <summary className="min-h-11 rounded-b-row px-3.5 text-[0.8125rem] font-semibold text-accent transition-colors hover:bg-surface-hover">More for this card</summary>
+                          <div className="flex flex-col gap-3 px-3 pb-3">{details[r.id]}</div>
                         </details>
                       ) : null}
                     </li>
-                  ))}
-                </ul>
-              </>
+                  );
+                })}
+              </ul>
             )}
-          </Card>
+          </section>
         );
       })}
 

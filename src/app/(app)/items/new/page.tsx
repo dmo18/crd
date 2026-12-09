@@ -20,7 +20,7 @@ export default async function NewItemPage({ searchParams }: { searchParams: Prom
     <div className="flex flex-col gap-4">
       <PageHeader title="Add by hand" subtitle="Fill in what you know. A player, a set or a description is enough. You can add more later." />
       <nav aria-label="What are you adding?" className="flex flex-col gap-2">
-        <p className="text-sm font-semibold">What are you adding?</p>
+        <p className="px-1 text-xs font-semibold tracking-[0.05em] text-muted uppercase">What are you adding?</p>
         <ul className="grid grid-cols-3 gap-2">
           {ITEM_KINDS.map((k) => (
             <li key={k}>

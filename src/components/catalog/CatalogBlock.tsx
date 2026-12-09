@@ -71,7 +71,7 @@ export function CatalogBlock({ item }: { item: Item }) {
               </a>
             ) : null}
             {differences.length > 0 ? (
-              <div className="flex flex-col gap-2 rounded-control border border-warn/30 bg-warn-soft p-3">
+              <div className="flex flex-col gap-2 rounded-control bg-warn-soft p-3">
                 <p className="text-sm font-semibold">Some details differ from the catalog:</p>
                 <ul className="flex flex-col gap-1 text-sm">
                   {differences.map((d) => (
@@ -113,7 +113,7 @@ export function CatalogBlock({ item }: { item: Item }) {
         )}
       </Card>
       {first ? (
-        <details className="rounded-card border border-border/70 bg-surface px-4 shadow-raised">
+        <details className="rounded-row bg-surface px-3.5 shadow-control">
           <summary className="min-h-11 cursor-pointer py-3 text-base font-semibold">What the reader first read</summary>
           <dl className="mb-3 grid grid-cols-2 gap-x-3 gap-y-1.5 rounded-control bg-surface-2 p-3 text-sm shadow-recessed">
             {FIRST_LABELS.map(([k, label]) => {

@@ -21,7 +21,7 @@ export function FilterSheet({ count, clearHref, children }: { count: number; cle
         className={`${SHEET_CLASS} open:flex`}
       >
         <div className={SHEET_HEAD_CLASS}>
-          <h2 id="filter-sheet-title" className="text-lg font-semibold tracking-tight">Filters{count > 0 ? ` (${count} on)` : ""}</h2>
+          <h2 id="filter-sheet-title" className="text-base font-semibold">Filters{count > 0 ? ` (${count} on)` : ""}</h2>
           <Button type="button" variant="ghost" onClick={() => ref.current?.close()}>Close</Button>
         </div>
         <div className="flex flex-col gap-4 overflow-y-auto px-4 py-4">{children}</div>

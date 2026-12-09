@@ -60,7 +60,7 @@ export function DeletedList({ rows, total, page, pageCount, prev, next }: {
               <input type="checkbox" aria-label={`Select ${r.title}`} checked={ticked.includes(r.id)}
                 onChange={() => setTicked(ticked.includes(r.id) ? ticked.filter((x) => x !== r.id) : [...ticked, r.id])} className="size-6 accent-accent" />
             </label>
-            <Link href={`/items/${r.id}`} className="flex min-h-11 min-w-0 flex-1 items-center gap-3 rounded-card border border-border/70 bg-surface p-3 shadow-control transition-[background-color,box-shadow] hover:bg-surface-hover active:bg-surface-2 active:shadow-recessed">
+            <Link href={`/items/${r.id}`} className="flex min-h-11 min-w-0 flex-1 items-center gap-3 rounded-row bg-surface p-2.5 shadow-control transition-[background-color,box-shadow] hover:bg-surface-hover active:bg-surface-2 active:shadow-recessed">
               {r.thumb ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img src={`/api/images/${r.thumb}`} alt={`Photo of ${r.title}`} className="size-16 shrink-0 rounded-thumb bg-surface-2 object-contain shadow-recessed" />
@@ -100,8 +100,8 @@ export function DeletedList({ rows, total, page, pageCount, prev, next }: {
             </div>
           </div>
         ) : (
-          <div className="flex flex-col gap-3 rounded-control border border-danger/30 bg-danger-soft p-3">
-            <p role="alert" className="text-base font-bold text-danger">
+          <div className="flex flex-col gap-3 rounded-control bg-danger-soft p-3">
+            <p role="alert" className="text-[0.9375rem] font-semibold text-danger">
               {ask === "empty" ? `Remove all ${items(total)} in the bin for good?` : `Remove ${items(n)} for good?`}
             </p>
             <p className="text-sm">Their photos and value history are removed too. This cannot be undone and you cannot bring them back.</p>

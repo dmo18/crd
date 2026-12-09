@@ -38,8 +38,8 @@ export function ReadAgainButton({ scanId }: { scanId: number }) {
 
   if (!asking) {
     return (
-      <div className="flex flex-col gap-1">
-        <Button variant="secondary" onClick={() => setAsking(true)} aria-label={`Read scan ${scanId} again`}>Read again</Button>
+      <div className="flex flex-col items-start gap-1">
+        <Button variant="secondary" className="px-4 text-[0.8125rem]" onClick={() => setAsking(true)} aria-label={`Read scan ${scanId} again`}>Read again</Button>
         {problem ? <p role="alert" className="text-sm text-danger">{problem}</p> : null}
       </div>
     );

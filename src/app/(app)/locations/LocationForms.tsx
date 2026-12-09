@@ -56,7 +56,7 @@ export function AddLocationForm() {
 export function EditLocationForm({ location }: { location: { id: number; name: string; kind: string | null; notes: string | null } }) {
   const [state, action, pending] = useActionState(renameLocationAction, INITIAL);
   return (
-    <form action={action} className="flex flex-col gap-3 pt-3">
+    <form action={action} className="flex flex-col gap-3">
       <input type="hidden" name="id" value={location.id} />
       <Fields idPrefix={`edit-${location.id}`} errors={state.errors} defaults={location} />
       {state.errors.form ? <div role="alert"><Notice tone="danger">{state.errors.form}</Notice></div> : null}
@@ -70,7 +70,7 @@ export function DeleteLocationButton({ id, name }: { id: number; name: string })
   const [confirming, setConfirming] = useState(false);
   if (!confirming) {
     return (
-      <Button type="button" variant="secondary" onClick={() => setConfirming(true)} aria-label={`Delete ${name}`}>
+      <Button type="button" variant="danger" onClick={() => setConfirming(true)} aria-label={`Delete ${name}`}>
         Delete
       </Button>
     );

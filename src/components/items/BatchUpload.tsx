@@ -70,15 +70,15 @@ export function BatchUpload({ hint, locationId }: { hint: string; locationId: st
   return (
     <div className="flex flex-col gap-4">
       <fieldset className="flex flex-col gap-2">
-        <legend className="pb-2 text-base font-semibold">How are the photos laid out?</legend>
+        <legend className="px-1 pb-2 text-xs font-semibold tracking-[0.05em] text-muted uppercase">How are the photos laid out?</legend>
         {LAYOUTS.map((l) => (
           <label key={l.value}
-            className={`${SEGMENT_CLASS} cursor-pointer items-start justify-start p-3 text-left has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-accent`}>
+            className={`${SEGMENT_CLASS} cursor-pointer items-start justify-start rounded-row px-3.5 py-2 text-left has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-accent`}>
             <input type="radio" name="batch-layout" value={l.value} checked={layout === l.value} onChange={() => setLayout(l.value)}
               disabled={preparing !== null} className="mt-1 size-5 shrink-0 accent-accent" />
             <span className="flex min-w-0 flex-col gap-0.5">
-              <span className="text-base font-semibold">{l.title}</span>
-              <span className="text-sm font-normal text-muted">{l.text}</span>
+              <span className="text-[0.96875rem] font-medium">{l.title}</span>
+              <span className="text-[0.78125rem] font-normal text-muted">{l.text}</span>
             </span>
           </label>
         ))}
@@ -113,7 +113,7 @@ export function BatchUpload({ hint, locationId }: { hint: string; locationId: st
             {plan.cards.map((card, i) => {
               const at = layout === "pairs" ? i * 2 : i;
               return (
-                <li key={at} className="flex flex-col gap-1 rounded-control border border-border/70 bg-surface p-2 shadow-control">
+                <li key={at} className="flex flex-col gap-1 rounded-control bg-surface p-2 shadow-control">
                   <span className="text-xs font-semibold">Card {i + 1}</span>
                   <div className="flex gap-1">
                     {/* Local previews of the picked photos; not server images. */}

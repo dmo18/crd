@@ -13,7 +13,7 @@ import { DeleteItemButton } from "@/components/items/DeleteItemButton";
 import { ItemBadges } from "@/components/items/ItemRow";
 import { ItemForm } from "@/components/items/ItemForm";
 import { BackButton, OutcomeForms } from "@/components/items/OutcomeForm";
-import { Button, Card, LinkButton, Notice, SectionTitle } from "@/components/ui";
+import { Button, Card, NavRow, Notice, SectionTitle } from "@/components/ui";
 import { getDb } from "@/db";
 import { images, items, locations, type Item } from "@/db/schema";
 import { requireOwner } from "@/lib/auth/guard";
@@ -71,7 +71,7 @@ export default async function ItemPage({ params }: { params: Promise<{ id: strin
     const left = daysLeft(item.deletedAt);
     return (
       <div className="flex flex-col gap-4">
-        <h1 className="text-[1.75rem] leading-tight font-bold tracking-tight text-balance break-words">{item.title}</h1>
+        <h1 className="text-[1.375rem] leading-tight font-bold tracking-[-0.02em] text-balance break-words">{item.title}</h1>
         <Card className="flex flex-col gap-3">
           <p className="font-semibold">This was deleted on <LocalTime ms={item.deletedAt.getTime()} />.</p>
           <p className="text-sm text-muted">
@@ -97,7 +97,7 @@ export default async function ItemPage({ params }: { params: Promise<{ id: strin
           // eslint-disable-next-line @next/next/no-img-element
           <img src={`/api/images/${thumb.thumbFile}`} alt={`Photo of ${item.title}`} className="mx-auto aspect-[3/4] max-h-72 rounded-card bg-surface-2 object-contain shadow-recessed" />
         ) : null}
-        <h1 className="text-[1.75rem] leading-tight font-bold tracking-tight text-balance break-words">{item.title}</h1>
+        <h1 className="text-[1.375rem] leading-tight font-bold tracking-[-0.02em] text-balance break-words">{item.title}</h1>
         <ItemBadges item={item} />
         <Card className="flex flex-col gap-3">
           <p className="font-semibold">{sold ? `This ${noun} was sold.` : `This ${noun} was removed from your collection.`}</p>
@@ -151,20 +151,20 @@ export default async function ItemPage({ params }: { params: Promise<{ id: strin
   return (
     <div className="flex flex-col gap-5">
       {photos.length > 0 ? (
-        <Card className="px-0">
-        <ul className="flex snap-x gap-3 overflow-x-auto px-4 pb-1">
+        <Card className="px-0 py-3">
+        <ul className="flex snap-x gap-3 overflow-x-auto px-3">
           {photos.map((p) => (
-            <li key={p.id} className="w-56 shrink-0 snap-start first:ml-auto last:mr-auto">
+            <li key={p.id} className="w-40 shrink-0 snap-start first:ml-auto last:mr-auto">
               <Link href={`/items/${item.id}/photo/${p.id}`} className="flex min-h-11 flex-col gap-1">
                 {/* Plain img: photos come from our own /api/images route. */}
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={`/api/images/${p.thumbFile}`} alt={`${ROLE_NAMES[p.role]} photo of ${item.title}`} className="aspect-[3/4] w-full rounded-card bg-surface-2 object-contain shadow-recessed" />
-                <span className="text-center text-sm text-muted">{ROLE_NAMES[p.role]} (tap to zoom, turn or trim)</span>
+                <img src={`/api/images/${p.thumbFile}`} alt={`${ROLE_NAMES[p.role]} photo of ${item.title}`} className="aspect-[3/4] w-full rounded-control bg-surface-2 object-contain shadow-recessed" />
+                <span className="text-center text-xs text-muted">{ROLE_NAMES[p.role]}, tap to zoom</span>
               </Link>
               {offerTrim(item, p) ? (
                 <p className="text-center text-xs text-muted">
-                  The app did not cut this photo to the card.{" "}
-                  <Link href={`/items/${item.id}/photo/${p.id}`} className="inline-flex min-h-11 items-center text-sm font-semibold text-accent underline">
+                  Not cut to the card.{" "}
+                  <Link href={`/items/${item.id}/photo/${p.id}`} className="inline-flex min-h-11 items-center text-xs font-semibold text-accent underline">
                     Trim the photo
                   </Link>
                 </p>
@@ -186,19 +186,17 @@ export default async function ItemPage({ params }: { params: Promise<{ id: strin
         </div>
       ) : null}
 
-      <header className="flex flex-col gap-2 px-1">
-        <h1 className="text-[1.75rem] leading-tight font-bold tracking-tight text-balance break-words">{item.title}</h1>
+      <header className="flex flex-col gap-1.5 px-1">
+        <h1 className="text-[1.375rem] leading-tight font-bold tracking-[-0.02em] text-balance break-words">{item.title}</h1>
         <ItemBadges item={item} />
-        <p className="text-sm text-muted">
+        <p className="text-[0.8125rem] text-muted">
           {confidenceLabel(item.confidence)}
           {location ? ` · Stored in ${location.name}` : ""}
         </p>
-        {setKey && item.year != null ? (
-          <LinkButton href={`/sets/${setKey}`} variant="secondary" className="self-start text-left text-sm">
-            Set: {setLabel({ ...item, year: item.year })}. See the set
-          </LinkButton>
-        ) : null}
       </header>
+      {setKey && item.year != null ? (
+        <NavRow href={`/sets/${setKey}`} feature="sets" title="See the set" subtitle={setLabel({ ...item, year: item.year })} label={`Set: ${setLabel({ ...item, year: item.year })}. See the set`} />
+      ) : null}
 
       <DuplicateNotice itemId={item.id} title={item.title} quantity={item.quantity} db={db} />
 
@@ -216,14 +214,14 @@ export default async function ItemPage({ params }: { params: Promise<{ id: strin
         </Card>
       ) : null}
 
-      <Card className="flex flex-col gap-1">
-        <h2 className="text-sm font-semibold text-muted">Value</h2>
-        {waitingForVersion ? null : <p className="text-3xl font-bold tabular">{formatCents(value)}</p>}
+      <Card className="flex flex-col gap-0.5 p-4">
+        <h2 className="text-xs font-semibold text-muted">Value</h2>
+        {waitingForVersion ? null : <p className="tabular text-[1.875rem] leading-tight font-bold tracking-[-0.02em]">{formatCents(value)}</p>}
         {waitingForVersion ? <p className="text-sm font-semibold">{CHOOSE_VERSION_LINE}</p> : null}
         {value == null && !waitingForVersion ? <p className="text-sm">Use Find the value below.</p> : null}
-        {value != null && !estimateHidden && !ownersValue && hasRange ? <p className="text-sm">Range: {formatCents(item.estLowCents)} to {formatCents(item.estHighCents)}</p> : null}
-        {source && !waitingForVersion ? <p className="text-sm text-muted">Source: {valueSourceLabel(item.manualValueCents, item.valueSource)}</p> : null}
-        {item.valueBasis && !estimateHidden && !ownersValue ? <p className="text-sm">{item.valueBasis}</p> : null}
+        {value != null && !estimateHidden && !ownersValue && hasRange ? <p className="tabular text-[0.8125rem]">Range: {formatCents(item.estLowCents)} to {formatCents(item.estHighCents)}</p> : null}
+        {source && !waitingForVersion ? <p className="text-[0.8125rem] text-muted">Source: {valueSourceLabel(item.manualValueCents, item.valueSource)}</p> : null}
+        {item.valueBasis && !estimateHidden && !ownersValue ? <p className="text-[0.8125rem]">{item.valueBasis}</p> : null}
         <p className="pt-1 text-xs text-muted">Estimates are a guide, not an appraisal.</p>
         {mode === "free" ? null : <ValueTools itemId={item.id} />}
       </Card>
@@ -231,26 +229,26 @@ export default async function ItemPage({ params }: { params: Promise<{ id: strin
       <GradingAdvice item={item} />
       <PriceLinks item={item} />
 
-      {item.kind === "sealed" ? <Notice tone="accent">Keep it sealed. Sealed product is usually worth more unopened.</Notice> : null}
+      {item.kind === "sealed" ? <Notice tone="neutral">Keep it sealed. Sealed product is usually worth more unopened.</Notice> : null}
 
       {notes.length > 0 ? (
-        <Card className="flex flex-col gap-3">
+        <section className="flex flex-col gap-2">
           <SectionTitle>What the reader noticed</SectionTitle>
-          <Card level="recessed" className="flex flex-col gap-3">
+          <Card className="flex flex-col gap-2.5">
           {notes.map(([label, body]) => (
             <div key={label}>
-              <h3 className="text-sm font-semibold">{label}</h3>
-              <p className="text-sm text-muted">{body}</p>
+              <h3 className="text-[0.8125rem] font-semibold">{label}</h3>
+              <p className="text-[0.8125rem] text-muted">{body}</p>
             </div>
           ))}
           </Card>
-        </Card>
+        </section>
       ) : null}
 
       {item.kind !== "card" && pulls.length > 0 ? (
         <Card className="flex flex-col gap-2">
           <SectionTitle>{item.kind === "sealed" ? "Cards to look for" : "Worth pulling out and scanning"}</SectionTitle>
-          <ul className="list-disc pl-5 text-sm">
+          <ul className="list-disc pl-5 text-[0.8125rem]">
             {pulls.map((name, i) => <li key={`${i}-${name}`}>{name}</li>)}
           </ul>
         </Card>

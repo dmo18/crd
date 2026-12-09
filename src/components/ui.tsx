@@ -223,11 +223,11 @@ export function NavRow({ href, feature, title, subtitle, count, countLabel, deta
  * A row that opens in place: same raised pill as a NavRow, and its content
  * (a short form, a few facts) folds out below the title. Closed at first.
  */
-export function DisclosureRow({ feature, title, subtitle, children, className }: {
-  feature?: Feature; title: ReactNode; subtitle?: ReactNode; children: ReactNode; className?: string;
+export function DisclosureRow({ feature, title, subtitle, children, className, open }: {
+  feature?: Feature; title: ReactNode; subtitle?: ReactNode; children: ReactNode; className?: string; open?: boolean;
 }) {
   return (
-    <details className={cx("rounded-row bg-surface shadow-control", className)}>
+    <details open={open} className={cx("rounded-row bg-surface shadow-control", className)}>
       <summary className={cx("min-h-[3.25rem] gap-3 rounded-row px-3.5 py-2", TRANSITION, "hover:bg-surface-hover")}>
         {feature ? <IconTile feature={feature} /> : null}
         <RowText title={title} subtitle={subtitle} />

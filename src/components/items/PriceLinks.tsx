@@ -7,11 +7,11 @@ import { linkLabel, POPULATION_NOTE, priceLinks, type PriceLink } from "@/lib/li
 import { formatCents } from "@/lib/money";
 import { guidePrice } from "@/lib/valuation/guide";
 
-const LINK_CLASS = buttonClass("secondary", "h-full w-full text-sm");
+const LINK_CLASS = buttonClass("secondary", "h-full w-full px-2 text-[0.8125rem]");
 
 function LinkList({ links }: { links: PriceLink[] }) {
   return (
-    <ul className="grid grid-cols-1 gap-2 min-[380px]:grid-cols-2">
+    <ul className="grid grid-cols-2 gap-2">
       {links.map((link) => (
         <li key={link.label}>
           <a href={link.href} target="_blank" rel="noopener noreferrer" className={LINK_CLASS}>
@@ -49,8 +49,8 @@ export function PriceLinks({ item }: { item: Item }) {
 
       {links.sales.length > 0 ? (
         <section className="flex flex-col gap-2 rounded-control bg-surface-2 p-3 shadow-recessed" aria-label="Check real sales">
-          <h3 className="font-semibold">Check real sales</h3>
-          <p className="text-sm text-muted">These open other websites. Look for recent sold prices of the same card in similar condition.</p>
+          <h3 className="text-[0.875rem] font-semibold">Check real sales</h3>
+          <p className="text-sm text-muted">Opens other websites. Look for recent sold prices in similar condition.</p>
           <LinkList links={links.sales} />
           {needsWords ? <CopyText text={links.query} label="Copy the card name" /> : null}
         </section>
@@ -58,7 +58,7 @@ export function PriceLinks({ item }: { item: Item }) {
 
       {links.cert.length > 0 ? (
         <section className="flex flex-col gap-2 rounded-control bg-surface-2 p-3 shadow-recessed" aria-label="Certificate">
-          <h3 className="font-semibold">Check the certificate</h3>
+          <h3 className="text-[0.875rem] font-semibold">Check the certificate</h3>
           <LinkList links={links.cert} />
           {needsCert ? <CopyText text={item.certNumber!.trim()} label="Copy certificate number" /> : null}
         </section>
@@ -66,7 +66,7 @@ export function PriceLinks({ item }: { item: Item }) {
 
       {links.population.length > 0 ? (
         <section className="flex flex-col gap-2 rounded-control bg-surface-2 p-3 shadow-recessed" aria-label="Graded copies">
-          <h3 className="font-semibold">How many graded copies</h3>
+          <h3 className="text-[0.875rem] font-semibold">How many graded copies</h3>
           <LinkList links={links.population} />
           <p className="text-sm text-muted">{POPULATION_NOTE}.</p>
         </section>
