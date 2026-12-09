@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { LocalTime } from "@/components/activity/LocalTime";
-import { Button, LinkButton, Notice } from "@/components/ui";
+import { Button, Card, LinkButton, Notice } from "@/components/ui";
 import type { BatchReport } from "@/lib/scans/batch";
 
 /** The counts line, for example "40 cards: 30 read, 8 waiting, 2 failed". */
@@ -48,7 +48,7 @@ export function BatchReportCard({ report, skippedLine }: { report: BatchReport; 
   }
 
   return (
-    <section aria-label="Many photos upload" className="flex flex-col gap-2 rounded-2xl border border-border bg-surface p-3">
+    <Card aria-label="Many photos upload" role="region" className="flex flex-col gap-2 p-4">
       <h2 className="font-semibold">Many photos, sent <LocalTime ms={report.startedAt} /></h2>
       <p className="text-base font-semibold tabular" role="status">{batchCountsLine(report)}</p>
       {report.waiting > 0 ? <p className="text-sm text-muted">They are read one at a time, about half a minute each. This page updates by itself.</p> : null}
@@ -63,6 +63,6 @@ export function BatchReportCard({ report, skippedLine }: { report: BatchReport; 
         ) : null}
         {report.inReview > 0 ? <LinkButton href="/review" variant="secondary">Go to Review</LinkButton> : null}
       </div>
-    </section>
+    </Card>
   );
 }

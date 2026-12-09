@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { z } from "zod";
 import { LocalTime } from "@/components/activity/LocalTime";
-import { Badge, Card, EmptyState, LinkButton, PageHeader } from "@/components/ui";
+import { Badge, Card, EmptyState, LinkButton, PageHeader, SEGMENT_CLASS } from "@/components/ui";
 import { requireOwner } from "@/lib/auth/guard";
 import { describeAudit, outcomeLabel, outcomeTone } from "@/lib/audit/labels";
 import { AUDIT_FILTERS, listAudit, type AuditFilter } from "@/lib/audit/store";
@@ -40,10 +40,7 @@ export default async function ActivityPage({ searchParams }: { searchParams: Pro
             key={f}
             href={href(f)}
             aria-current={f === show ? "page" : undefined}
-            className={
-              "inline-flex min-h-11 items-center justify-center rounded-xl border px-3 text-base font-semibold " +
-              (f === show ? "border-accent bg-accent-soft text-accent" : "border-border bg-surface-2 text-text")
-            }
+            className={SEGMENT_CLASS}
           >
             {FILTER_LABELS[f]}
           </Link>

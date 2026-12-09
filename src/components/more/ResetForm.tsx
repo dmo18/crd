@@ -101,7 +101,7 @@ export function ResetForm({ now }: { now: Now }) {
 
       <Notice tone="accent">Never changed: your password and sign-in settings, the count of free daily calls, connection keys, alerts, and the built-in player table and price guide.</Notice>
 
-      <Card className="flex flex-col gap-3 border-danger">
+      <Card className="flex flex-col gap-3 border-danger/40">
         <h2 className="text-lg font-semibold text-danger">This can not be undone</h2>
         <label htmlFor="reset-word" className="font-semibold">Type the word RESET to go on</label>
         <input id="reset-word" value={phrase} onChange={(e) => setPhrase(e.target.value)} autoComplete="off" autoCapitalize="characters" spellCheck={false} maxLength={40} className={INPUT_CLASS} />

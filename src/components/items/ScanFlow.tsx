@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { PhotoPicker } from "@/components/capture/PhotoPicker";
 import { shrinkPhoto } from "@/components/capture/shrink";
 import { MANY_CARDS_EDGE, PHOTO_EDGE } from "@/lib/images/edges";
-import { Badge, Button, Card, INPUT_CLASS, LinkButton, Notice } from "@/components/ui";
+import { Badge, Button, buttonClass, Card, INPUT_CLASS, LinkButton, Notice, SectionTitle, SEGMENT_CLASS } from "@/components/ui";
 import type { ScanMode } from "@/db/schema";
 import {
   entryState, hasUnsaved, KEEP_OPEN_MESSAGE, SIGNED_OUT_MESSAGE, listFull, liveText, retryKind, summary, summaryText, waitingText, type QueueEntry,
@@ -18,7 +18,7 @@ type Choice = ScanMode | "rapid" | "batch";
 export type LocationOption = { id: number; name: string };
 
 const LOCATION_KEY = "crd.scan.location";
-const BUTTON_LABEL = "inline-flex min-h-11 w-full cursor-pointer items-center justify-center rounded-xl px-4 py-3 text-base font-semibold has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent";
+const BUTTON_LABEL = "w-full cursor-pointer py-3 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent has-[input:disabled]:pointer-events-none has-[input:disabled]:border-transparent has-[input:disabled]:bg-surface-2 has-[input:disabled]:text-muted has-[input:disabled]:shadow-none";
 
 const MODES: { value: Choice; title: string; text: string }[] = [
   { value: "single", title: "One card", text: "Front photo, and a back photo if you have one. The back makes it more accurate." },
@@ -127,7 +127,7 @@ export function ScanFlow({ rules, locations = [] }: { rules: Rules; locations?: 
           {MODES.map((m) => (
             <label
               key={m.value}
-              className="flex min-h-11 cursor-pointer items-start gap-3 rounded-2xl border border-border bg-surface p-4 has-[:checked]:border-accent has-[:checked]:bg-accent-soft has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-accent"
+              className={`${SEGMENT_CLASS} cursor-pointer items-start justify-start p-4 text-left has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-accent`}
             >
               <input
                 type="radio"
@@ -138,8 +138,8 @@ export function ScanFlow({ rules, locations = [] }: { rules: Rules; locations?: 
                 className="mt-1 size-5 shrink-0 accent-accent"
               />
               <span className="flex min-w-0 flex-col gap-0.5">
-                <span className="font-semibold">{m.title}</span>
-                <span className="text-sm text-muted">{m.text}</span>
+                <span className="text-base font-semibold">{m.title}</span>
+                <span className="text-sm font-normal text-muted">{m.text}</span>
               </span>
             </label>
           ))}
@@ -163,7 +163,7 @@ export function ScanFlow({ rules, locations = [] }: { rules: Rules; locations?: 
         ) : null}
 
         {rapid || batch ? null : single ? (
-          <div className="flex flex-col gap-5">
+          <div className="flex flex-col gap-5 rounded-card bg-surface-2/60 p-3 shadow-recessed">
             <PhotoPicker label="Front" max={1} value={front} onChange={setFront} captureFirst />
             <PhotoPicker label="Back (optional)" max={1} value={back} onChange={setBack} />
           </div>
@@ -197,7 +197,7 @@ export function ScanFlow({ rules, locations = [] }: { rules: Rules; locations?: 
           <BatchUpload hint={hint} locationId={locationId} />
         ) : rapid ? (
           <div className="flex flex-col gap-3">
-            <label className={`${BUTTON_LABEL} bg-accent text-accent-text ${full ? "pointer-events-none opacity-50" : ""}`}>
+            <label className={buttonClass("primary", `${BUTTON_LABEL} ${full ? "pointer-events-none border-transparent bg-surface-2 text-muted shadow-none" : ""}`)}>
               <span>Take photo</span>
               <input
                 type="file"
@@ -212,7 +212,7 @@ export function ScanFlow({ rules, locations = [] }: { rules: Rules; locations?: 
                 }}
               />
             </label>
-            <label className={`${BUTTON_LABEL} border border-border bg-surface-2 text-text ${full ? "pointer-events-none opacity-50" : ""}`}>
+            <label className={buttonClass("secondary", `${BUTTON_LABEL} ${full ? "pointer-events-none bg-surface-2 text-muted shadow-none" : ""}`)}>
               <span>Choose photos</span>
               <input
                 type="file"
@@ -242,7 +242,7 @@ export function ScanFlow({ rules, locations = [] }: { rules: Rules; locations?: 
 
       {list.length > 0 ? (
         <section aria-labelledby="scan-entries" className="flex flex-col gap-3">
-          <h2 id="scan-entries" className="text-lg font-semibold">This visit</h2>
+          <SectionTitle id="scan-entries">This visit</SectionTitle>
           <p className="text-sm font-semibold">{summaryText(summary(state))}</p>
           <ul className="flex flex-col gap-3">
             {list.map(({ entry, n }) => (
@@ -290,16 +290,16 @@ function EntryRow({ entry, n, onRetry, onCheck }: { entry: QueueEntry; n: number
         thumb ? (
           // Photos come from our own /api/images route, already resized.
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={`/api/images/${thumb}`} alt="" className="size-16 shrink-0 rounded-lg bg-surface-2 object-contain" />
+          <img src={`/api/images/${thumb}`} alt="" className="size-16 shrink-0 rounded-thumb bg-surface-2 object-contain shadow-recessed" />
         ) : (
-          <div aria-hidden="true" className="size-16 shrink-0 rounded-lg bg-surface-2" />
+          <div aria-hidden="true" className="size-16 shrink-0 rounded-thumb bg-surface-2 shadow-recessed" />
         )
       ) : entry.previewUrl ? (
         // Local preview of the photo just taken; not a server image.
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={entry.previewUrl} alt={`Photo for scan ${n}`} className="size-16 shrink-0 rounded-lg bg-surface-2 object-cover" />
+        <img src={entry.previewUrl} alt={`Photo for scan ${n}`} className="size-16 shrink-0 rounded-thumb bg-surface-2 object-cover shadow-recessed" />
       ) : (
-        <div aria-hidden="true" className="size-16 shrink-0 rounded-lg bg-surface-2" />
+        <div aria-hidden="true" className="size-16 shrink-0 rounded-thumb bg-surface-2 shadow-recessed" />
       )}
       <div className="flex min-w-0 flex-1 flex-col gap-1.5">
         <p className="text-xs text-muted break-words">Scan {n}: {entry.name}</p>

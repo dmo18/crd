@@ -39,13 +39,13 @@ export function ValueChart({ snapshots }: { snapshots: Snapshot[] }) {
       <svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label={summary} className="block h-auto text-accent">
         {g.ticks.map((t) => (
           <g key={t.y}>
-            <line x1={g.plot.left} x2={g.plot.right} y1={t.y} y2={t.y} className="stroke-border" strokeWidth="1" />
+            <line x1={g.plot.left} x2={g.plot.right} y1={t.y} y2={t.y} className="stroke-border" strokeWidth="0.75" strokeOpacity="0.8" />
             <text x={g.plot.left - 6} y={t.y + 4} textAnchor="end" className="fill-muted" fontSize="10">
               {axisMoney(t.valueCents)}
             </text>
           </g>
         ))}
-        <path d={g.area} className="fill-current" fillOpacity="0.15" />
+        <path d={g.area} className="fill-current" fillOpacity="0.1" />
         <path d={g.line} className="fill-none stroke-current" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
         <circle cx={dot.x} cy={dot.y} r="4" className="fill-current" />
         <text x={labelX} y={Math.max(dot.y - 10, 10)} textAnchor={labelAnchor} className="fill-text" fontSize="11" fontWeight="600">

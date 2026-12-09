@@ -80,14 +80,15 @@ function ScanRow({ scan, photo, onChanged }: { scan: ScanView; photo: string | n
       {photo ? (
         // Photos come from our own /api/images route, already resized.
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={`/api/images/${photo}`} alt={`Photo for scan ${scan.id}`} className="size-16 shrink-0 rounded-lg bg-surface-2 object-contain" />
+        <img src={`/api/images/${photo}`} alt={`Photo for scan ${scan.id}`} className="size-16 shrink-0 rounded-thumb bg-surface-2 object-contain shadow-recessed" />
       ) : (
-        <div aria-hidden="true" className="size-16 shrink-0 rounded-lg bg-surface-2" />
+        <div aria-hidden="true" className="size-16 shrink-0 rounded-thumb bg-surface-2 shadow-recessed" />
       )}
       <div className="flex min-w-0 flex-1 flex-col gap-1.5">
         <p className="text-xs text-muted">Scan {scan.id}</p>
-        <p className={`text-sm font-semibold break-words ${scan.status === "failed" ? "text-danger" : ""}`}>
-          {scanStatusWords(scan)}
+        <p className="text-sm font-semibold break-words">
+          <Badge tone={scan.status === "failed" ? "danger" : scan.status === "done" ? "accent" : "neutral"}>{scan.status === "failed" ? "Did not work" : scanStatusWords(scan)}</Badge>
+          {scan.status === "failed" && scan.error ? <span className="block pt-1 text-danger">{scan.error}</span> : null}
         </p>
         {wait ? <p className="text-sm text-muted">{wait}</p> : null}
         {scan.status === "done" && scan.items.length === 0 && scan.inBin === 0 ? <p className="text-sm text-muted">No card found.</p> : null}
