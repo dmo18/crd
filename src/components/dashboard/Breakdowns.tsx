@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Card } from "@/components/ui";
+import { Card, ROW_CLASS, SectionTitle } from "@/components/ui";
 import type { BreakdownBy, GroupStat } from "@/lib/items/stats";
 import type { SetStat } from "@/lib/sets/view";
 import { SPORT_LABELS } from "@/lib/items/labels";
@@ -7,7 +7,7 @@ import { formatCents } from "@/lib/money";
 import type { Sport } from "@/db/schema";
 
 const plural = (n: number, one: string, many: string) => `${n.toLocaleString("en-US")} ${n === 1 ? one : many}`;
-const rowClass = "flex min-h-11 items-center justify-between gap-3 rounded-xl bg-surface-2 px-3 py-2";
+const rowClass = `${ROW_CLASS} justify-between`;
 
 /** Where a row leads: the Inventory list filtered that way. */
 export function breakdownHref(by: BreakdownBy, label: string): string {
@@ -16,8 +16,8 @@ export function breakdownHref(by: BreakdownBy, label: string): string {
 
 function Section({ title, hint, children }: { title: string; hint?: string; children: React.ReactNode }) {
   return (
-    <details className="rounded-2xl border border-border bg-surface">
-      <summary className="flex min-h-11 cursor-pointer items-center justify-between gap-2 px-4 font-semibold">
+    <details className="rounded-control border border-border bg-surface-2/60 open:bg-surface-2/40">
+      <summary className="flex min-h-11 cursor-pointer items-center justify-between gap-2 px-3 font-semibold">
         <span>{title}</span>
         {hint ? <span className="text-sm font-normal text-muted">{hint}</span> : null}
       </summary>
@@ -69,7 +69,7 @@ export function Breakdowns({ sports, players, teams, sets, graded, raw, noPrice,
 }) {
   return (
     <Card className="flex flex-col gap-2">
-      <h2 className="pb-1 text-lg font-semibold">Break it down</h2>
+      <SectionTitle>Break it down</SectionTitle>
       <Section title="By sport"><Rows by="sport" rows={sports} /></Section>
       <Section title="By player" hint="Top 10"><Rows by="player" rows={players} /></Section>
       <Section title="By team" hint="Top 10"><Rows by="team" rows={teams} /></Section>

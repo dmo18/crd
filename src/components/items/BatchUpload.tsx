@@ -2,12 +2,12 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { shrinkPhoto } from "@/components/capture/shrink";
-import { Button, LinkButton, Notice } from "@/components/ui";
+import { Button, buttonClass, Card, LinkButton, Notice, SEGMENT_CLASS } from "@/components/ui";
 import { MAX_BATCH_PHOTOS } from "@/lib/scans/batch-limits";
 import { batchProgress, batchRoom, PAIRING_LINE, planBatch, progressLine, unsentKeys, type BatchLayout } from "./batch-plan";
 import { useScanQueue } from "./ScanQueueProvider";
 
-const BUTTON_LABEL = "inline-flex min-h-11 w-full cursor-pointer items-center justify-center rounded-xl px-4 py-3 text-base font-semibold has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent";
+const BUTTON_LABEL = "w-full cursor-pointer py-3 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent has-[input:disabled]:pointer-events-none has-[input:disabled]:bg-surface-2 has-[input:disabled]:text-muted has-[input:disabled]:shadow-none";
 
 const LAYOUTS: { value: BatchLayout; title: string; text: string }[] = [
   { value: "fronts", title: "Fronts only", text: "Each photo is one card." },
@@ -73,18 +73,18 @@ export function BatchUpload({ hint, locationId }: { hint: string; locationId: st
         <legend className="pb-2 text-base font-semibold">How are the photos laid out?</legend>
         {LAYOUTS.map((l) => (
           <label key={l.value}
-            className="flex min-h-11 cursor-pointer items-start gap-3 rounded-2xl border border-border bg-surface p-3 has-[:checked]:border-accent has-[:checked]:bg-accent-soft has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-accent">
+            className={`${SEGMENT_CLASS} cursor-pointer items-start justify-start p-3 text-left has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-accent`}>
             <input type="radio" name="batch-layout" value={l.value} checked={layout === l.value} onChange={() => setLayout(l.value)}
               disabled={preparing !== null} className="mt-1 size-5 shrink-0 accent-accent" />
             <span className="flex min-w-0 flex-col gap-0.5">
-              <span className="font-semibold">{l.title}</span>
-              <span className="text-sm text-muted">{l.text}</span>
+              <span className="text-base font-semibold">{l.title}</span>
+              <span className="text-sm font-normal text-muted">{l.text}</span>
             </span>
           </label>
         ))}
       </fieldset>
 
-      <label className={`${BUTTON_LABEL} border border-border bg-surface-2 text-text ${preparing ? "pointer-events-none opacity-50" : ""}`}>
+      <label className={buttonClass("secondary", BUTTON_LABEL)}>
         <span>{files.length > 0 ? "Pick other photos" : `Choose photos (up to ${MAX_BATCH_PHOTOS})`}</span>
         <input
           type="file"
@@ -113,15 +113,15 @@ export function BatchUpload({ hint, locationId }: { hint: string; locationId: st
             {plan.cards.map((card, i) => {
               const at = layout === "pairs" ? i * 2 : i;
               return (
-                <li key={at} className="flex flex-col gap-1 rounded-xl border border-border bg-surface p-2">
+                <li key={at} className="flex flex-col gap-1 rounded-control border border-border/70 bg-surface p-2 shadow-control">
                   <span className="text-xs font-semibold">Card {i + 1}</span>
                   <div className="flex gap-1">
                     {/* Local previews of the picked photos; not server images. */}
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={previews[at]} alt={`Card ${i + 1} front`} loading="lazy" className="h-16 min-w-0 flex-1 rounded-md bg-surface-2 object-contain" />
+                    <img src={previews[at]} alt={`Card ${i + 1} front`} loading="lazy" className="h-16 min-w-0 flex-1 rounded-thumb bg-surface-2 object-contain shadow-recessed" />
                     {card.back ? (
                       // eslint-disable-next-line @next/next/no-img-element
-                      <img src={previews[at + 1]} alt={`Card ${i + 1} back`} loading="lazy" className="h-16 min-w-0 flex-1 rounded-md bg-surface-2 object-contain" />
+                      <img src={previews[at + 1]} alt={`Card ${i + 1} back`} loading="lazy" className="h-16 min-w-0 flex-1 rounded-thumb bg-surface-2 object-contain shadow-recessed" />
                     ) : null}
                   </div>
                 </li>
@@ -137,7 +137,7 @@ export function BatchUpload({ hint, locationId }: { hint: string; locationId: st
       {note ? <Notice tone="warn">{note}</Notice> : null}
 
       {progress.map((p) => (
-        <div key={p.batch} className="flex flex-col gap-2 rounded-2xl border border-border bg-surface p-3">
+        <Card key={p.batch} className="flex flex-col gap-2 p-3">
           <p className="font-semibold" role="status">{progressLine(p)}</p>
           {p.notSent > 0 ? (
             <>
@@ -148,7 +148,7 @@ export function BatchUpload({ hint, locationId }: { hint: string; locationId: st
             </>
           ) : null}
           {p.sent > 0 ? <LinkButton href="/scans" variant="secondary">See the report</LinkButton> : null}
-        </div>
+        </Card>
       ))}
     </div>
   );

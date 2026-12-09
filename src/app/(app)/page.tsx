@@ -3,7 +3,7 @@ import { ValueChart } from "@/components/dashboard/ValueChart";
 import { DecadeBars } from "@/components/dashboard/DecadeBars";
 import { Breakdowns } from "@/components/dashboard/Breakdowns";
 import { ItemRow } from "@/components/items/ItemRow";
-import { Card, EmptyState, LinkButton, Notice, PageHeader } from "@/components/ui";
+import { Card, EmptyState, LinkButton, Notice, PageHeader, ROW_CLASS, SectionTitle } from "@/components/ui";
 import { recognitionMode } from "@/lib/env";
 import { requireOwner } from "@/lib/auth/guard";
 import { BREAKDOWN_TOP, breakdownBy, decadeBreakdown, goneCount, gradedSplit, highlights, kindBreakdown, recentItems, topItems } from "@/lib/items/stats";
@@ -21,7 +21,6 @@ const KIND_ROWS = [
 ] as const;
 
 const plural = (n: number, one: string, many: string) => `${n.toLocaleString("en-US")} ${n === 1 ? one : many}`;
-const linkClass = "inline-flex min-h-11 items-center text-base font-semibold text-accent";
 
 export default async function Home() {
   await requireOwner();
@@ -35,7 +34,7 @@ export default async function Home() {
   if (totals.itemCount === 0) {
     return (
       <>
-        <PageHeader title="Card Vault" />
+        <PageHeader title="Your collection" />
         <EmptyState
           title="Start your collection"
           body="Take a photo of a card, a pack or a box and it will show up here."
@@ -64,20 +63,31 @@ export default async function Home() {
 
   return (
     <div className="flex flex-col gap-4">
-      <PageHeader title="Card Vault" />
+      <h1 className="pt-1 text-sm font-semibold tracking-wide text-muted uppercase">Your collection</h1>
 
-      <Card className="flex flex-col gap-2">
+      <Card className="flex flex-col gap-3 border-accent/20 bg-gradient-to-b from-accent-soft/60 to-surface p-5">
         <h2 className="text-sm font-semibold text-muted">Collection value</h2>
-        <p className="tabular text-4xl font-bold break-words">{formatCents(totals.totalValueCents)}</p>
+        <p className="tabular text-4xl leading-none font-bold tracking-tight break-words">{formatCents(totals.totalValueCents)}</p>
         <p className="text-sm text-muted">
           {plural(totals.itemCount, "item", "items")} · {plural(totals.unitCount, "card and product", "cards and products")}
         </p>
         {split.guideCents > 0 ? (
-          <p className="text-sm">
-            Your own values: <span className="tabular font-semibold">{formatCents(split.ownCents)}</span>
-            {" · "}Price guide (rough): <span className="tabular font-semibold">{formatCents(split.guideCents)}</span>
-            {split.otherCents > 0 ? <>{" · "}Other estimates: <span className="tabular font-semibold">{formatCents(split.otherCents)}</span></> : null}
-          </p>
+          <dl className={`grid gap-px overflow-hidden rounded-control bg-border/60 shadow-recessed ${split.otherCents > 0 ? "grid-cols-3" : "grid-cols-2"}`}>
+            <div className="bg-surface-2 p-2.5">
+              <dt className="text-xs text-muted">Your own values</dt>
+              <dd className="tabular text-sm font-semibold">{formatCents(split.ownCents)}</dd>
+            </div>
+            <div className="bg-surface-2 p-2.5">
+              <dt className="text-xs text-muted">Price guide (rough)</dt>
+              <dd className="tabular text-sm font-semibold">{formatCents(split.guideCents)}</dd>
+            </div>
+            {split.otherCents > 0 ? (
+              <div className="bg-surface-2 p-2.5">
+                <dt className="text-xs text-muted">Other estimates</dt>
+                <dd className="tabular text-sm font-semibold">{formatCents(split.otherCents)}</dd>
+              </div>
+            ) : null}
+          </dl>
         ) : null}
         {mode === "sample" ?<Notice tone="warn">These are sample cards for trying the app.</Notice> : null}
         {mode === "free" && hl.noValue > 0 ? (
@@ -97,29 +107,29 @@ export default async function Home() {
         </Notice>
       ) : null}
 
-      <Card className="flex flex-col gap-3">
-        <h2 className="text-lg font-semibold">Value over time</h2>
+      <Card className="flex flex-col gap-2">
+        <SectionTitle>Value over time</SectionTitle>
         <ValueChart snapshots={snapshots} />
       </Card>
 
-      <Card className="flex flex-col gap-1">
-        <h2 className="pb-2 text-lg font-semibold">What you have</h2>
-        {KIND_ROWS.map(({ kind, label }) => {
-          const k = kinds.find((x) => x.kind === kind);
-          return (
-            <Link
-              key={kind}
-              href={`/items?kind=${kind}`}
-              className="flex min-h-11 items-center justify-between gap-3 rounded-xl bg-surface-2 px-3 py-2"
-            >
-              <span className="min-w-0">
-                <span className="block font-semibold">{label}</span>
-                <span className="block text-sm text-muted">{plural(k?.units ?? 0, "unit", "units")}</span>
-              </span>
-              <span className="tabular font-semibold">{formatCents(k?.valueCents ?? 0)}</span>
-            </Link>
-          );
-        })}
+      <Card className="flex flex-col gap-2">
+        <SectionTitle>What you have</SectionTitle>
+        <ul className="grid grid-cols-1 gap-2 min-[400px]:grid-cols-3">
+          {KIND_ROWS.map(({ kind, label }) => {
+            const k = kinds.find((x) => x.kind === kind);
+            return (
+              <li key={kind}>
+                <Link href={`/items?kind=${kind}`} className={`${ROW_CLASS} h-full justify-between min-[400px]:flex-col min-[400px]:items-start min-[400px]:justify-start min-[400px]:gap-1`}>
+                  <span className="min-w-0">
+                    <span className="block font-semibold">{label}</span>
+                    <span className="block text-sm text-muted">{plural(k?.units ?? 0, "unit", "units")}</span>
+                  </span>
+                  <span className="tabular font-semibold">{formatCents(k?.valueCents ?? 0)}</span>
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
       </Card>
 
       <Breakdowns
@@ -129,8 +139,8 @@ export default async function Home() {
       />
 
       {tiles.length > 0 ? (
-        <Card className="flex flex-col gap-3">
-          <h2 className="text-lg font-semibold">Highlights</h2>
+        <Card className="flex flex-col gap-2">
+          <SectionTitle>Highlights</SectionTitle>
           <ul className="grid grid-cols-2 gap-2">
             {tiles.map((t) => {
               const inner = (
@@ -142,11 +152,11 @@ export default async function Home() {
               return (
                 <li key={t.label}>
                   {t.href ? (
-                    <Link href={t.href} className="flex min-h-11 flex-col justify-center rounded-xl bg-surface-2 p-3">
+                    <Link href={t.href} className="flex min-h-11 flex-col justify-center rounded-control bg-surface-2 p-3 shadow-recessed transition-colors hover:bg-surface-hover">
                       {inner}
                     </Link>
                   ) : (
-                    <div className="flex min-h-11 flex-col justify-center rounded-xl bg-surface-2 p-3">{inner}</div>
+                    <div className="flex min-h-11 flex-col justify-center rounded-control bg-surface-2 p-3 shadow-recessed">{inner}</div>
                   )}
                 </li>
               );
@@ -157,27 +167,25 @@ export default async function Home() {
 
       {top.length > 0 ? (
         <Card className="flex flex-col gap-3">
-          <h2 className="text-lg font-semibold">Most valuable</h2>
+          <SectionTitle action={<LinkButton href="/items?sort=value_desc" variant="ghost">See all by value</LinkButton>}>Most valuable</SectionTitle>
           <div className="flex flex-col gap-2">
             {top.map((item) => <ItemRow key={item.id} item={item} />)}
           </div>
-          <Link href="/items?sort=value_desc" className={linkClass}>See all by value</Link>
         </Card>
       ) : null}
 
       {showDecades ? (
         <Card className="flex flex-col gap-3">
-          <h2 className="text-lg font-semibold">By decade</h2>
+          <SectionTitle>By decade</SectionTitle>
           <DecadeBars decades={decades} />
         </Card>
       ) : null}
 
       <Card className="flex flex-col gap-3">
-        <h2 className="text-lg font-semibold">Recently added</h2>
+        <SectionTitle action={<LinkButton href="/items" variant="ghost">See everything</LinkButton>}>Recently added</SectionTitle>
         <div className="flex flex-col gap-2">
           {recent.map((item) => <ItemRow key={item.id} item={item} />)}
         </div>
-        <Link href="/items" className={linkClass}>See everything</Link>
       </Card>
     </div>
   );
