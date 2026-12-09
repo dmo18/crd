@@ -22,9 +22,9 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   return (
     <ScanQueueProvider>
       <AppHeader />
-      <main className="mx-auto w-full max-w-xl flex-1 px-4 pt-4 pb-28">
+      <main className="mx-auto w-full max-w-xl flex-1 px-4 pt-3 pb-28">
         {children}
-        <footer className="mt-10 border-t border-border/70 pt-4 text-center text-xs text-muted">
+        <footer className="mt-8 border-t border-border pt-3 text-center text-xs text-muted">
           <span className="font-semibold">Card Vault</span> <span aria-hidden="true">&middot;</span> <span className="tabular">{appVersion()}</span>
         </footer>
       </main>

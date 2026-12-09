@@ -9,7 +9,7 @@ const initial: ChangePasswordState = { error: null, done: false };
 export function ChangePasswordForm() {
   const [state, formAction, pending] = useActionState(changePassword, initial);
   return (
-    <form action={formAction} className="flex flex-col gap-4">
+    <form action={formAction} className="flex flex-col gap-3">
       <Field label="Current password" htmlFor="current-password">
         <input
           id="current-password" name="current" type="password" autoComplete="current-password" required
@@ -35,7 +35,7 @@ export function ChangePasswordForm() {
       ) : null}
       {state.done ? (
         <div role="status">
-          <Notice tone="accent">Password changed. Other phones and computers are now signed out.</Notice>
+          <Notice tone="success">Password changed. Other phones and computers are now signed out.</Notice>
         </div>
       ) : null}
       <Button type="submit" variant="secondary" disabled={pending}>

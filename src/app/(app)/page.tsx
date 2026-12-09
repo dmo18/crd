@@ -1,9 +1,8 @@
-import Link from "next/link";
 import { ValueChart } from "@/components/dashboard/ValueChart";
 import { DecadeBars } from "@/components/dashboard/DecadeBars";
 import { Breakdowns } from "@/components/dashboard/Breakdowns";
 import { ItemRow } from "@/components/items/ItemRow";
-import { Card, EmptyState, LinkButton, Notice, PageHeader, ROW_CLASS, SectionTitle } from "@/components/ui";
+import { Card, EmptyState, LinkButton, NavRow, Notice, PageHeader, RowGroup, SectionTitle, StatTile } from "@/components/ui";
 import { recognitionMode } from "@/lib/env";
 import { requireOwner } from "@/lib/auth/guard";
 import { BREAKDOWN_TOP, breakdownBy, decadeBreakdown, goneCount, gradedSplit, highlights, kindBreakdown, recentItems, topItems } from "@/lib/items/stats";
@@ -61,76 +60,63 @@ export default async function Home() {
     { label: "No value yet", count: hl.noValue, href: "/items?value=none" },
   ].filter((t) => t.count > 0);
 
-  return (
-    <div className="flex flex-col gap-4">
-      <h1 className="pt-1 text-sm font-semibold tracking-wide text-muted uppercase">Your collection</h1>
+  const units = plural(totals.unitCount, "card and product", "cards and products");
+  const stats = split.guideCents > 0
+    ? [
+        { label: "Your values", value: formatCents(split.ownCents) },
+        { label: "Price guide", value: formatCents(split.guideCents) },
+        split.otherCents > 0
+          ? { label: "Other", value: formatCents(split.otherCents) }
+          : { label: "Items", value: totals.itemCount.toLocaleString("en-US") },
+      ]
+    : [
+        { label: "Items", value: totals.itemCount.toLocaleString("en-US") },
+        { label: "Units", value: totals.unitCount.toLocaleString("en-US") },
+        { label: "Your values", value: formatCents(split.ownCents) },
+      ];
 
-      <Card className="flex flex-col gap-3 border-accent/20 bg-gradient-to-b from-accent-soft/60 to-surface p-5">
-        <h2 className="text-sm font-semibold text-muted">Collection value</h2>
-        <p className="tabular text-4xl leading-none font-bold tracking-tight break-words">{formatCents(totals.totalValueCents)}</p>
-        <p className="text-sm text-muted">
-          {plural(totals.itemCount, "item", "items")} · {plural(totals.unitCount, "card and product", "cards and products")}
+  return (
+    <div className="flex flex-col gap-5">
+      <PageHeader title="Your collection" />
+
+      <Card className="flex flex-col gap-1 p-4">
+        <h2 className="text-xs font-semibold text-muted">Collection value</h2>
+        <p className="tabular text-[1.875rem] leading-tight font-bold tracking-[-0.02em] break-words">{formatCents(totals.totalValueCents)}</p>
+        <p className="truncate text-[0.8125rem] text-muted">
+          {plural(totals.itemCount, "item", "items")} <span aria-hidden="true">&middot;</span> {units}
         </p>
-        {split.guideCents > 0 ? (
-          <dl className={`grid gap-px overflow-hidden rounded-control bg-border/60 shadow-recessed ${split.otherCents > 0 ? "grid-cols-3" : "grid-cols-2"}`}>
-            <div className="bg-surface-2 p-2.5">
-              <dt className="text-xs text-muted">Your own values</dt>
-              <dd className="tabular text-sm font-semibold">{formatCents(split.ownCents)}</dd>
-            </div>
-            <div className="bg-surface-2 p-2.5">
-              <dt className="text-xs text-muted">Price guide (rough)</dt>
-              <dd className="tabular text-sm font-semibold">{formatCents(split.guideCents)}</dd>
-            </div>
-            {split.otherCents > 0 ? (
-              <div className="bg-surface-2 p-2.5">
-                <dt className="text-xs text-muted">Other estimates</dt>
-                <dd className="tabular text-sm font-semibold">{formatCents(split.otherCents)}</dd>
-              </div>
-            ) : null}
-          </dl>
-        ) : null}
-        {mode === "sample" ?<Notice tone="warn">These are sample cards for trying the app.</Notice> : null}
-        {mode === "free" && hl.noValue > 0 ? (
-          <Notice tone="accent">
-            <Link href="/items?value=none&sort=newest" className="flex min-h-11 items-center font-semibold">
-              {plural(hl.noValue, "item needs", "items need")} a value. Tap to see them. Check Review for anything the reader was not sure of.
-            </Link>
-          </Notice>
-        ) : null}
+        <div className="mt-2.5 grid grid-cols-3 gap-2">
+          {stats.map((t) => <StatTile key={t.label} label={t.label} value={t.value} />)}
+        </div>
+        {mode === "sample" ? <div className="mt-2.5"><Notice tone="warn">These are sample cards for trying the app.</Notice></div> : null}
       </Card>
 
-      {hl.needsReview > 0 ? (
-        <Notice tone="accent">
-          <Link href="/review" className="flex min-h-11 items-center font-semibold">
-            {plural(hl.needsReview, "item needs", "items need")} a quick look
-          </Link>
-        </Notice>
+      {hl.needsReview > 0 || (mode === "free" && hl.noValue > 0) ? (
+        <RowGroup title="To do">
+          {hl.needsReview > 0 ? (
+            <NavRow href="/review" feature="review" title="Needs a quick look" subtitle="Things the reader was not sure of" count={hl.needsReview.toLocaleString("en-US")} countLabel={hl.needsReview === 1 ? "item" : "items"} />
+          ) : null}
+          {mode === "free" && hl.noValue > 0 ? (
+            <NavRow href="/items?value=none&sort=newest" feature="values" title="Needs a value" subtitle="Tap to see them" count={hl.noValue.toLocaleString("en-US")} countLabel={hl.noValue === 1 ? "item" : "items"} />
+          ) : null}
+        </RowGroup>
       ) : null}
 
-      <Card className="flex flex-col gap-2">
+      <section className="flex flex-col gap-2">
         <SectionTitle>Value over time</SectionTitle>
-        <ValueChart snapshots={snapshots} />
-      </Card>
+        <Card>
+          <ValueChart snapshots={snapshots} />
+        </Card>
+      </section>
 
-      <Card className="flex flex-col gap-2">
-        <SectionTitle>What you have</SectionTitle>
-        <ul className="grid grid-cols-1 gap-2 min-[400px]:grid-cols-3">
-          {KIND_ROWS.map(({ kind, label }) => {
-            const k = kinds.find((x) => x.kind === kind);
-            return (
-              <li key={kind}>
-                <Link href={`/items?kind=${kind}`} className={`${ROW_CLASS} h-full justify-between min-[400px]:flex-col min-[400px]:items-start min-[400px]:justify-start min-[400px]:gap-1`}>
-                  <span className="min-w-0">
-                    <span className="block font-semibold">{label}</span>
-                    <span className="block text-sm text-muted">{plural(k?.units ?? 0, "unit", "units")}</span>
-                  </span>
-                  <span className="tabular font-semibold">{formatCents(k?.valueCents ?? 0)}</span>
-                </Link>
-              </li>
-            );
-          })}
-        </ul>
-      </Card>
+      <RowGroup title="What you have">
+        {KIND_ROWS.map(({ kind, label }) => {
+          const k = kinds.find((x) => x.kind === kind);
+          return (
+            <NavRow key={kind} href={`/items?kind=${kind}`} title={label} subtitle={plural(k?.units ?? 0, "unit", "units")} detail={formatCents(k?.valueCents ?? 0)} />
+          );
+        })}
+      </RowGroup>
 
       <Breakdowns
         sports={breakdownBy("sport", 20)} players={breakdownBy("player", BREAKDOWN_TOP)}
@@ -139,54 +125,32 @@ export default async function Home() {
       />
 
       {tiles.length > 0 ? (
-        <Card className="flex flex-col gap-2">
+        <section className="flex flex-col gap-2">
           <SectionTitle>Highlights</SectionTitle>
-          <ul className="grid grid-cols-2 gap-2">
-            {tiles.map((t) => {
-              const inner = (
-                <>
-                  <span className="tabular block text-2xl font-bold">{t.count.toLocaleString("en-US")}</span>
-                  <span className="block text-sm text-muted">{t.label}</span>
-                </>
-              );
-              return (
-                <li key={t.label}>
-                  {t.href ? (
-                    <Link href={t.href} className="flex min-h-11 flex-col justify-center rounded-control bg-surface-2 p-3 shadow-recessed transition-colors hover:bg-surface-hover">
-                      {inner}
-                    </Link>
-                  ) : (
-                    <div className="flex min-h-11 flex-col justify-center rounded-control bg-surface-2 p-3 shadow-recessed">{inner}</div>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
-        </Card>
+          <Card className="grid grid-cols-2 gap-2 p-3">
+            {tiles.map((t) => <StatTile key={t.label} label={t.label} value={t.count.toLocaleString("en-US")} href={t.href ?? undefined} />)}
+          </Card>
+        </section>
       ) : null}
 
       {top.length > 0 ? (
-        <Card className="flex flex-col gap-3">
-          <SectionTitle action={<LinkButton href="/items?sort=value_desc" variant="ghost" className="-mr-2 px-2.5 text-sm">See all by value</LinkButton>}>Most valuable</SectionTitle>
-          <div className="flex flex-col gap-2">
-            {top.map((item) => <ItemRow key={item.id} item={item} />)}
-          </div>
-        </Card>
+        <RowGroup title="Most valuable" action={<LinkButton href="/items?sort=value_desc" variant="ghost" className="-mr-2 px-2.5 text-[0.8125rem]">See all by value</LinkButton>}>
+          {top.map((item) => <ItemRow key={item.id} item={item} />)}
+        </RowGroup>
       ) : null}
 
       {showDecades ? (
-        <Card className="flex flex-col gap-3">
+        <section className="flex flex-col gap-2">
           <SectionTitle>By decade</SectionTitle>
-          <DecadeBars decades={decades} />
-        </Card>
+          <Card>
+            <DecadeBars decades={decades} />
+          </Card>
+        </section>
       ) : null}
 
-      <Card className="flex flex-col gap-3">
-        <SectionTitle action={<LinkButton href="/items" variant="ghost" className="-mr-2 px-2.5 text-sm">See everything</LinkButton>}>Recently added</SectionTitle>
-        <div className="flex flex-col gap-2">
-          {recent.map((item) => <ItemRow key={item.id} item={item} />)}
-        </div>
-      </Card>
+      <RowGroup title="Recently added" action={<LinkButton href="/items" variant="ghost" className="-mr-2 px-2.5 text-[0.8125rem]">See everything</LinkButton>}>
+        {recent.map((item) => <ItemRow key={item.id} item={item} />)}
+      </RowGroup>
     </div>
   );
 }
