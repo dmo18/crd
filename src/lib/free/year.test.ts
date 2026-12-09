@@ -26,10 +26,10 @@ describe("year, brand, set, number, team and sport on the owner's recorded scans
     expect(p.certainty).toMatchObject({ year: "sure", brand: "sure", cardNumber: "sure", team: "sure" });
   });
 
-  it("live16 Jordan: 1993 Fleer from '93-94FLEER', the set Ultra only confirmed (UTRA); Chicago Bulls by the team finder (the stat table's club alone writes no team)", () => {
+  it("live16 Jordan: 1993 Fleer Ultra from '93-94FLEER' with 'UTRA' right under it; Chicago Bulls by the team finder (the stat table's club alone writes no team)", () => {
     const { front, back } = recordedLiveSingle("live16");
     const p = parseCardText(front, back);
-    expect(p).toMatchObject({ year: 1993, brand: "Fleer", setName: null, cardNumber: "30", team: "Chicago Bulls", sport: "basketball" });
+    expect(p).toMatchObject({ year: 1993, brand: "Fleer", setName: "Fleer Ultra", cardNumber: "30", team: "Chicago Bulls", sport: "basketball" });
     expect(p.certainty.year).toBe("sure");
   });
 
@@ -38,6 +38,19 @@ describe("year, brand, set, number, team and sport on the owner's recorded scans
     expect(parseCardText(m.front, m.back)).toMatchObject({ year: 1992, brand: "Donruss" });
     const b = recordedRealCard("mills");
     expect(parseCardText(b.front, b.back)).toMatchObject({ year: 1991, brand: "Impel" });
+  });
+});
+
+describe("a product logo read with a letter wrong (D13)", () => {
+  it("names the set only beside the same maker's logo read whole on the same side", () => {
+    // Beside the Fleer logo: Fleer Ultra.
+    expect(parseCardText(ocr([["93-94FLEER", 0.2, 0.6, 0.2, 0.03], ["UTRA", 0.23, 0.61, 0.2, 0.04]]), null)).toMatchObject({ brand: "Fleer", setName: "Fleer Ultra" });
+    // Alone: no maker and no set.
+    expect(parseCardText(ocr([["UTRA", 0.23, 0.61, 0.2, 0.04]]), null)).toMatchObject({ brand: null, setName: null });
+    // Far from the maker's logo: the set stays blank.
+    expect(parseCardText(ocr([["93-94FLEER", 0.05, 0.6, 0.2, 0.03], ["UTRA", 0.9, 0.61, 0.2, 0.04]]), null)).toMatchObject({ brand: "Fleer", setName: null });
+    // Beside another maker's logo: never that maker's set.
+    expect(parseCardText(ocr([["TOPPS", 0.2, 0.6, 0.2, 0.03], ["UTRA", 0.23, 0.61, 0.2, 0.04]]), null)).toMatchObject({ setName: null });
   });
 });
 
