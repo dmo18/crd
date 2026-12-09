@@ -6,7 +6,7 @@ import { z } from "zod";
 import { auditThisRequest } from "@/lib/audit/request";
 import { requireOwner } from "@/lib/auth/guard";
 import { errorKind, log } from "@/lib/log";
-import { purgeItems, restoreItems } from "./bin";
+import { purgeItems, purgeSelection, restoreItems } from "./bin";
 import { itemLabel } from "@/lib/audit/subjects";
 import { refreshGuideQuietly } from "@/lib/valuation/guide/apply";
 import {
@@ -139,16 +139,22 @@ export async function deleteForGoodAction(selection: unknown): Promise<{ removed
   await requireOwner();
   const sel = parseSelection(selection);
   if ("error" in sel) return sel;
-  let ids: number[] | Fail;
+  let removed: number | Fail;
   try {
-    ids = selectionIdsForPurge(sel);
+    // The list is worked out and deleted in one transaction.
+    removed = await purgeSelection((db) => {
+      const ids = selectionIdsForPurge(sel, db);
+      if ("error" in ids) return ids;
+      return ids.length === 0 ? { error: "Those items are not there any more. Nothing was changed." } : ids;
+    });
   } catch (err) {
     log.error("purge_select_failed", { error: errorKind(err) });
     return FAILED;
   }
-  if ("error" in ids) return ids;
-  if (ids.length === 0) return { error: "Those items are not there any more. Nothing was changed." };
-  return purge(ids, "deleted for good, ", true);
+  if (typeof removed !== "number") return removed;
+  if (removed > 0) await auditThisRequest("bulk_purge", "ok", `deleted for good, ${items(removed)}`);
+  revalidateAll();
+  return { removed };
 }
 
 /** The item page: removes one item for good, live or in the bin. */

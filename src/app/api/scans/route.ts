@@ -29,8 +29,10 @@ export async function POST(request: Request) {
   const denied = await guardApi(request);
   if (denied) return denied;
 
-  const declared = Number(request.headers.get("content-length") ?? 0);
-  if (declared > MAX_BODY_BYTES) return bad("Those photos are too large to send together.", 413);
+  const length = request.headers.get("content-length");
+  if (length === null) return bad("The photos could not be checked. Try again.", 411);
+  if (!/^\d{1,12}$/.test(length)) return bad("The photos could not be checked. Try again.", 400);
+  if (Number(length) > MAX_BODY_BYTES) return bad("Those photos are too large to send together.", 413);
 
   let form: FormData;
   try {

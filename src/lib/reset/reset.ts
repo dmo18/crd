@@ -11,7 +11,7 @@ import {
 } from "@/db/schema";
 import { recordAudit } from "@/lib/audit/store";
 import { env } from "@/lib/env";
-import { deleteStored } from "@/lib/images/store";
+import { deleteStored, uploadsDir } from "@/lib/images/store";
 import { errorKind, log } from "@/lib/log";
 
 /** The word the owner types to run a full reset. */
@@ -43,7 +43,7 @@ export type ResetResult =
   | { ok: true; counts: ResetCounts; options: ResetOptions; backupFile: string | null; warning: string | null }
   | { ok: false; error: string };
 
-export const DEFAULT_OPTIONS: ResetOptions = { readerPhotos: true, catalog: false, locations: false, backup: true };
+export const DEFAULT_OPTIONS: ResetOptions = { readerPhotos: false, catalog: false, locations: false, backup: true };
 
 export type ResetGroup = "always" | "catalog" | "locations" | "kept";
 export type ResetStep = { name: string; table: SQLiteTable; group: ResetGroup; restart: boolean };
@@ -123,6 +123,8 @@ export async function pruneBackups(dir: string, now: Date): Promise<number> {
     if (now.getTime() - at <= BACKUP_KEEP_DAYS * DAY_MS) continue;
     try {
       await fs.rm(path.join(dir, name), { force: true });
+      // The photos kept with this copy go with it.
+      await fs.rm(path.join(dir, `${name.slice(0, -3)}-photos`), { recursive: true, force: true });
       removed += 1;
     } catch {
       // Tried again at the next reset.
@@ -138,6 +140,30 @@ async function freeBackupName(dir: string, now: Date): Promise<string> {
     if (await fs.access(path.join(dir, name)).then(() => false, () => true)) return name;
   }
   throw new Error("no free name");
+}
+
+/**
+ * Keeps every photo file in uploads/ in the folder: a hard link (no extra
+ * space, and the data stays when the original name is deleted), or a plain
+ * copy when a link is not possible. Throws when a file cannot be kept.
+ */
+async function keepPhotos(from: string, to: string): Promise<void> {
+  let names: string[];
+  try {
+    names = await fs.readdir(from, { withFileTypes: true }).then((es) => es.filter((e) => e.isFile()).map((e) => e.name));
+  } catch {
+    return;
+  }
+  await fs.mkdir(to, { recursive: true, mode: 0o700 });
+  for (const name of names) {
+    const src = path.join(from, name);
+    const dst = path.join(to, name);
+    try {
+      await fs.link(src, dst);
+    } catch {
+      await fs.copyFile(src, dst);
+    }
+  }
 }
 
 async function clearFolderFiles(dir: string): Promise<number> {
@@ -185,6 +211,7 @@ export async function runReset(
   let backupFile: string | null = null;
   let oldBackupsRemoved = 0;
   let partial: string | null = null;
+  let photosPartial: string | null = null;
   try {
     await fs.mkdir(backupDir, { recursive: true, mode: 0o700 });
     if (options.backup) {
@@ -193,14 +220,19 @@ export async function runReset(
       // Created private (mode 600) before any data is written into it.
       await (await fs.open(partial, "wx", 0o600)).close();
       await client.backup(partial);
+      // Photos are kept too, so a restore has them. Done before anything is erased.
+      photosPartial = path.join(backupDir, `${name.slice(0, -3)}-photos`);
+      await keepPhotos(uploadsDir(), photosPartial);
       backupFile = name;
       partial = null;
+      photosPartial = null;
     }
     // Old copies go only after the new one worked.
     oldBackupsRemoved = await pruneBackups(backupDir, now);
   } catch (err) {
     log.error("reset_backup_failed", { error: errorKind(err) });
     if (partial) await fs.rm(partial, { force: true }).catch(() => undefined);
+    if (photosPartial) await fs.rm(photosPartial, { recursive: true, force: true }).catch(() => undefined);
     return { ok: false, error: "The safety copy could not be made, so nothing was erased." };
   }
 

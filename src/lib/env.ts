@@ -25,9 +25,7 @@ const schema = z.object({
   OWNER_PASSWORD_HASH_B64: z.string().min(1).optional(),
   /** One-time code that unlocks /setup while no password exists anywhere. */
   SETUP_CODE: z.string().min(16, "SETUP_CODE must be at least 16 characters").max(200).optional(),
-  ANTHROPIC_API_KEY: z.string().optional(),
-  ANTHROPIC_MODEL: z.string().optional(),
-  RECOGNITION_MODE: z.enum(["auto", "free", "sample", "anthropic"]).default("auto"),
+  RECOGNITION_MODE: z.enum(["auto", "free", "sample"]).default("auto"),
   /** Public address of the app, e.g. https://cards.example.com (no trailing slash). */
   // Hosting panels may hand over the address with a path or a trailing
   // slash; keep only the origin (scheme, host and port).
@@ -101,7 +99,7 @@ let cached: Env | undefined;
 export function env(): Env {
   if (cached) return cached;
   const raw = { ...process.env };
-  for (const name of ["SETTINGS_KEY", "ANTHROPIC_API_KEY", "ANTHROPIC_MODEL", "APP_ORIGIN", "TRUST_PROXY_HOPS", "CLIENT_IP_HEADER", "OWNER_PASSWORD_HASH_B64", "SETUP_CODE",
+  for (const name of ["SETTINGS_KEY", "APP_ORIGIN", "TRUST_PROXY_HOPS", "CLIENT_IP_HEADER", "OWNER_PASSWORD_HASH_B64", "SETUP_CODE",
     "ALERT_TELEGRAM_BOT_TOKEN", "ALERT_TELEGRAM_CHAT_ID", "ALERT_DISCORD_WEBHOOK_URL"]) {
     if (raw[name]?.trim() === "") delete raw[name];
   }
@@ -122,12 +120,11 @@ export function resetEnvCache() {
 
 /**
  * Which recognizer to use. The owner chose free reading with no keys, so
- * "auto" means free. Paid AI runs only when explicitly set to "anthropic".
+ * "auto" means free. No AI is used.
  */
-export function recognitionMode(): "free" | "sample" | "anthropic" {
+export function recognitionMode(): "free" | "sample" {
   const e = env();
   if (e.RECOGNITION_MODE === "sample") return "sample";
-  if (e.RECOGNITION_MODE === "anthropic") return "anthropic";
   return "free";
 }
 

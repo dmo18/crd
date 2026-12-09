@@ -187,11 +187,6 @@ export function deviceLock(deviceId: string, db: Db = getDb(), now: Date = new D
   return lockedBy(fails, MAX_FAILS_PER_DEVICE, DEVICE_WINDOW_MS, DEVICE_LOCK_MS, now) ? "device" : null;
 }
 
-/** True when this address, or everyone together, has failed too often recently. */
-export function isRateLimited(ip: string, db: Db = getDb(), now: Date = new Date()): boolean {
-  return currentLock(ip, db, now) !== null;
-}
-
 export function recordAttempt(
   ip: string, success: boolean, db: Db = getDb(), now: Date = new Date(), kind: AttemptKind = "login",
   deviceId: string | null = null,
@@ -255,9 +250,4 @@ export function succeedAttempt(id: number, db: Db = getDb()): void {
     if (same.length === 0) return;
     tx.delete(loginAttempts).where(and(eq(loginAttempts.success, false), ne(loginAttempts.id, id), or(...same))).run();
   }, { behavior: "immediate" });
-}
-
-/** Marks a booked attempt as a successful sign-in. */
-export function markAttemptSucceeded(id: number, db: Db = getDb()): void {
-  db.update(loginAttempts).set({ success: true }).where(eq(loginAttempts.id, id)).run();
 }

@@ -35,6 +35,7 @@ export async function POST(request: Request) {
 
   const declared = request.headers.get("content-length");
   if (declared === null) return bad("The file did not arrive. Try again.", 411);
+  if (!/^\d{1,12}$/.test(declared)) return bad("The file did not arrive. Try again.", 400);
   if (Number(declared) > MAX_BODY_BYTES) return bad(CSV_MESSAGES.tooBig, 413);
 
   let form: FormData;

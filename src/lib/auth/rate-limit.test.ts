@@ -1,8 +1,9 @@
+import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
 import { createDb, type Db } from "@/db";
 import { loginAttempts } from "@/db/schema";
 import {
-  beginAttempt, clientIp, currentLock, globalFailures, isRateLimited, markAttemptSucceeded, MAX_FAILS_GLOBAL,
+  beginAttempt, clientIp, currentLock, globalFailures, MAX_FAILS_GLOBAL,
   MAX_FAILS_PER_DEVICE, networkKey, pruneLoginAttempts, PRUNE_EVERY, recordAttempt, resetPruneCounter, succeedAttempt,
 } from "./rate-limit";
 
@@ -109,32 +110,32 @@ describe("short lock", () => {
   it("locks one address after 5 failures in 15 minutes, not others", () => {
     const db = createDb(":memory:");
     fail(db, "1.1.1.1", 4);
-    expect(isRateLimited("1.1.1.1", db, T0)).toBe(false);
+    expect(currentLock("1.1.1.1", db, T0) !== null).toBe(false);
     fail(db, "1.1.1.1", 1);
     expect(currentLock("1.1.1.1", db, T0)).toBe("short");
-    expect(isRateLimited("2.2.2.2", db, T0)).toBe(false);
+    expect(currentLock("2.2.2.2", db, T0) !== null).toBe(false);
   });
   it("lasts 15 minutes from the failure that caused it", () => {
     const db = createDb(":memory:");
     fail(db, "1.1.1.1", 4, T0);
     fail(db, "1.1.1.1", 1, at(14 * MIN));
     // A plain rolling window would have opened at 15 minutes.
-    expect(isRateLimited("1.1.1.1", db, at(28 * MIN))).toBe(true);
-    expect(isRateLimited("1.1.1.1", db, at(29 * MIN + 1000))).toBe(false);
+    expect(currentLock("1.1.1.1", db, at(28 * MIN)) !== null).toBe(true);
+    expect(currentLock("1.1.1.1", db, at(29 * MIN + 1000)) !== null).toBe(false);
   });
   it("does not lock when the 5 failures are spread over more than 15 minutes", () => {
     const db = createDb(":memory:");
     fail(db, "1.1.1.1", 4, T0);
     fail(db, "1.1.1.1", 1, at(16 * MIN));
-    expect(isRateLimited("1.1.1.1", db, at(16 * MIN))).toBe(false);
+    expect(currentLock("1.1.1.1", db, at(16 * MIN)) !== null).toBe(false);
   });
   it("does not count successes, and a success does not clear failures", () => {
     const db = createDb(":memory:");
     for (let i = 0; i < 5; i++) recordAttempt("1.1.1.1", true, db, T0);
-    expect(isRateLimited("1.1.1.1", db, T0)).toBe(false);
+    expect(currentLock("1.1.1.1", db, T0) !== null).toBe(false);
     fail(db, "1.1.1.1", 5);
     recordAttempt("1.1.1.1", true, db, T0);
-    expect(isRateLimited("1.1.1.1", db, T0)).toBe(true);
+    expect(currentLock("1.1.1.1", db, T0) !== null).toBe(true);
   });
 });
 
@@ -174,7 +175,7 @@ describe("global pause", () => {
   it("30 strangers no longer lock the owner out", () => {
     const db = createDb(":memory:");
     for (let i = 0; i < 30; i++) recordAttempt(`10.0.0.${i}`, false, db, T0);
-    expect(isRateLimited("9.9.9.9", db, T0)).toBe(false);
+    expect(currentLock("9.9.9.9", db, T0) !== null).toBe(false);
   });
 });
 
@@ -190,8 +191,8 @@ describe("beginAttempt", () => {
     expect(beginAttempt("1.1.1.1", db, T0)).toEqual({ ok: false, lock: "short" });
     // A success frees one slot only for that attempt.
     const first = results[0]!;
-    if (first.ok) markAttemptSucceeded(first.id, db);
-    expect(isRateLimited("1.1.1.1", db, T0)).toBe(false);
+    if (first.ok) db.update(loginAttempts).set({ success: true }).where(eq(loginAttempts.id, first.id)).run();
+    expect(currentLock("1.1.1.1", db, T0) !== null).toBe(false);
   });
 
   it("refused attempts are not booked", () => {

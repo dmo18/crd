@@ -5,7 +5,7 @@ collection from a phone. Owner is not a developer: plain language in all UI text
 
 ## Stack
 Next.js 16 (App Router, `src/`), React 19, TypeScript, Tailwind 4, SQLite
-(better-sqlite3 + Drizzle), iron-session, sharp, zod, Anthropic SDK, Vitest.
+(better-sqlite3 + Drizzle), iron-session, sharp, zod, Vitest.
 
 ## Commands
 - `npm run dev` start locally (needs `.env.local`, see `.env.example`)
@@ -23,8 +23,8 @@ Next.js 16 (App Router, `src/`), React 19, TypeScript, Tailwind 4, SQLite
 - Money is whole US cents in integers. Use `src/lib/money.ts`.
 - Card recognition goes through the `Recognizer` contract in
   `src/lib/recognition/types.ts`. Default is free, keyless reading in
-  `src/lib/free/` (owner rule: never require API keys). Paid AI stays off
-  unless `RECOGNITION_MODE=anthropic`. Tests use sample mode or fakes; tests
+  `src/lib/free/` (owner rule: never require API keys). Reading is free
+  and local only, no AI. Tests use sample mode or fakes; tests
   never touch the network.
 - Screens: phone first (360px wide), use `src/components/ui.tsx` and the color
   tokens in `globals.css` (no raw hex), 44px tap targets, labeled controls.

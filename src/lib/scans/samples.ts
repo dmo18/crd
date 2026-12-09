@@ -31,3 +31,19 @@ export async function keepReaderSamples(scanId: number, photos: { role: string; 
     // Samples are a convenience only.
   }
 }
+
+/** Removes the reader photo copies of scans that have no items left. Best effort. */
+export async function removeReaderSamples(scanIds: number[]): Promise<void> {
+  if (scanIds.length === 0) return;
+  try {
+    const dir = samplesDir();
+    const names = await fs.readdir(dir);
+    const ids = new Set(scanIds);
+    for (const n of names) {
+      const m = /^scan(\d+)-\d+-(front|back|source)\.jpg$/.exec(n);
+      if (m && ids.has(Number(m[1]))) await fs.rm(path.join(dir, n), { force: true });
+    }
+  } catch {
+    // Samples are a convenience only.
+  }
+}

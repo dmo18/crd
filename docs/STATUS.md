@@ -2,10 +2,10 @@
 
 Release 15.0 (2026-12-08): reading rebuild live. Measured: 0 wrong sure fields, 0 wrongly filed cards on every set; owner photos 96 right, 0 wrong, 30 blank (was 86/0/40). Open: pairing by elimination and card count note (D14), scans about 27 s per card.
 
-## Delete for good and full reset (2026-12-08, branch work/reset, not deployed)
+## Delete for good and full reset (live since release 14.4, 2026-12-08)
 - "Delete for good" on the item page, in Manage's selection bar and in Review's selection bar (two step sheet). It uses the bin's purge (`purgeItems(ids, db, true)`), so rows, photos, value history and undo entries go; live and binned items both work.
 - "Empty the bin now" in Recently deleted (it already existed as "Empty the bin"; renamed).
-- `/more/reset` ("Start over" on More): `src/lib/reset/reset.ts`. Safety copy in DATA_DIR/backups (kept 30 days), one transaction, files after commit, counters restarted, VACUUM, one "Everything was reset" activity entry. Never touches the password and sign-in tables, outside_usage, outside_state, connection keys, alert state.
+- `/more/reset` ("Start over" on More): `src/lib/reset/reset.ts`. Safety copy in DATA_DIR/backups (kept 30 days) with the photos hard-linked in a "-photos" folder beside it; reader photos are kept unless ticked, one transaction, files after commit, counters restarted, VACUUM, one "Everything was reset" activity entry. Never touches the password and sign-in tables, outside_usage, outside_state, connection keys, alert state.
 - Not run on real data. Tests use temporary databases and folders.
 
 ## Rollback of the filing guard (2026-12-08, task 3)
