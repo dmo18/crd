@@ -1,5 +1,11 @@
 # Status
 
+## 15.1: Fleer Ultra read from a misread logo, Read all again (2026-12-09, branch work/ultra, not deployed)
+- Card #30 (1993-94 Fleer Ultra Michael Jordan, owner scan 16) now reads Fleer, set Fleer Ultra, 1993, #30, Michael Jordan, Chicago Bulls. The reader sees the gold logo as "UTRA". A product logo read with a letter wrong now names its set when it sits right beside a logo of the same maker read whole on the same side (here "93-94FLEER" right over "UTRA"). Alone, far away, or beside another maker's logo it still names nothing (D13). Brand stays unsure: both signs are on the front.
+- Read again now also covers cards the reader filed by itself, as long as the owner never touched them (no confirm, no edit, no field typed). Cards the owner confirmed or changed are still never replaced.
+- Scan activity shows "Read all again" when more than one scan can be read again: it queues Read again for each, and each scan keeps its own Undo under Manage.
+- Recorded scan tests and all unit tests pass. The full bench (bench:all) needs the reader on the server and was not run here: run it before going live, it must stay at 0 wrong fields.
+
 ## Delete for good and full reset (2026-12-08, branch work/reset, not deployed)
 - "Delete for good" on the item page, in Manage's selection bar and in Review's selection bar (two step sheet). It uses the bin's purge (`purgeItems(ids, db, true)`), so rows, photos, value history and undo entries go; live and binned items both work.
 - "Empty the bin now" in Recently deleted (it already existed as "Empty the bin"; renamed).

@@ -6,7 +6,7 @@ import { Button } from "@/components/ui";
 import { SAVED_EVENT } from "./scan-store";
 
 /**
- * "Read again" for a scan whose cards all still wait in Review. Asks first,
+ * "Read again" for a scan whose cards are all still as the reader left them. Asks first,
  * because the waiting cards are replaced by a fresh reading. The old cards go
  * to Recently deleted and one Undo in Manage puts everything back.
  */
@@ -47,7 +47,7 @@ export function ReadAgainButton({ scanId }: { scanId: number }) {
   return (
     <div className="flex flex-col gap-2 rounded-xl bg-surface-2 p-3">
       <p className="text-sm">
-        Read this scan again with the latest reader? The cards waiting in Review for it are replaced by the new reading.
+        Read this scan again with the latest reader? Its cards are replaced by the new reading.
         Nothing you confirmed or changed is touched. Undo is under Manage.
       </p>
       <div className="flex flex-wrap gap-2">

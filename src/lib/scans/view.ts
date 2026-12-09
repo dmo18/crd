@@ -5,7 +5,7 @@ import { liveItem } from "@/lib/items/live";
 import { shownValue } from "@/lib/items/value-line";
 import { parseFirstSuggestion } from "@/lib/catalog/sources";
 import { FRONT_TWICE } from "@/lib/recognition/types";
-import { rereadNote, untouchedWaiting } from "./reread";
+import { rereadNote, untouchedByOwner } from "./reread";
 
 export type ItemSummary = {
   id: number;
@@ -47,7 +47,7 @@ export type ScanView = {
   /** The server's clock when this was read (ms), so the browser can time a scan without trusting its own clock. */
   serverTime: number;
   items: ItemSummary[];
-  /** "Read again" is offered: done, and every card still waits in Review, untouched. */
+  /** "Read again" is offered: done, and every card still as the reader left it. */
   canReread?: boolean;
   /** This scan is being read again right now (it stays "done" meanwhile). */
   rereading?: boolean;
@@ -117,7 +117,7 @@ function rereadState(scan: Scan, rows: Item[], order: number[]) {
   const rereading = scan.status === "done" && order.includes(scan.id);
   return {
     rereading,
-    canReread: scan.status === "done" && !rereading && rows.length > 0 && rows.every(untouchedWaiting),
+    canReread: scan.status === "done" && !rereading && rows.length > 0 && rows.every(untouchedByOwner),
     rereadNote: rereadNote(scan.id),
   };
 }

@@ -14,7 +14,8 @@ import { keepReaderSamples } from "./samples";
 import { refreshGuideQuietly } from "@/lib/valuation/guide/apply";
 
 /**
- * "Read again" (Task 11): a scan whose cards ALL still wait in Review, untouched,
+ * "Read again" (Task 11): a scan whose cards ALL are still as the reader left
+ * them (waiting in Review or filed by the reader itself, never touched by the owner),
  * is read once more from its stored photos with the current reader. The waiting
  * cards are replaced by the new reading; nothing is ever lost, because the old
  * cards go to Recently deleted and one entry in the Manage history (bulk_ops)
@@ -25,22 +26,23 @@ export const REREAD_NOT_FOUND = "Scan not found.";
 export const REREAD_BUSY = "This scan is waiting or being read right now. Try again when it is done.";
 export const REREAD_FAILED_SCAN = "This scan did not work the first time. Use Retry on it instead.";
 export const REREAD_NOTHING = "This scan has no cards to read again.";
-export const REREAD_TOUCHED = "Some cards of this scan are already confirmed or changed. Read again only works when every card of the scan still waits in Review, untouched.";
+export const REREAD_TOUCHED = "Some cards of this scan were already confirmed or changed by you. Read again only works when every card of the scan is still as the reader left it.";
 export const REREAD_PHOTOS_GONE = "The photos of this scan are gone, so it cannot be read again.";
 export const REREAD_NONE_FOUND = "The reader found no card this time, so the cards were left as they are.";
 export const REREAD_CHANGED = "A card of this scan was changed while it was read again, so nothing was replaced.";
 export const REREAD_UNDO_HELP = "Undo is under Manage.";
 
 /**
- * A waiting card the owner has not touched. What this uses, and nothing else:
- * - status is still needs_review and it is not in Recently deleted;
+ * A card the owner has not touched. What this uses, and nothing else:
+ * - status is still the reader's own: needs_review, or confirmed when the
+ *   reader filed it by itself; never sold or removed; not in Recently deleted;
  * - updatedAt is still its createdAt (every edit, confirm, catalog pick or
  *   merge by the owner writes updatedAt; the scan itself does not);
  * - every filled catalog field is still marked `reading` or `checklist` in
  *   fieldSources (a field with no mark, or marked `owner`, was typed by the owner).
  */
-export function untouchedWaiting(item: Item): boolean {
-  if (item.deletedAt != null || item.status !== "needs_review") return false;
+export function untouchedByOwner(item: Item): boolean {
+  if (item.deletedAt != null || (item.status !== "needs_review" && item.status !== "confirmed")) return false;
   if (item.updatedAt.getTime() !== item.createdAt.getTime()) return false;
   const marks = parseFieldSources(item.fieldSources);
   return CATALOG_FIELDS.every((f) => !isFilled(item[f]) || (marks?.[f] != null && marks[f] !== "owner"));
@@ -59,7 +61,7 @@ function plan(scanId: number, db: Db, checkQueue: boolean): Plan | Fail {
   // Every card of the scan that is not in Recently deleted, whatever its status: a sold or removed card counts as touched.
   const old = db.select().from(items).where(and(eq(items.scanId, scanId), notDeleted)).orderBy(asc(items.id)).all();
   if (old.length === 0) return { ok: false, status: 409, error: REREAD_NOTHING };
-  if (!old.every(untouchedWaiting)) return { ok: false, status: 409, error: REREAD_TOUCHED };
+  if (!old.every(untouchedByOwner)) return { ok: false, status: 409, error: REREAD_TOUCHED };
   // The scan's own photos: the uncut originals, which a one card scan hands to its card. A many cards scan's cut-outs (role crop or back) belong to their cards and are not read.
   const where = scan.mode === "multi"
     ? and(eq(images.scanId, scanId), eq(images.role, "source"), isNull(images.itemId))
@@ -143,7 +145,7 @@ export async function rereadScan(
     const result = db.transaction((tx): RereadOutcome => {
       // The cards must still be exactly as they were when the reading began.
       const nowOld = tx.select().from(items).where(and(eq(items.scanId, scanId), notDeleted)).orderBy(asc(items.id)).all();
-      const same = nowOld.length === old.length && nowOld.every((n, i) => n.id === old[i]!.id && n.updatedAt.getTime() === old[i]!.updatedAt.getTime() && untouchedWaiting(n));
+      const same = nowOld.length === old.length && nowOld.every((n, i) => n.id === old[i]!.id && n.updatedAt.getTime() === old[i]!.updatedAt.getTime() && untouchedByOwner(n));
       const scanNow = tx.select({ status: scans.status }).from(scans).where(eq(scans.id, scanId)).get();
       if (!same || scanNow?.status !== "done") return { ok: false, error: REREAD_CHANGED };
       const before = photoRows.map((r) => [r.id, r.itemId, r.role] as const);
@@ -185,4 +187,34 @@ export async function rereadScan(
     log.error("reread_failed", { scanId, error: errorKind(err) });
     return finish({ ok: false, error: "Something went wrong, so the cards were left as they are. Try again." });
   }
+}
+
+/**
+ * Every scan "Read again" is offered for right now: done, not in the queue,
+ * and every card still as the reader left it. Oldest first.
+ */
+export function rereadableScanIds(db: Db = getDb()): number[] {
+  const done = db.select({ id: scans.id }).from(scans).where(eq(scans.status, "done")).orderBy(asc(scans.id)).all();
+  return done.map((s) => s.id).filter((id) => canRereadScan(id, db));
+}
+
+export type RereadAllStart = { ok: true; started: number; skipped: number };
+
+/**
+ * "Read all again": the same as tapping Read again on each scan it is offered
+ * for, so every card still as the reader left it is read by the latest reader.
+ * Cards the owner confirmed or changed are never touched. Each scan is its own
+ * entry in the Manage history, with its own Undo. A scan whose photos are gone
+ * is skipped and counted.
+ */
+export async function startRereadAll(deps: { db?: Db; recognizer?: Recognizer; now?: () => Date; deadlineMs?: number } = {}): Promise<RereadAllStart> {
+  const db = deps.db ?? getDb();
+  let started = 0;
+  let skipped = 0;
+  for (const id of rereadableScanIds(db)) {
+    const r = await startReread(id, { ...deps, db });
+    if (r.ok) started += 1;
+    else skipped += 1;
+  }
+  return { ok: true, started, skipped };
 }
