@@ -11,7 +11,7 @@ import { createScan } from "./create";
 import { processScan } from "./process";
 import {
   canRereadScan, REREAD_BUSY, REREAD_CHANGED, REREAD_NONE_FOUND, REREAD_NOTHING, REREAD_PHOTOS_GONE, REREAD_TOUCHED,
-  rereadNote, rereadScan, startReread, untouchedWaiting,
+  rereadableScanIds, rereadNote, rereadScan, startReread, startRereadAll, untouchedByOwner,
 } from "./reread";
 import { getScanView } from "./view";
 
@@ -116,14 +116,18 @@ describe("Read again", () => {
     const calls = { n: 0 };
     const attempt = async () => (await startReread(scanId, { db, recognizer: fake([better], calls) }));
 
-    // Confirmed by the owner.
-    db.update(items).set({ status: "confirmed" }).where(eq(items.id, a!.id)).run();
+    // Confirmed by the owner (every confirm writes updatedAt).
+    db.update(items).set({ status: "confirmed", updatedAt: new Date(a!.createdAt.getTime() + 1000) }).where(eq(items.id, a!.id)).run();
+    expect(await attempt()).toMatchObject({ ok: false, status: 409, error: REREAD_TOUCHED });
+    db.update(items).set({ status: "needs_review", updatedAt: a!.createdAt }).where(eq(items.id, a!.id)).run();
+    // Sold or removed counts as touched.
+    db.update(items).set({ status: "sold" }).where(eq(items.id, a!.id)).run();
     expect(await attempt()).toMatchObject({ ok: false, status: 409, error: REREAD_TOUCHED });
     db.update(items).set({ status: "needs_review" }).where(eq(items.id, a!.id)).run();
 
     // Edited by the owner: a later updatedAt.
     db.update(items).set({ updatedAt: new Date(a!.createdAt.getTime() + 1000) }).where(eq(items.id, b!.id)).run();
-    expect(untouchedWaiting(db.select().from(items).where(eq(items.id, b!.id)).get()!)).toBe(false);
+    expect(untouchedByOwner(db.select().from(items).where(eq(items.id, b!.id)).get()!)).toBe(false);
     expect(await attempt()).toMatchObject({ ok: false, error: REREAD_TOUCHED });
     expect(getScanView(scanId, db)!.canReread).toBe(false);
     db.update(items).set({ updatedAt: b!.createdAt }).where(eq(items.id, b!.id)).run();
@@ -138,6 +142,30 @@ describe("Read again", () => {
     expect(calls.n).toBe(0);
     expect(db.select().from(bulkOps).all()).toHaveLength(0);
     expect(live(scanId).every((i) => i.deletedAt == null)).toBe(true);
+  });
+
+  it("a card the reader filed by itself, never touched by the owner, is read again", async () => {
+    const scanId = await firstScan([{ ...waiting, confidence: 0.95 }]);
+    const [old] = live(scanId);
+    expect(old).toMatchObject({ status: "confirmed" });
+    expect(untouchedByOwner(old!)).toBe(true);
+    expect(canRereadScan(scanId, db)).toBe(true);
+    const r = await rereadScan(scanId, { db, recognizer: fake([better]) });
+    expect(r).toMatchObject({ ok: true, replaced: 1, found: 1 });
+    expect(live(scanId).find((i) => i.deletedAt == null)).toMatchObject({ player: "Rafael Belliard", brand: "Donruss" });
+  });
+
+  it("Read all again queues every scan it is offered for, and only those", async () => {
+    const a = await firstScan();
+    const b = await firstScan([{ ...waiting, confidence: 0.95 }]);
+    const c = await firstScan();
+    const [touched] = live(c);
+    db.update(items).set({ updatedAt: new Date(touched!.createdAt.getTime() + 1000) }).where(eq(items.id, touched!.id)).run();
+    expect(rereadableScanIds(db)).toEqual([a, b]);
+    const { enqueueJob } = await import("./process");
+    vi.mocked(enqueueJob).mockClear();
+    expect(await startRereadAll({ db, recognizer: fake([better]) })).toEqual({ ok: true, started: 2, skipped: 0 });
+    expect(enqueueJob).toHaveBeenCalledTimes(2);
   });
 
   it("a card changed while the reader was working is not replaced", async () => {
@@ -243,5 +271,30 @@ describe("POST /api/scans/[id]/reread", () => {
     expect(res.status).toBe(202);
     expect(await res.json()).toEqual({ started: true });
     expect(enqueueJob).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("POST /api/scans/reread-all", () => {
+  const call = async () => {
+    const { POST } = await import("@/app/api/scans/reread-all/route");
+    return POST(new Request("http://localhost/api/scans/reread-all", { method: "POST" }));
+  };
+
+  it("needs the owner session", async () => {
+    signedIn.value = false;
+    expect((await call()).status).toBe(401);
+  });
+
+  it("answers how many scans were queued", async () => {
+    signedIn.value = true;
+    const { enqueueJob } = await import("./process");
+    vi.mocked(enqueueJob).mockClear();
+    expect(await (await call()).json()).toEqual({ started: 0, skipped: 0 });
+    await firstScan();
+    await firstScan();
+    const res = await call();
+    expect(res.status).toBe(202);
+    expect(await res.json()).toEqual({ started: 2, skipped: 0 });
+    expect(enqueueJob).toHaveBeenCalledTimes(2);
   });
 });

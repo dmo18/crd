@@ -1037,7 +1037,15 @@ function pickBrand(hits: BrandHit[], year: number | null): BrandPick | null {
   if (hits.some((h) => strong(h) && brandOf(h) !== null && !sameMaker(brandOf(h)!, chosen))) return null;
   const named = (h: BrandHit) => brandOf(h) === chosen || (h.def.key === "leafinc" && (chosen === "Donruss" || chosen === "Leaf"));
   const mine = hits.filter(named);
-  const sub = mine.find((h) => !h.confirmOnly && hitNames(h.def, year).set);
+  // A product logo read with a letter wrong ("UTRA" for ULTRA) names the set
+  // only beside a logo of the chosen maker read whole on the same side
+  // ("93-94FLEER" right over "UTRA" on a 1993-94 Fleer Ultra front): the maker
+  // is the other sign, the near miss only says which of its sets (D13).
+  const beside = (h: BrandHit) =>
+    mine.some((m) => !m.confirmOnly && m.logo && m.line !== h.line && m.line.side === h.line.side &&
+      Math.abs(m.line.box.y - h.line.box.y) <= 3 * Math.max(m.line.box.h, h.line.box.h, 0.01));
+  const sub = mine.find((h) => !h.confirmOnly && hitNames(h.def, year).set)
+    ?? mine.find((h) => h.confirmOnly && hitNames(h.def, year).set && beside(h));
   const sportDef = mine.find((h) => !h.confirmOnly && h.def.sport);
   const subSet = sub ? hitNames(sub.def, year).set : null;
   const observations: Observation[] = [];
