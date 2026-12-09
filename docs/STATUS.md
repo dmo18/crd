@@ -1,5 +1,7 @@
 # Status
 
+Release 16.0 (2026-12-09): redesign live (docs/DESIGN.md) plus cleanup from the full review. Check 1,972 tests pass, build passes, items 27 and scans 15 unchanged.
+
 Release 15.0 (2026-12-08): reading rebuild live. Measured: 0 wrong sure fields, 0 wrongly filed cards on every set; owner photos 96 right, 0 wrong, 30 blank (was 86/0/40). Open: pairing by elimination and card count note (D14), scans about 27 s per card.
 
 ## Delete for good and full reset (live since release 14.4, 2026-12-08)

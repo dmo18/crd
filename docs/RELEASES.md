@@ -26,6 +26,7 @@ numbers afterwards, in the order they went live.
 
 | Number | Tag | Commit | Commit date | What changed | Data backup before it |
 |---|---|---|---|---|---|
+| 16.0 | redesign-live | 0e1c553 | 2026-12-09 | Redesign: soft raised and sunk surfaces, new top bar and tab bar, clearer button states, richer home page, grouped More page, every screen restyled in light and dark. Cleanup: unused AI code removed, reset keeps photos and reader samples, safer uploads, password length check. | redesign-20261209T0242 |
 | 15.0 | reading-b-live | 6593fff | 2026-12-08 | Reading rebuild: finds every card in a photo, cuts and turns it straight, reads year, brand, number and team from several signs, names checked against a free player table, a card files only when all four key fields are sure, reasons shown in Review, Read again button. | reading-b-20261208T2103 |
 | 14.4 | reset-live | 0da75c0 | 2026-12-08 | Delete for good (one card or a selection), Empty the bin now, and a full reset page with a safety copy | delete-reset-20261208T1643 |
 | 14.3 | footer-live | 174c54a | 2026-12-08 | The footer and the sign in page show the release number | footer-20261208T1437 |
