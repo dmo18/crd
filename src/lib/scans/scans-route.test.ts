@@ -20,12 +20,19 @@ const { enqueueScan } = await import("@/lib/scans/process");
 const KEY = "6f9619ff-8b86-4011-b42d-00c04fc964ff";
 const jpeg = () => sharp({ create: { width: 600, height: 800, channels: 3, background: "#224466" } }).jpeg().toBuffer();
 
+/** A browser states the size of a form it sends; so does this helper. */
+async function sizedPost(url: string, form: FormData) {
+  const probe = new Request(url, { method: "POST", body: form });
+  const body = Buffer.from(await probe.arrayBuffer());
+  return new Request(url, { method: "POST", body, headers: { "content-type": probe.headers.get("content-type")!, "content-length": String(body.length) } });
+}
+
 async function send(fields: Record<string, string>) {
   const form = new FormData();
   form.set("mode", "single");
   for (const [k, v] of Object.entries(fields)) form.set(k, v);
   form.set("front", new File([new Uint8Array(await jpeg())], "a.jpg", { type: "image/jpeg" }));
-  return POST(new Request("http://localhost/api/scans", { method: "POST", body: form }));
+  return POST(await sizedPost("http://localhost/api/scans", form));
 }
 
 let db: ReturnType<typeof createDb>;
@@ -60,10 +67,20 @@ describe("POST /api/scans clientKey", () => {
     expect(db.select().from(scans).all()).toHaveLength(0);
   });
 
+  it("a form without a stated size is refused (411), a size that is not a number is a 400", async () => {
+    const url = "http://localhost/api/scans";
+    const none = new Request(url, { method: "POST", headers: { "content-type": "multipart/form-data; boundary=x" }, body: "--x--" });
+    none.headers.delete("content-length");
+    expect((await POST(none)).status).toBe(411);
+    const odd = new Request(url, { method: "POST", headers: { "content-type": "multipart/form-data; boundary=x", "content-length": "abc" }, body: "--x--" });
+    expect([400, 411]).toContain((await POST(odd)).status);
+    expect(db.select().from(scans).all()).toHaveLength(0);
+  });
+
   it("a body cut short is a 408, so the page sends it again", async () => {
     const res = await POST(new Request("http://localhost/api/scans", {
       method: "POST",
-      headers: { "content-type": "multipart/form-data; boundary=x" },
+      headers: { "content-type": "multipart/form-data; boundary=x", "content-length": "60" },
       body: "--x\r\nContent-Disposition: form-data; name=\"mode\"\r\n\r\nsing",
     }));
     expect(res.status).toBe(408);

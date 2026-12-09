@@ -15,6 +15,13 @@ const B2 = "7f9619ff-8b86-4011-b42d-00c04fc964ff";
 
 const jpeg = () => sharp({ create: { width: 600, height: 800, channels: 3, background: "#224466" } }).jpeg().toBuffer();
 
+/** A browser states the size of a form it sends; so does this helper. */
+async function sizedPost(url: string, form: FormData) {
+  const probe = new Request(url, { method: "POST", body: form });
+  const body = Buffer.from(await probe.arrayBuffer());
+  return new Request(url, { method: "POST", body, headers: { "content-type": probe.headers.get("content-type")!, "content-length": String(body.length) } });
+}
+
 function reader(result: RecognizedItemInput[] | Error, seen?: number[]): Recognizer {
   return {
     name: "fake-model",
@@ -170,7 +177,7 @@ describe("batch routes", () => {
     body.set("mode", "single");
     for (const [k, v] of Object.entries(form)) body.set(k, v);
     body.set("front", new File([new Uint8Array(await jpeg())], "a.jpg", { type: "image/jpeg" }));
-    return POST(new Request("http://localhost/api/scans", { method: "POST", body }));
+    return POST(await sizedPost("http://localhost/api/scans", body));
   }
 
   it("POST /api/scans keeps the upload id; a bad one is refused and saves nothing", async () => {
