@@ -59,12 +59,12 @@ export default async function ActivityPage({ searchParams }: { searchParams: Pro
           <Card className="p-0">
             <ul className="divide-y divide-border">
               {result.rows.map((row) => (
-                <li key={row.id} className="flex flex-col gap-1 px-4 py-3">
+                <li key={row.id} className="flex flex-col px-3.5 py-2.5">
                   <div className="flex items-start justify-between gap-3">
-                    <p className="min-w-0 text-base break-words">{describeAudit(row)}</p>
+                    <p className="min-w-0 text-[0.9375rem] font-medium break-words">{describeAudit(row)}</p>
                     {row.outcome !== "ok" ? <Badge tone={outcomeTone(row.outcome)}>{outcomeLabel(row.outcome)}</Badge> : null}
                   </div>
-                  <p className="text-sm text-muted"><LocalTime ms={row.at.getTime()} /></p>
+                  <p className="text-[0.78125rem] text-muted"><LocalTime ms={row.at.getTime()} /></p>
                 </li>
               ))}
             </ul>

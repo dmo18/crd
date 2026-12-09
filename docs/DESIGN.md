@@ -1,168 +1,186 @@
 # Card Vault design note
 
-The look, in plain words: a calm, cool grey page with soft white panels that
-sit slightly above it, controls that sink a little when pressed, and one deep
-green accent for the thing to do next. Apple's neatness, Fluent's clear
-navigation and states, the structure of a good business app (panels, rows,
-grids), and a light touch of soft raised and recessed surfaces. Never flat,
-never loud.
+The look, in plain words: soft pearl grey (light) or graphite (dark). The
+page and the cards are the same color; cards, rows and buttons rise out of
+it with a pair of soft shadows (light up and left, dark down and right),
+and wells, inputs and pressed controls sink in. One steel blue accent for
+the thing to do next. Each feature has its own small colored icon tile, as
+in Apple's Settings. Rows are small and tight: a title and one short line.
+
+Chosen by the owner on 2026-12-09 (mockup C with mockup A's colored icons),
+replacing the green 16.0 look. No green accent anywhere.
 
 All values live as tokens in `src/app/globals.css`. Screens use the Tailwind
-names (`bg-surface`, `text-muted`, `shadow-raised`, `rounded-card`) and the
-shared pieces in `src/components/ui.tsx`. No raw hex in screens.
+names (`bg-surface`, `text-muted`, `shadow-raised`, `rounded-row`) and the
+shared pieces in `src/components/ui.tsx` and `src/components/icons.tsx`.
+No raw hex outside `globals.css`.
 
 ## Palette
 
-Neutral base (cool graphite) with one accent (deep emerald) and three status
-tones. Light and dark both, following the phone's setting.
-
 | Token | Light | Dark | Use |
 | --- | --- | --- | --- |
-| `bg` | `#e9ecf0` | `#0b0d10` | the page |
-| `surface` | `#fcfdfe` | `#181c22` | cards, panels, controls at rest |
-| `surface-hover` | `#f3f5f8` | `#1f242b` | a control under the pointer |
-| `surface-2` | `#e3e7ec` | `#0f1216` | recessed wells, pressed controls |
-| `field` | `#f4f6f8` | `#0e1115` | text inputs and selects |
-| `border` | `#d2d8df` | `#2c333c` | hairlines (decoration only) |
-| `border-strong` | `#848e99` | `#68737f` | outline of inputs (needs 3:1) |
-| `text` | `#13171c` | `#e8ecf0` | body text |
-| `muted` | `#505964` | `#9ea8b3` | secondary text |
-| `accent` | `#0e6a49` | `#4cc48d` | the main action, selected things, links |
-| `accent-hover` / `accent-pressed` | `#0b5a3e` / `#094c34` | `#63d09f` / `#3aa877` | accent states |
-| `accent-text` | `#ffffff` | `#04170e` | text on accent |
-| `accent-soft` | `#dbeee4` | `#123323` | selected fill, good news |
-| `warn` / `warn-soft` | `#875200` / `#fbefd2` | `#f0c062` / `#332709` | needs a look |
-| `danger` / `danger-soft` | `#b02a1f` / `#fce8e6` | `#ff9b93` / `#3b1715` | delete, errors |
-| `gold` / `gold-soft` | `#765900` / `#f6edcb` | `#e9cf78` / `#322a0d` | rookie, key, grail |
-| `scrim` | 42% ink | 60% black | behind dialogs |
+| `bg`, `surface` | `#e8ebf0` | `#23272e` | the page, cards and rows (same color) |
+| `surface-hover` | `#eceff3` | `#282d35` | a control under the pointer |
+| `surface-2`, `field` | `#e3e7ec` | `#20242a` | recessed wells, stat tiles, inputs, pressed |
+| `border` | `#d6dbe3` | `#2e333b` | hairlines (decoration only) |
+| `border-strong` | `#737d8e` | `#6b7380` | outline of inputs (3:1) |
+| `text` | `#1f2633` | `#e6e9ef` | body text |
+| `muted` | `#5a6475` | `#9ba3b1` | secondary text, section labels |
+| `muted-2` | `#9aa3b2` | `#565e6b` | chevrons only, never text |
+| `accent` | `#3b5b86` | `#7fa2d4` | main action, current tab, links |
+| `accent-hover` / `accent-pressed` | `#34527a` / `#2c476c` | `#8fafdb` / `#6f93c6` | accent states |
+| `accent-text` | `#ffffff` | `#14202f` | text on an accent fill |
+| `accent-soft` | `#d7e0ec` | `#2f3a4b` | selected fill, count badges |
+| `accent-ink` | `#2c476c` | `#a9c4ea` | accent text on `accent-soft` |
+| `success` / `-soft` | `#2f6b4a` / `#dde8e1` | `#8cc7a2` / `#26342c` | status badges only ("Owned", "Done") |
+| `warn` / `-soft` | `#8a5a00` / `#f1e6cf` | `#e3bd73` / `#3a3224` | needs a look |
+| `danger` / `-soft` | `#a8352b` / `#f3dedb` | `#f0a097` / `#3e2a2a` | delete, errors |
+| `gold` / `-soft` | `#7a5d00` / `#efe6c8` | `#dcc57e` / `#37321f` | rookie, key, grail |
+| `bar` | 88% page | 90% page | top bar and tab bar, with blur |
 
-Steps go page, surface, hover; recessed wells are a step darker than the
-surface in both modes, so "sunk in" reads the same way in light and dark.
+Status colors are muted on purpose. Green is only the `success` status
+tone and the "add" icon tile, never an accent.
 
-### Measured contrast (WCAG 2 ratio; AA needs 4.5 for text, 3 for controls)
+### Icon tiles (`IconTile` in `src/components/icons.tsx`)
+
+A 30px square, 8px corners, white glyph. One fixed color per feature
+everywhere. Each was darkened from Apple's color until the white glyph has
+at least 3:1 (Apple's own orange `#ff9500` gives only 2.2).
+
+| Tile | Light | Dark | White glyph (light / dark) | Features |
+| --- | --- | --- | --- | --- |
+| orange | `#d06c00` | `#d67000` | 3.6 / 3.4 | locations, review |
+| indigo | `#5856d6` | `#5e5ce6` | 5.7 / 5.1 | sets, card |
+| green | `#2f9e4a` | `#30a14e` | 3.4 / 3.3 | add |
+| blue | `#0a6fd8` | `#0a7ae0` | 4.9 / 4.3 | search, manage, inventory |
+| red | `#e0392e` | `#e8433a` | 4.4 / 4.0 | recently deleted, reset |
+| teal | `#1a8ca3` | `#1c93ab` | 3.9 / 3.6 | export, import, photos |
+| gray | `#7b7f88` | `#80858e` | 4.0 / 3.7 | activity, sign out, connection check |
+| purple | `#a24fd0` | `#a855d6` | 4.6 / 4.3 | scans, connections, card reading |
+| slate | `#64788f` | `#6b7f99` | 4.5 / 4.1 | password, other devices, account |
+| pink | `#d9365a` | `#e0405f` | 4.5 / 4.1 | alerts, wanted |
+| yellow | `#a87a00` | `#a87a00` | 3.9 / 3.9 | values |
+
+### Measured contrast (WCAG 2; text needs 4.5, controls and icons 3)
 
 | Pair | Light | Dark |
 | --- | --- | --- |
-| text on bg / surface / surface-2 / field | 15.2 / 17.7 / 14.5 / 16.6 | 16.4 / 14.4 / 15.8 / 15.9 |
-| muted on bg / surface / surface-2 / field | 6.0 / 7.0 / 5.7 / 6.6 | 8.1 / 7.1 / 7.8 / 7.9 |
-| accent on surface / bg / surface-2 | 6.5 / 5.6 / 5.3 | 7.8 / 8.9 / 8.6 |
-| accent on accent-soft (selected) | 5.5 | 6.3 |
-| accent-text on accent / hover / pressed | 6.6 / 8.3 / 10.0 | 8.5 / 9.8 / 6.2 |
-| warn on warn-soft / surface | 5.7 / 6.4 | 8.7 / 10.1 |
-| danger on danger-soft / surface | 5.6 / 6.5 | 7.9 / 8.4 |
-| gold on gold-soft / surface | 5.6 / 6.5 | 9.3 / 11.1 |
-| border-strong on field / surface (input outline) | 3.1 / 3.3 | 3.9 / 3.5 |
-| focus ring (accent) on bg | 5.6 | 8.9 |
+| text on page / well | 12.7 / 12.2 | 12.3 / 12.8 |
+| muted on page / well / hover | 5.0 / 4.8 / 5.2 | 5.9 / 6.1 / 5.5 |
+| accent on page / well (links, current tab) | 5.8 / 5.6 | 5.7 / 6.0 |
+| accent-ink on accent-soft (selected, counts) | 7.1 | 6.4 |
+| accent-text on accent / hover / pressed | 6.9 / 8.0 / 9.4 | 6.3 / 7.3 / 5.2 |
+| success on success-soft | 5.0 | 6.7 |
+| warn on warn-soft | 4.8 | 7.1 |
+| danger on danger-soft / page | 5.1 / 5.5 | 6.5 / 7.3 |
+| gold on gold-soft | 5.0 | 7.5 |
+| border-strong on well / page (input outline) | 3.4 / 3.5 | 3.3 / 3.1 |
+| focus ring (accent) on page | 5.8 | 5.7 |
 
-Every text pair passes AA. Disabled controls use `muted` on `surface-2`
-(5.7 light, 7.8 dark): clearly "off" by losing color and shadow, yet still
-readable. Translucent bars are 85 to 95% opaque so text on them keeps these
-ratios.
+Every text pair passes AA. Disabled controls are flat (`surface-2`, no
+shadow) with `muted` text: 4.8 light, 6.1 dark. The bars are 88 to 90%
+opaque, so text on them keeps these ratios. `muted-2` (about 2:1) is only
+for chevrons next to rows that already say what they do.
 
 ## Elevation
 
-Three levels plus two floating ones. Each pairs soft shadows below (a tight
-contact shadow plus a wide, faint drop) with a lit top edge. In light mode,
-raised surfaces and controls also get a faint white glow toward the upper
-left, and wells get a light lip on their bottom edge: the understated
-"pillow and dent" of soft neumorphism. The page (`bg`) is a step darker than
-the panels so that glow and the drop both read. Strengthened on 2026-12-09
-after the first pass looked almost flat.
+| Utility | Light | Dark | Use |
+| --- | --- | --- | --- |
+| `shadow-raised` | -6 -6 14 white 85%, 6 6 16 grey 45% | -5 -5 12 white 3.5%, 6 6 14 black 45% | cards, hero |
+| `shadow-control` | -4 -4 10 white 80%, 4 4 10 grey 42% | same idea, weaker | rows, buttons, chips |
+| `shadow-accent` | 3 3 8 blue 35%, -2 -2 6 white 70% | 3 3 8 black 45% | primary button, Scan tab, logo |
+| `shadow-recessed` | inset 3 3 6 grey 45%, inset -3 -3 6 white 80% | inset 3 3 6 black 45%, inset -2 -2 5 white 4% | wells, inputs, stat tiles, pressed |
+| `shadow-float` | wide soft drop | wide black drop | dialogs, the scan pill |
+| `shadow-bar` | faint edge up | faint edge up | tab bar, selection bar |
 
-| Utility | Looks like | Use |
-| --- | --- | --- |
-| `shadow-raised` | lifted panel | `Card` (default), photo tiles |
-| `shadow-control` | slightly lifted | buttons, chips, segments, tappable rows |
-| `shadow-accent` | lifted, faint green glow | primary button, Scan tab, logo |
-| (none) | flat | `Card level="flat"`, groups inside a card |
-| `shadow-recessed` | pressed in | inputs, wells (`Card level="recessed"`), every pressed control |
-| `shadow-float` | floating above the page | dialogs and sheets, the scan pill |
-| `shadow-bar` | edge shadow upward | tab bar, selection bar |
-
-Dark mode uses deeper black shadows and a weaker white highlight. Never stack
+Cards and rows have no border: depth comes only from shadows. Never stack
 two shadows on one element, never use Tailwind's `shadow-lg` and friends.
 
 ## Radius
 
 | Utility | Size | Use |
 | --- | --- | --- |
-| `rounded-control` | 12px | buttons, inputs, segments, notices, rows |
-| `rounded-card` | 16px | cards and panels, item rows |
+| `rounded-card` | 18px | cards, hero, panels |
+| `rounded-row` | 14px | list rows, row-like options |
+| `rounded-control` | 10px | buttons, inputs, wells, stat tiles, notices |
+| `rounded-thumb` | 8px | icon tiles, photo thumbnails |
 | `rounded-sheet` | 20px | dialogs and sheets |
-| `rounded-thumb` | 10px | photo thumbnails |
-| `rounded-full` | pill | chips, badges, the scan pill |
+| `rounded-full` | pill | chips, badges, counts |
 
 ## Type
 
-System fonts only (no downloads): `-apple-system`, SF Pro, Segoe UI
-Variable, system-ui, Inter, Roboto. Numbers in lists and money use the
-`tabular` class so columns line up.
+System fonts only: `-apple-system`, BlinkMacSystemFont, SF Pro Text, Segoe
+UI Variable, Segoe UI, Inter, Roboto. Antialiased. Money and counts use
+the `tabular` class.
 
 | Role | Size / weight |
 | --- | --- |
-| Page title (`PageHeader`) | 28px bold, tight tracking |
-| Section title (`SectionTitle`, card `h2`) | 18px semibold |
-| Body, buttons, inputs | 16px regular; buttons semibold |
-| Labels, chips, secondary text | 14px semibold (labels) or regular |
-| Badges, hints, footer | 12px |
-| Big money figure (home) | 36px bold, tabular |
+| Page title (`PageHeader`) | 28px bold, -0.4px tracking |
+| Item title on its page | 22px bold |
+| Hero number (home value, item value) | 30px bold, tabular |
+| Section label (`SectionTitle`) | 12px semibold, uppercase, 0.6px tracking, muted |
+| Row title | 15.5px medium |
+| Row subtitle | 12.5px muted, ONE line with ellipsis |
+| Body, buttons | 15px; buttons semibold |
+| Field labels, notices | 13px |
+| Badges, hints | 11.5 to 12px |
+| Tab labels | 10.5px |
 
-Weights: 400 body, 500 tabs, 600 labels and buttons, 700 titles. No other weights.
+No oversized bold headings inside pages: groups are named by the small
+uppercase label above them. Long explanations live inside a row that folds
+open (`DisclosureRow`) or on the page the row opens, not in the row.
 
 ## Spacing
 
-Tailwind's 4px grid. Page side padding 16px. Inside a card 16px. Between
-cards and sections 16px (`gap-4`), between related controls 8 to 12px,
-between groups inside a form 24px. Every tap target is at least 44px tall.
+Page side padding 16px. Between groups 20px (`gap-5`), between rows 12px
+(`gap-3`), label to its rows 8px. Rows: at least 52px tall, padding 8px 14px,
+gap 12px between icon, text and chevron. Cards: 14px padding. Every tap
+target is at least 44px tall.
 
 ## Motion
 
-160ms with a soft ease out (`cubic-bezier(0.2, 0, 0, 1)`), set as Tailwind's
-default transition. Only color, border, shadow and a 1px press. Nothing
-bounces or slides in. With "reduce motion" on the phone, all transitions and
+160ms with a soft ease out, set as Tailwind's default transition. Only
+color, shadow and a 1px press. With "reduce motion" on, all transitions and
 animations are switched off in `globals.css`.
 
 ## Control states
 
-Every control has all six states, built into the shared classes:
-
 | State | Look |
 | --- | --- |
-| Rest | surface (or accent) with `shadow-control` (`shadow-accent`) |
-| Hover | one step lighter fill (`surface-hover` / `accent-hover`), border firms up |
-| Pressed | `surface-2` / `accent-pressed`, `shadow-recessed`, moves down 1px |
-| Selected | `accent-soft` fill, `accent` border and text, sits flat |
-| Focus (keyboard) | 2px accent ring with a 2px gap, from `globals.css` |
-| Disabled | `surface-2`, `muted` text, no shadow, no pointer |
+| Rest | raised (`shadow-control`), or accent fill with `shadow-accent` |
+| Hover | `surface-hover` / `accent-hover` |
+| Pressed | `surface-2` / `accent-pressed` with `shadow-recessed`, 1px down |
+| Selected | `accent-soft` fill, `accent-ink` text, recessed |
+| Focus (keyboard) | 2px accent ring, 2px gap |
+| Disabled | flat `surface-2`, `muted` text, no shadow |
 
-Selected is driven by the attribute screen readers already hear: the
-`selected:` variant matches `aria-pressed="true"`, `aria-current`,
-`aria-selected="true"`, `aria-checked="true"` or a label that holds a checked
-input. Do not write `on ? ... : ...` class strings for this any more.
+Selected follows `aria-pressed`, `aria-current`, `aria-selected`,
+`aria-checked` or a label holding a checked input (the `selected:` variant).
 
-## Shared pieces (`src/components/ui.tsx`)
+## Shared pieces
 
-- `Button`, `LinkButton`: `primary` (one per screen area), `secondary`,
-  `danger`, `ghost`. `buttonClass(variant)` for a label that must look like one.
-- `Card` with `level` raised (default), flat or recessed.
-- `PageHeader`, `SectionTitle`, `Badge`, `Notice`, `Field`, `EmptyState`.
-- `INPUT_CLASS` for inputs, selects and textareas.
-- `CHIP_CLASS` (pill filter), `SEGMENT_CLASS` (option in a row or grid,
-  also for a radio or checkbox label), `ROW_CLASS` (tappable row).
-- `SHEET_CLASS`, `SHEET_HEAD_CLASS`, `SHEET_FOOT_CLASS` for `<dialog>` sheets;
-  `SHEET_DANGER_CLASS` for a sheet that asks before something can not be undone.
-- `BackLink` for the link back to the page above (left chevron, ghost look),
-  placed above the page title.
-- `Card` and `buttonClass` take a padding, text size or `text-left` in
-  `className` in place of their default, so the two never fight in the CSS.
-- Every `<details>` gets the same chevron on the right of its `summary`
-  (from `globals.css`), turning when open; file inputs get a button-like
-  "Choose file".
-- `ACTION_BAR_CLASS` for the bar above the tab bar while things are selected.
+`src/components/ui.tsx`:
+- `Button`, `LinkButton` (`primary`, `secondary`, `danger`, `ghost`),
+  `buttonClass(variant)` for a label that must look like one.
+- `Card` (`raised`, `flat`, `recessed`), `PageHeader`, `SectionTitle` (the
+  uppercase label), `RowGroup` (label plus rows 12px apart).
+- `NavRow`: a raised row that opens a page: icon tile, title, one-line
+  subtitle, optional `detail` figure, optional `count` badge, chevron.
+- `DisclosureRow`: the same row, folding open in place (short forms, facts).
+- `RowText`, `CountBadge`, `ROW_CLASS` for custom rows.
+- `StatTile`: recessed tile with a small label and a number (hero grids).
+- `Badge` (neutral, accent, success, warn, danger, gold), `Notice`, `Field`,
+  `EmptyState`, `BackLink`.
+- `INPUT_CLASS` (recessed well with a 3:1 outline), `CHIP_CLASS`,
+  `SEGMENT_CLASS`, sheet classes, `ACTION_BAR_CLASS`.
+
+`src/components/icons.tsx`: `IconTile feature="..."` and `Chevron`.
 
 ## App shell
 
-- Top: a slim translucent bar with the logo and "Card Vault", which leads home.
-- Bottom: the tab bar, translucent, 3.75rem tall. The current tab gets a soft
-  green pill behind its icon; Scan is the one raised green button.
+- Top: a slim translucent bar with the accent logo tile and "Card Vault"
+  (15px semibold), which leads home.
+- Bottom: the translucent tab bar, 3.75rem tall, five tabs with 10.5px
+  labels. The current tab is accent colored with its icon in a small
+  recessed well. Scan is the one raised accent button.
 - Footer: a hairline, then "Card Vault" and the version.

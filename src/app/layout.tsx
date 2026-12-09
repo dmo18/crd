@@ -14,8 +14,8 @@ export const viewport: Viewport = {
   viewportFit: "cover",
   // Browser bar color: must match --bg in globals.css (metadata cannot read CSS tokens).
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#eef0f3" },
-    { media: "(prefers-color-scheme: dark)", color: "#0d1013" },
+    { media: "(prefers-color-scheme: light)", color: "#e8ebf0" },
+    { media: "(prefers-color-scheme: dark)", color: "#23272e" },
   ],
 };
 

@@ -210,7 +210,7 @@ export default async function ItemPage({ params }: { params: Promise<{ id: strin
             <input type="hidden" name="id" value={item.id} />
             <Button type="submit" className="w-full">Looks right, confirm</Button>
           </form>
-          {item.scanId != null && canRereadScan(item.scanId, db) ? <ReadAgainButton scanId={item.scanId} /> : null}
+          {item.scanId != null && canRereadScan(item.scanId, db) ? <ReadAgainButton scanId={item.scanId} wide /> : null}
         </Card>
       ) : null}
 
@@ -260,24 +260,28 @@ export default async function ItemPage({ params }: { params: Promise<{ id: strin
 
       <CatalogBlock item={item} />
 
-      <section id="edit" className="flex scroll-mt-4 flex-col gap-2">
-        <SectionTitle>Edit details</SectionTitle>
+      <section id="edit" aria-labelledby="edit-title" className="flex scroll-mt-16 flex-col gap-2 pt-2">
+        <h2 id="edit-title" className="px-1 text-[1.0625rem] font-semibold">Edit details</h2>
         <ItemForm
           item={item} check={toCheck} checkWhy={checkWhy}
           locations={db.select({ id: locations.id, name: locations.name }).from(locations).orderBy(locations.name).all()}
         />
       </section>
 
-      <Card className="flex flex-col gap-2">
+      <section className="flex flex-col gap-2">
         <SectionTitle>Sold or given away?</SectionTitle>
-        <OutcomeForms id={item.id} today={new Date().toISOString().slice(0, 10)} />
-      </Card>
+        <div className="flex flex-col gap-3">
+          <OutcomeForms id={item.id} today={new Date().toISOString().slice(0, 10)} />
+        </div>
+      </section>
 
-      <Card className="flex flex-col gap-2">
+      <section className="flex flex-col gap-2">
         <SectionTitle>Remove</SectionTitle>
-        <DeleteItemButton id={item.id} />
-        <DeleteForGoodButton id={item.id} />
-      </Card>
+        <Card className="flex flex-col gap-2.5">
+          <DeleteItemButton id={item.id} />
+          <DeleteForGoodButton id={item.id} />
+        </Card>
+      </section>
     </div>
   );
 }

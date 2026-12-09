@@ -10,7 +10,8 @@ import { SAVED_EVENT } from "./scan-store";
  * because the waiting cards are replaced by a fresh reading. The old cards go
  * to Recently deleted and one Undo in Manage puts everything back.
  */
-export function ReadAgainButton({ scanId }: { scanId: number }) {
+/** `wide`: a full-width button (on the item page); otherwise a small one (in the scan list). */
+export function ReadAgainButton({ scanId, wide }: { scanId: number; wide?: boolean }) {
   const router = useRouter();
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -38,8 +39,8 @@ export function ReadAgainButton({ scanId }: { scanId: number }) {
 
   if (!asking) {
     return (
-      <div className="flex flex-col items-start gap-1">
-        <Button variant="secondary" className="px-4 text-[0.8125rem]" onClick={() => setAsking(true)} aria-label={`Read scan ${scanId} again`}>Read again</Button>
+      <div className={wide ? "flex flex-col gap-1" : "flex flex-col items-start gap-1"}>
+        <Button variant="secondary" className={wide ? "w-full" : "px-4 text-[0.8125rem]"} onClick={() => setAsking(true)} aria-label={`Read scan ${scanId} again`}>Read again</Button>
         {problem ? <p role="alert" className="text-sm text-danger">{problem}</p> : null}
       </div>
     );

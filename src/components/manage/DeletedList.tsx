@@ -58,17 +58,16 @@ export function DeletedList({ rows, total, page, pageCount, prev, next }: {
           <li key={r.id} className="flex items-stretch gap-1">
             <label className="flex size-11 shrink-0 items-center justify-center self-center">
               <input type="checkbox" aria-label={`Select ${r.title}`} checked={ticked.includes(r.id)}
-                onChange={() => setTicked(ticked.includes(r.id) ? ticked.filter((x) => x !== r.id) : [...ticked, r.id])} className="size-6 accent-accent" />
+                onChange={() => setTicked(ticked.includes(r.id) ? ticked.filter((x) => x !== r.id) : [...ticked, r.id])} className="size-5 accent-accent" />
             </label>
             <Link href={`/items/${r.id}`} className="flex min-h-11 min-w-0 flex-1 items-center gap-3 rounded-row bg-surface p-2.5 shadow-control transition-[background-color,box-shadow] hover:bg-surface-hover active:bg-surface-2 active:shadow-recessed">
               {r.thumb ? (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src={`/api/images/${r.thumb}`} alt={`Photo of ${r.title}`} className="size-16 shrink-0 rounded-thumb bg-surface-2 object-contain shadow-recessed" />
-              ) : <div aria-hidden="true" className="size-16 shrink-0 rounded-thumb bg-surface-2 shadow-recessed" />}
-              <div className="flex min-w-0 flex-1 flex-col gap-1">
-                <p className="font-semibold break-words">{r.title}</p>
-                <p className="text-sm text-muted">Deleted <LocalTime ms={r.deletedAt} /></p>
-                <p className="text-sm text-muted">{r.left.startsWith("Removed") ? r.left : `${r.left} left`}</p>
+                <img src={`/api/images/${r.thumb}`} alt={`Photo of ${r.title}`} className="h-12 w-10 shrink-0 rounded-thumb bg-surface-2 object-contain shadow-recessed" />
+              ) : <div aria-hidden="true" className="h-12 w-10 shrink-0 rounded-thumb bg-surface-2 shadow-recessed" />}
+              <div className="flex min-w-0 flex-1 flex-col">
+                <p className="line-clamp-2 text-[0.96875rem] leading-snug font-medium break-words">{r.title}</p>
+                <p className="truncate text-[0.78125rem] text-muted">Deleted <LocalTime ms={r.deletedAt} /> <span aria-hidden="true">&middot;</span> {r.left.startsWith("Removed") ? r.left : `${r.left} left`}</p>
               </div>
             </Link>
           </li>

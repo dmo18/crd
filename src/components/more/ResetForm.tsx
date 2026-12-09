@@ -10,10 +10,10 @@ const num = (n: number) => n.toLocaleString("en-US");
 function Tick({ id, checked, onChange, title, children }: { id: string; checked: boolean; onChange: (v: boolean) => void; title: string; children: React.ReactNode }) {
   return (
     <div className="flex items-start gap-3">
-      <input id={id} type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} className="mt-1 size-6 shrink-0 accent-accent" />
-      <label htmlFor={id} className="flex min-h-11 flex-col gap-1">
-        <span className="font-semibold">{title}</span>
-        <span className="text-sm text-muted">{children}</span>
+      <input id={id} type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} className="mt-0.5 size-5 shrink-0 accent-accent" />
+      <label htmlFor={id} className="flex min-h-11 flex-col gap-0.5">
+        <span className="text-[0.9375rem] font-medium">{title}</span>
+        <span className="text-[0.78125rem] text-muted">{children}</span>
       </label>
     </div>
   );
@@ -48,7 +48,7 @@ export function ResetForm({ now }: { now: Now }) {
     return (
       <Card className="flex flex-col gap-3">
         <h2 className="text-[0.9375rem] font-semibold">Everything was reset</h2>
-        <ul className="list-disc pl-6 text-base" role="status">
+        <ul className="list-disc pl-6 text-sm" role="status">
           <li>{num(c.items)} {c.items === 1 ? "card" : "cards"} erased</li>
           <li>{num(c.photos)} {c.photos === 1 ? "photo record" : "photo records"} and {num(c.filesRemoved)} {c.filesRemoved === 1 ? "photo file" : "photo files"} removed</li>
           <li>{num(c.scans)} {c.scans === 1 ? "scan" : "scans"} erased</li>
@@ -80,7 +80,7 @@ export function ResetForm({ now }: { now: Now }) {
         </ul>
       </Card>
 
-      <Card className="flex flex-col gap-4">
+      <Card className="flex flex-col gap-3">
         <h2 className="text-[0.9375rem] font-semibold">Also erase</h2>
         <Tick id="reset-reader" checked={readerPhotos} onChange={setReaderPhotos} title="Photos kept for checking the reader">
           Copies of scans kept so the card reading can be checked.
@@ -103,7 +103,7 @@ export function ResetForm({ now }: { now: Now }) {
 
       <Card className="flex flex-col gap-3 border-danger/40">
         <h2 className="text-[0.9375rem] font-semibold text-danger">This can not be undone</h2>
-        <label htmlFor="reset-word" className="font-semibold">Type the word RESET to go on</label>
+        <label htmlFor="reset-word" className="text-[0.8125rem] font-semibold">Type the word RESET to go on</label>
         <input id="reset-word" value={phrase} onChange={(e) => setPhrase(e.target.value)} autoComplete="off" autoCapitalize="characters" spellCheck={false} maxLength={40} className={INPUT_CLASS} />
         {error ? <p role="alert" className="text-sm text-danger">{error}</p> : null}
         <Button type="button" variant="danger" disabled={busy || phrase.trim() === ""} onClick={() => void go()}>

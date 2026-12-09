@@ -118,17 +118,17 @@ export function ConnectionCard({ view, keyHint }: { view: ConnectionView; keyHin
         <h2 className="text-[0.9375rem] font-semibold">{view.name}</h2>
         <StateBadge view={view} />
       </div>
-      <p className="text-sm text-muted">{view.usedFor}</p>
+      <p className="-mt-2 text-[0.8125rem] text-muted">{view.usedFor}</p>
       {s.kind === "paused" ? (
         <Notice tone="warn">Paused until <LocalTime ms={s.untilMs} />{`: ${s.reason.toLowerCase()}.`}</Notice>
       ) : s.kind === "off" ? (
         <Notice>{`Switched off. The app makes no calls to ${view.name}.`}</Notice>
       ) : null}
       <KeyPart view={view} hint={keyHint} />
-      <div className="grid gap-2">
+      <div className="grid grid-cols-2 items-start gap-2">
         <TestForm source={view.id} name={view.name} />
         <SwitchForm source={view.id} name={view.name} enabled={view.enabled} />
-        <ClearForm source={view.id} name={view.name} />
+        <div className="col-span-2"><ClearForm source={view.id} name={view.name} /></div>
       </div>
       <Usage view={view} />
     </Card>

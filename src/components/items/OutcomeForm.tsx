@@ -12,8 +12,8 @@ export function OutcomeForms({ id, today }: { id: number; today: string }) {
   const [removed, removedAction, removedBusy] = useActionState(outcomeAction, START);
   return (
     <div className="flex flex-col gap-3">
-      <details className="rounded-card border border-border bg-surface-2 shadow-recessed open:bg-surface open:shadow-none">
-        <summary className="flex min-h-11 cursor-pointer items-center px-4 font-semibold">Mark as sold</summary>
+      <details className="rounded-row bg-surface shadow-control">
+        <summary className="flex min-h-12 cursor-pointer items-center rounded-row px-3.5 text-[0.9375rem] font-medium hover:bg-surface-hover">Mark as sold</summary>
         <form action={soldAction} className="flex flex-col gap-3 px-4 pb-4">
           <input type="hidden" name="id" value={id} />
           <input type="hidden" name="outcome" value="sold" />
@@ -28,8 +28,8 @@ export function OutcomeForms({ id, today }: { id: number; today: string }) {
           <Button type="submit" disabled={soldBusy}>{soldBusy ? "Saving" : "Mark as sold"}</Button>
         </form>
       </details>
-      <details className="rounded-card border border-border bg-surface-2 shadow-recessed open:bg-surface open:shadow-none">
-        <summary className="flex min-h-11 cursor-pointer items-center px-4 font-semibold">Mark as removed</summary>
+      <details className="rounded-row bg-surface shadow-control">
+        <summary className="flex min-h-12 cursor-pointer items-center rounded-row px-3.5 text-[0.9375rem] font-medium hover:bg-surface-hover">Mark as removed</summary>
         <form action={removedAction} className="flex flex-col gap-3 px-4 pb-4">
           <input type="hidden" name="id" value={id} />
           <input type="hidden" name="outcome" value="removed" />
