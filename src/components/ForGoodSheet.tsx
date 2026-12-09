@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Button, SHEET_CLASS, SHEET_FOOT_CLASS, SHEET_HEAD_CLASS } from "@/components/ui";
+import { Button, SHEET_CLASS, SHEET_HEAD_CLASS } from "@/components/ui";
 
 const FOR_GOOD_SHEET = `${SHEET_CLASS.replace("border-border/70", "border-danger/40")} open:flex`;
 

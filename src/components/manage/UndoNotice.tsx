@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { LocalTime } from "@/components/activity/LocalTime";
-import { Button, Notice } from "@/components/ui";
+import { Button, Card, Notice } from "@/components/ui";
 import { undoBulkAction } from "@/lib/items/bulk-actions";
 import { undoLine } from "@/lib/items/undo-line";
 
@@ -44,7 +44,7 @@ export function UndoNotice({ offer, message, onUndone }: { offer: UndoOffer | nu
       {message ? <Notice tone="accent"><span role="status">{message}</span></Notice> : null}
       {result ? <Notice tone={result.bad ? "danger" : "accent"}><span role="status">{result.text}</span></Notice> : null}
       {offer ? (
-        <div className="flex flex-col gap-2 rounded-2xl border border-border bg-surface p-3">
+        <Card className="flex flex-col gap-2 p-3">
           <p className="text-sm"><span className="font-semibold">Latest change:</span> {offer.summary}, made <LocalTime ms={offer.madeAt} />.</p>
           {asking === offer.id ? (
             <div className="flex flex-col gap-2">
@@ -57,7 +57,7 @@ export function UndoNotice({ offer, message, onUndone }: { offer: UndoOffer | nu
           ) : (
             <Button type="button" variant="secondary" onClick={() => { setResult(null); setAsking(offer.id); }}>Undo this change</Button>
           )}
-        </div>
+        </Card>
       ) : null}
     </div>
   );

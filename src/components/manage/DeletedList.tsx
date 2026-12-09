@@ -4,7 +4,7 @@ import { LocalTime } from "@/components/activity/LocalTime";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { Button, Notice } from "@/components/ui";
+import { Button, Card, LinkButton, Notice, SEGMENT_CLASS } from "@/components/ui";
 import { emptyBinAction, purgeItemsAction, restoreItemsAction } from "@/lib/items/bulk-actions";
 
 export type BinRow = { id: number; title: string; thumb: string | null; deletedAt: number; left: string };
@@ -55,16 +55,16 @@ export function DeletedList({ rows, total, page, pageCount, prev, next }: {
 
       <ul className="flex flex-col gap-3">
         {rows.map((r) => (
-          <li key={r.id} className="flex items-stretch gap-2">
+          <li key={r.id} className="flex items-stretch gap-1">
             <label className="flex size-11 shrink-0 items-center justify-center self-center">
               <input type="checkbox" aria-label={`Select ${r.title}`} checked={ticked.includes(r.id)}
                 onChange={() => setTicked(ticked.includes(r.id) ? ticked.filter((x) => x !== r.id) : [...ticked, r.id])} className="size-6 accent-accent" />
             </label>
-            <Link href={`/items/${r.id}`} className="flex min-h-11 min-w-0 flex-1 items-center gap-3 rounded-2xl border border-border bg-surface p-3">
+            <Link href={`/items/${r.id}`} className="flex min-h-11 min-w-0 flex-1 items-center gap-3 rounded-card border border-border/70 bg-surface p-3 shadow-control transition-[background-color,box-shadow] hover:bg-surface-hover active:bg-surface-2 active:shadow-recessed">
               {r.thumb ? (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src={`/api/images/${r.thumb}`} alt={`Photo of ${r.title}`} className="size-16 shrink-0 rounded-lg bg-surface-2 object-contain" />
-              ) : <div aria-hidden="true" className="size-16 shrink-0 rounded-lg bg-surface-2" />}
+                <img src={`/api/images/${r.thumb}`} alt={`Photo of ${r.title}`} className="size-16 shrink-0 rounded-thumb bg-surface-2 object-contain shadow-recessed" />
+              ) : <div aria-hidden="true" className="size-16 shrink-0 rounded-thumb bg-surface-2 shadow-recessed" />}
               <div className="flex min-w-0 flex-1 flex-col gap-1">
                 <p className="font-semibold break-words">{r.title}</p>
                 <p className="text-sm text-muted">Deleted <LocalTime ms={r.deletedAt} /></p>
@@ -77,13 +77,13 @@ export function DeletedList({ rows, total, page, pageCount, prev, next }: {
 
       {pageCount > 1 ? (
         <nav aria-label="Pages" className="flex items-center justify-between gap-3">
-          {prev ? <Link href={prev} className="inline-flex min-h-11 items-center rounded-xl border border-border bg-surface-2 px-4 font-semibold">Previous</Link> : <span className="min-w-24" />}
+          {prev ? <LinkButton href={prev} variant="secondary">Previous</LinkButton> : <span className="min-w-24" />}
           <p className="text-sm text-muted">Page {page} of {pageCount}</p>
-          {next ? <Link href={next} className="inline-flex min-h-11 items-center rounded-xl border border-border bg-surface-2 px-4 font-semibold">Next</Link> : <span className="min-w-24" />}
+          {next ? <LinkButton href={next} variant="secondary">Next</LinkButton> : <span className="min-w-24" />}
         </nav>
       ) : null}
 
-      <div className="flex flex-col gap-2 rounded-2xl border border-border bg-surface p-3">
+      <Card className="flex flex-col gap-2 p-3">
         <p className="text-sm font-semibold" role="status">{n === 0 ? "Tick items above to restore them or remove them for good." : `${items(n)} selected on this page.`}</p>
         {ask === null ? (
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
@@ -100,13 +100,13 @@ export function DeletedList({ rows, total, page, pageCount, prev, next }: {
             </div>
           </div>
         ) : (
-          <div className="flex flex-col gap-3 rounded-xl border border-danger bg-danger-soft p-3">
+          <div className="flex flex-col gap-3 rounded-control border border-danger/30 bg-danger-soft p-3">
             <p role="alert" className="text-base font-bold text-danger">
               {ask === "empty" ? `Remove all ${items(total)} in the bin for good?` : `Remove ${items(n)} for good?`}
             </p>
             <p className="text-sm">Their photos and value history are removed too. This cannot be undone and you cannot bring them back.</p>
-            <label htmlFor="bin-sure" className="flex min-h-11 items-center gap-3 text-base font-semibold">
-              <input id="bin-sure" type="checkbox" checked={sure} onChange={(e) => setSure(e.target.checked)} className="size-6 accent-danger" />
+            <label htmlFor="bin-sure" className={`${SEGMENT_CLASS} justify-start text-left`}>
+              <input id="bin-sure" type="checkbox" checked={sure} onChange={(e) => setSure(e.target.checked)} className="size-5 shrink-0 accent-danger" />
               Yes, I understand
             </label>
             <div className="flex flex-col gap-2 sm:flex-row">
@@ -117,7 +117,7 @@ export function DeletedList({ rows, total, page, pageCount, prev, next }: {
             </div>
           </div>
         )}
-      </div>
+      </Card>
     </div>
   );
 }

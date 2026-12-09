@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { ForGoodSheet } from "@/components/ForGoodSheet";
-import { Badge, Button } from "@/components/ui";
+import { ACTION_BAR_CLASS, Badge, Button, LinkButton } from "@/components/ui";
 import { deleteForGoodAction, previewForGoodAction } from "@/lib/items/bulk-actions";
 import { endSentence } from "@/lib/title";
 import { ActionSheet, type Done, type SheetKind } from "./ActionSheet";
@@ -89,8 +89,8 @@ export function ManageScreen({ rows, total, page, pageCount, pageLinks, filterKe
     <>
       <UndoNotice offer={undo} message={message} />
 
-      <div className="flex flex-col gap-2 pb-3">
-        <div className="grid grid-cols-2 gap-2">
+      <div className="flex flex-col gap-3 pb-4">
+        <div className="grid grid-cols-2 gap-3">
           <Button type="button" variant="secondary" onClick={() => (pageAllTicked ? sel.removeMany(pageIds) : selectPage())} disabled={sel.all || rows.length === 0}>
             {pageAllTicked ? "Unselect this page" : "Select this page"}
           </Button>
@@ -99,8 +99,8 @@ export function ManageScreen({ rows, total, page, pageCount, pageLinks, filterKe
           </Button>
         </div>
         {tooMany ? <p className="text-sm text-muted">That is more than {MAX_ITEMS.toLocaleString("en-US")} items. Narrow the search to change them all at once.</p> : null}
-        {limitNote ? <p role="alert" className="text-sm text-danger">{limitNote}</p> : null}
-        {sel.all ? <p className="text-sm font-semibold" role="status">All {items(total)} matching are selected, on every page.</p> : null}
+        {limitNote ? <p role="alert" className="rounded-control border border-danger/30 bg-danger-soft p-3 text-sm text-danger">{limitNote}</p> : null}
+        {sel.all ? <p className="rounded-control border border-accent/25 bg-accent-soft px-3 py-2 text-sm font-semibold text-accent" role="status">All {items(total)} matching are selected, on every page.</p> : null}
         {!sel.all && sel.ids.size > 0
           ? <ExportLink query={`ids=${[...sel.ids].sort((a, b) => a - b).join(",")}`} label={`Export the ${items(sel.ids.size)} selected`} />
           : <ExportLink query={exportQuery} label="Export what I am looking at" />}
@@ -110,17 +110,17 @@ export function ManageScreen({ rows, total, page, pageCount, pageLinks, filterKe
         {/* Phone: a list. */}
         <ul className="flex flex-col gap-3 lg:hidden">
           {rows.map((r) => (
-            <li key={r.id} className="flex items-stretch gap-2">
+            <li key={r.id} className="flex items-stretch gap-1">
               <label className="flex size-11 shrink-0 items-center justify-center self-center">
                 <input type="checkbox" aria-label={`Select ${r.title}`} checked={sel.all || sel.ids.has(r.id)} disabled={sel.all}
                   onChange={() => tick(r.id)} className="size-6 accent-accent" />
               </label>
-              <Link href={`/items/${r.id}`} className="flex min-h-11 min-w-0 flex-1 items-center gap-3 rounded-2xl border border-border bg-surface p-3">
+              <Link href={`/items/${r.id}`} className="flex min-h-11 min-w-0 flex-1 items-center gap-3 rounded-card border border-border/70 bg-surface p-3 shadow-control transition-[background-color,box-shadow] hover:bg-surface-hover active:bg-surface-2 active:shadow-recessed">
                 <Thumb file={r.thumb} title={r.title} />
                 <div className="flex min-w-0 flex-1 flex-col gap-1">
                   <p className="font-semibold break-words">{r.title}</p>
                   <p className="text-sm text-muted break-words">{[r.player, r.year, r.location ? `In ${r.location}` : null].filter(Boolean).join(" · ") || "No details yet"}</p>
-                  <p className="text-sm text-muted">{r.value}{r.needsReview ? " · Needs review" : ""}{r.outcome ? ` · ${r.outcome}` : ""}</p>
+                  <p className="text-sm text-muted tabular">{r.value}{r.needsReview ? " · Needs review" : ""}{r.outcome ? ` · ${r.outcome}` : ""}</p>
                 </div>
               </Link>
             </li>
@@ -128,21 +128,21 @@ export function ManageScreen({ rows, total, page, pageCount, pageLinks, filterKe
         </ul>
 
         {/* Wide screens: a table. */}
-        <div className="hidden overflow-x-auto rounded-2xl border border-border bg-surface lg:block">
+        <div className="hidden overflow-x-auto rounded-card border border-border/70 bg-surface shadow-raised lg:block">
           <table className="w-full text-left text-sm">
             <caption className="sr-only">Your records. Tick a row to select it, or open the title to see the item.</caption>
-            <thead className="bg-surface-2 text-muted">
+            <thead className="sticky top-0 z-10 bg-surface-2 text-xs tracking-wide text-muted uppercase">
               <tr>
                 <th scope="col" className="w-12 px-2 py-2"><span className="sr-only">Select</span></th>
                 <th scope="col" className="w-16 px-2 py-2"><span className="sr-only">Photo</span></th>
                 {["Title", "Year", "Brand", "Number", "Player", "Team", "Location", "Value", "Status"].map((h) => (
-                  <th key={h} scope="col" className="px-2 py-2 font-semibold">{h}</th>
+                  <th key={h} scope="col" className={`px-2 py-2 font-semibold ${h === "Value" || h === "Year" ? "text-right" : ""}`}>{h}</th>
                 ))}
               </tr>
             </thead>
             <tbody>
               {rows.map((r) => (
-                <tr key={r.id} className="cursor-pointer border-t border-border hover:bg-surface-2" onClick={() => router.push(`/items/${r.id}`)}>
+                <tr key={r.id} className="cursor-pointer border-t border-border transition-colors hover:bg-surface-hover has-[input:checked]:bg-accent-soft" onClick={() => router.push(`/items/${r.id}`)}>
                   <td className="px-2" onClick={(e) => e.stopPropagation()}>
                     <label className="flex size-11 items-center justify-center">
                       <input type="checkbox" aria-label={`Select ${r.title}`} checked={sel.all || sel.ids.has(r.id)} disabled={sel.all}
@@ -153,13 +153,13 @@ export function ManageScreen({ rows, total, page, pageCount, pageLinks, filterKe
                   <td className="max-w-64 px-2 py-1 font-semibold">
                     <Link href={`/items/${r.id}`} onClick={(e) => e.stopPropagation()} className="inline-flex min-h-11 items-center text-accent underline break-words">{r.title}</Link>
                   </td>
-                  <td className="px-2 tabular">{r.year ?? ""}</td>
+                  <td className="px-2 text-right tabular">{r.year ?? ""}</td>
                   <td className="px-2">{r.brand ?? ""}</td>
-                  <td className="px-2">{r.cardNumber ?? ""}</td>
+                  <td className="px-2 tabular">{r.cardNumber ?? ""}</td>
                   <td className="px-2">{r.player ?? ""}</td>
                   <td className="px-2">{r.team ?? ""}</td>
                   <td className="px-2">{r.location ?? ""}</td>
-                  <td className="px-2 whitespace-nowrap tabular">{r.value}</td>
+                  <td className="px-2 text-right whitespace-nowrap tabular">{r.value}</td>
                   <td className="px-2">{r.outcome ? <Badge>{r.outcome}</Badge> : r.needsReview ? <Badge tone="warn">Needs review</Badge> : <Badge tone="accent">Checked</Badge>}</td>
                 </tr>
               ))}
@@ -169,15 +169,15 @@ export function ManageScreen({ rows, total, page, pageCount, pageLinks, filterKe
 
         {pageCount > 1 ? (
           <nav aria-label="Pages" className="flex items-center justify-between gap-3 pt-4">
-            {pageLinks.prev ? <Link href={pageLinks.prev} className="inline-flex min-h-11 items-center rounded-xl border border-border bg-surface-2 px-4 font-semibold">Previous</Link> : <span className="min-w-24" />}
+            {pageLinks.prev ? <LinkButton href={pageLinks.prev} variant="secondary">Previous</LinkButton> : <span className="min-w-24" />}
             <p className="text-sm text-muted">Page {page} of {pageCount}</p>
-            {pageLinks.next ? <Link href={pageLinks.next} className="inline-flex min-h-11 items-center rounded-xl border border-border bg-surface-2 px-4 font-semibold">Next</Link> : <span className="min-w-24" />}
+            {pageLinks.next ? <LinkButton href={pageLinks.next} variant="secondary">Next</LinkButton> : <span className="min-w-24" />}
           </nav>
         ) : null}
       </div>
 
       {count > 0 ? (
-        <div className="fixed inset-x-0 bottom-[calc(3.75rem+env(safe-area-inset-bottom))] z-20 mx-auto w-full max-w-xl border-t border-border bg-surface p-3 shadow-lg lg:max-w-3xl lg:rounded-t-2xl lg:border">
+        <div className={ACTION_BAR_CLASS}>
           <div className="flex items-center justify-between gap-2">
             <p className="font-semibold" role="status">{items(count)} selected</p>
             <div className="flex gap-2">
@@ -222,8 +222,8 @@ function Thumb({ file, title, small }: { file: string | null; title: string; sma
   return file ? (
     // Plain img: photos come from our own /api/images route, already resized.
     // eslint-disable-next-line @next/next/no-img-element
-    <img src={`/api/images/${file}`} alt={`Photo of ${title}`} className={`${size} shrink-0 rounded-lg bg-surface-2 object-contain`} />
+    <img src={`/api/images/${file}`} alt={`Photo of ${title}`} className={`${size} shrink-0 rounded-thumb bg-surface-2 object-contain shadow-recessed`} />
   ) : (
-    <div aria-hidden="true" className={`${size} shrink-0 rounded-lg bg-surface-2`} />
+    <div aria-hidden="true" className={`${size} shrink-0 rounded-thumb bg-surface-2 shadow-recessed`} />
   );
 }

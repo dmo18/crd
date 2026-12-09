@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Button, Field, INPUT_CLASS, Notice } from "@/components/ui";
+import { Button, Field, INPUT_CLASS, Notice, SEGMENT_CLASS, SHEET_CLASS, SHEET_HEAD_CLASS } from "@/components/ui";
 import { CONDITIONS, RARITY_TIERS, SPORTS } from "@/db/schema";
 import { applyBulkAction, previewBulkAction } from "@/lib/items/bulk-actions";
 import { parseDollars } from "@/lib/money";
@@ -124,10 +124,13 @@ export function ActionSheet({ kind, selection, count, locations, onClose, onDone
       aria-labelledby={`${idp}-title`}
       onClose={onClose}
       onCancel={(e) => { if (busy) e.preventDefault(); }}
-      className="m-auto max-h-[90dvh] w-[calc(100%-2rem)] max-w-lg overflow-y-auto rounded-2xl border border-border bg-surface p-4 text-text backdrop:bg-text/40"
+      className={`${SHEET_CLASS} open:flex`}
     >
-      <h2 id={`${idp}-title`} className="pb-1 text-xl font-bold">{TITLES[kind]}</h2>
-      <p className="pb-3 text-sm text-muted">{items(count)} selected.</p>
+      <div className={`${SHEET_HEAD_CLASS} flex-col items-start gap-0 py-3`}>
+        <h2 id={`${idp}-title`} className="text-lg font-semibold tracking-tight">{TITLES[kind]}</h2>
+        <p className="text-sm text-muted">{items(count)} selected.</p>
+      </div>
+      <div className="overflow-y-auto p-4">
 
       {preview ? (
         <div className="flex flex-col gap-3">
@@ -144,7 +147,7 @@ export function ActionSheet({ kind, selection, count, locations, onClose, onDone
               {preview.samples.length > 0 ? (
                 <ul className="flex flex-col gap-2">
                   {preview.samples.map((s) => (
-                    <li key={s.id} className="rounded-xl bg-surface-2 p-3 text-sm">
+                    <li key={s.id} className="rounded-control bg-surface-2 p-3 text-sm shadow-recessed">
                       <p className="font-semibold break-words">{s.title}</p>
                       <p className="break-words text-muted">Before: {s.before}</p>
                       <p className="break-words">After: {s.after}</p>
@@ -155,7 +158,7 @@ export function ActionSheet({ kind, selection, count, locations, onClose, onDone
               {preview.count > preview.samples.length ? <p className="text-sm text-muted">Showing {preview.samples.length} examples.</p> : null}
             </>
           )}
-          {error ? <p role="alert" className="text-sm text-danger">{error}</p> : null}
+          {error ? <p role="alert" className="rounded-control border border-danger/30 bg-danger-soft p-3 text-sm text-danger">{error}</p> : null}
           <div className="flex flex-col gap-3 sm:flex-row">
             {preview.count > 0 ? (
               <Button type="button" variant={kind === "delete" ? "danger" : "primary"} disabled={busy} onClick={doApply}>
@@ -231,7 +234,7 @@ export function ActionSheet({ kind, selection, count, locations, onClose, onDone
           ) : null}
           {kind === "removed" ? <Notice tone="accent">For cards you gave away, lost or traded. They leave your totals and lists. You can put them back from the Sold and removed list.</Notice> : null}
           {kind === "back" ? <Notice tone="accent">These go back into your totals and lists, as they were before.</Notice> : null}
-          {error ? <p role="alert" className="text-sm text-danger">{error}</p> : null}
+          {error ? <p role="alert" className="rounded-control border border-danger/30 bg-danger-soft p-3 text-sm text-danger">{error}</p> : null}
           <p className="text-sm text-muted">Next you see how many items would change. Nothing changes until you confirm.</p>
           <div className="flex flex-col gap-3 sm:flex-row">
             <Button type="submit" variant={kind === "delete" ? "danger" : "primary"} disabled={busy || needsValue}>{busy ? "Checking" : "See what would change"}</Button>
@@ -239,14 +242,15 @@ export function ActionSheet({ kind, selection, count, locations, onClose, onDone
           </div>
         </form>
       )}
+      </div>
     </dialog>
   );
 }
 
 function Check({ id, checked, onChange, label, disabled }: { id: string; checked: boolean; onChange: (v: boolean) => void; label: string; disabled?: boolean }) {
   return (
-    <label htmlFor={id} className="flex min-h-11 items-center gap-3 text-base font-semibold">
-      <input id={id} type="checkbox" checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} className="size-6 accent-accent" />
+    <label htmlFor={id} className={`${SEGMENT_CLASS} justify-start text-left ${disabled ? "pointer-events-none opacity-60" : ""}`}>
+      <input id={id} type="checkbox" checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} className="size-5 shrink-0 accent-accent" />
       {label}
     </label>
   );
