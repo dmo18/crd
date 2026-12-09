@@ -26,7 +26,7 @@ Next.js 16 (App Router, `src/`), React 19, TypeScript, Tailwind 4, SQLite
   `src/lib/free/` (owner rule: never require API keys). Paid AI stays off
   unless `RECOGNITION_MODE=anthropic`. Tests use sample mode or fakes; tests
   never touch the network.
-- Screens: phone first (360px wide), use `src/components/ui.tsx` and the color
+- Screens: follow `docs/DESIGN.md` (owner design brief). Phone first (360px wide), use `src/components/ui.tsx` and the color
   tokens in `globals.css` (no raw hex), 44px tap targets, labeled controls.
 - Every page and API route except `/login` requires the owner session.
 - All outside input is validated with zod. Uploaded photos are re-encoded by
@@ -36,5 +36,5 @@ Next.js 16 (App Router, `src/`), React 19, TypeScript, Tailwind 4, SQLite
 - No em dashes or en dashes in UI text or docs (owner preference).
 
 ## Docs
-`docs/SPEC.md` what it does, `docs/PLAN.md` tasks and design decisions,
+`docs/DESIGN.md` the owner design brief and design system, `docs/SPEC.md` what it does, `docs/PLAN.md` tasks and design decisions,
 `docs/STATUS.md` progress, decisions and known issues.

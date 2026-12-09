@@ -1,5 +1,11 @@
 # Status
 
+## Full UI redesign (2026-12-09, branch work/ui-redesign, PR 28, not deployed)
+- Owner's design brief saved word for word in `docs/DESIGN.md`, with how the app applies it (tokens, depth, type, components, layout).
+- New tokens and surfaces in `globals.css` (`panel`, `tile`, `well`, `eyebrow`, shadow levels), new `ui.tsx` parts (`NavList`, `NavRow`, `Section`, `BrandMark`, `buttonClass`). Floating glass tab bar, More as a grouped list, new Home and card page value cards, refined charts, sign in and setup.
+- Accent changed from green to sapphire blue (one token to change back).
+- No reading, scan or data logic changed. Checked at 360px in light and dark with sample data.
+
 ## Delete for good and full reset (2026-12-08, branch work/reset, not deployed)
 - "Delete for good" on the item page, in Manage's selection bar and in Review's selection bar (two step sheet). It uses the bin's purge (`purgeItems(ids, db, true)`), so rows, photos, value history and undo entries go; live and binned items both work.
 - "Empty the bin now" in Recently deleted (it already existed as "Empty the bin"; renamed).
