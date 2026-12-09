@@ -22,7 +22,7 @@ export default async function PhotoPage({ params }: { params: Promise<{ id: stri
   return (
     <div className="flex flex-col gap-4">
       <Link href={`/items/${rawId}`} className="inline-flex min-h-11 items-center text-base font-semibold text-accent">Back to the card</Link>
-      <h1 className="text-2xl font-bold text-balance break-words">{ROLE_NAMES[image.role]} photo</h1>
+      <h1 className="text-[28px] leading-tight font-bold tracking-[-0.025em] text-balance break-words">{ROLE_NAMES[image.role]} photo</h1>
       <p className="text-sm text-muted break-words">{title}</p>
       <PhotoTools
         itemId={Number(rawId)}

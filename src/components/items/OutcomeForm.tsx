@@ -12,7 +12,7 @@ export function OutcomeForms({ id, today }: { id: number; today: string }) {
   const [removed, removedAction, removedBusy] = useActionState(outcomeAction, START);
   return (
     <div className="flex flex-col gap-3">
-      <details className="rounded-2xl border border-border bg-surface">
+      <details className="tile">
         <summary className="flex min-h-11 cursor-pointer items-center px-4 font-semibold">Mark as sold</summary>
         <form action={soldAction} className="flex flex-col gap-3 px-4 pb-4">
           <input type="hidden" name="id" value={id} />
@@ -28,7 +28,7 @@ export function OutcomeForms({ id, today }: { id: number; today: string }) {
           <Button type="submit" disabled={soldBusy}>{soldBusy ? "Saving" : "Mark as sold"}</Button>
         </form>
       </details>
-      <details className="rounded-2xl border border-border bg-surface">
+      <details className="tile">
         <summary className="flex min-h-11 cursor-pointer items-center px-4 font-semibold">Mark as removed</summary>
         <form action={removedAction} className="flex flex-col gap-3 px-4 pb-4">
           <input type="hidden" name="id" value={id} />

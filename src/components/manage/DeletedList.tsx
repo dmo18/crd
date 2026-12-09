@@ -60,11 +60,11 @@ export function DeletedList({ rows, total, page, pageCount, prev, next }: {
               <input type="checkbox" aria-label={`Select ${r.title}`} checked={ticked.includes(r.id)}
                 onChange={() => setTicked(ticked.includes(r.id) ? ticked.filter((x) => x !== r.id) : [...ticked, r.id])} className="size-6 accent-accent" />
             </label>
-            <Link href={`/items/${r.id}`} className="flex min-h-11 min-w-0 flex-1 items-center gap-3 rounded-2xl border border-border bg-surface p-3">
+            <Link href={`/items/${r.id}`} className="flex min-h-11 min-w-0 flex-1 items-center gap-3 panel p-3">
               {r.thumb ? (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src={`/api/images/${r.thumb}`} alt={`Photo of ${r.title}`} className="size-16 shrink-0 rounded-lg bg-surface-2 object-contain" />
-              ) : <div aria-hidden="true" className="size-16 shrink-0 rounded-lg bg-surface-2" />}
+                <img src={`/api/images/${r.thumb}`} alt={`Photo of ${r.title}`} className="size-16 shrink-0 rounded-lg bg-surface-2 shadow-inset object-contain" />
+              ) : <div aria-hidden="true" className="size-16 shrink-0 rounded-lg bg-surface-2 shadow-inset" />}
               <div className="flex min-w-0 flex-1 flex-col gap-1">
                 <p className="font-semibold break-words">{r.title}</p>
                 <p className="text-sm text-muted">Deleted <LocalTime ms={r.deletedAt} /></p>
@@ -77,13 +77,13 @@ export function DeletedList({ rows, total, page, pageCount, prev, next }: {
 
       {pageCount > 1 ? (
         <nav aria-label="Pages" className="flex items-center justify-between gap-3">
-          {prev ? <Link href={prev} className="inline-flex min-h-11 items-center rounded-xl border border-border bg-surface-2 px-4 font-semibold">Previous</Link> : <span className="min-w-24" />}
+          {prev ? <Link href={prev} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-hairline bg-surface px-4 text-center leading-tight text-[15px] font-semibold text-text shadow-raised hover:bg-surface-2">Previous</Link> : <span className="min-w-24" />}
           <p className="text-sm text-muted">Page {page} of {pageCount}</p>
-          {next ? <Link href={next} className="inline-flex min-h-11 items-center rounded-xl border border-border bg-surface-2 px-4 font-semibold">Next</Link> : <span className="min-w-24" />}
+          {next ? <Link href={next} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-hairline bg-surface px-4 text-center leading-tight text-[15px] font-semibold text-text shadow-raised hover:bg-surface-2">Next</Link> : <span className="min-w-24" />}
         </nav>
       ) : null}
 
-      <div className="flex flex-col gap-2 rounded-2xl border border-border bg-surface p-3">
+      <div className="flex flex-col gap-2 panel p-3">
         <p className="text-sm font-semibold" role="status">{n === 0 ? "Tick items above to restore them or remove them for good." : `${items(n)} selected on this page.`}</p>
         {ask === null ? (
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
@@ -100,7 +100,7 @@ export function DeletedList({ rows, total, page, pageCount, prev, next }: {
             </div>
           </div>
         ) : (
-          <div className="flex flex-col gap-3 rounded-xl border border-danger bg-danger-soft p-3">
+          <div className="flex flex-col gap-3 rounded-xl border border-danger/30 bg-danger-soft p-3">
             <p role="alert" className="text-base font-bold text-danger">
               {ask === "empty" ? `Remove all ${items(total)} in the bin for good?` : `Remove ${items(n)} for good?`}
             </p>

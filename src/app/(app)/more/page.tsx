@@ -3,7 +3,7 @@ import { ChangePassword } from "@/components/more/ChangePassword";
 import { ConnectionCheck } from "@/components/more/ConnectionCheck";
 import { SignOutOthers } from "@/components/more/SignOutOthers";
 import { SignOutButton } from "@/components/nav/SignOutButton";
-import { Card, LinkButton, Notice, PageHeader } from "@/components/ui";
+import { Card, NavList, NavRow, Notice, PageHeader } from "@/components/ui";
 import { alertChannels, recognitionMode } from "@/lib/env";
 import { formatBytes, storageSummary } from "@/lib/images/archive";
 import { requireOwner } from "@/lib/auth/guard";
@@ -19,59 +19,27 @@ export default async function MorePage() {
     <div className="flex flex-col gap-4">
       <PageHeader title="More" />
 
-      <Card className="flex flex-col gap-2">
-        <h2 className="text-lg font-semibold">Locations</h2>
-        <p className="text-sm text-muted">Boxes, binders and shelves where your cards are kept.</p>
-        <LinkButton href="/locations" variant="secondary">Manage locations</LinkButton>
-      </Card>
+      <NavList title="Collection">
+        <NavRow href="/locations" title="Locations" body="Boxes, binders and shelves where your cards are kept." icon={<><path d="M3 9l9-5 9 5v10a1 1 0 01-1 1H4a1 1 0 01-1-1z" /><path d="M9 20v-6h6v6" /></>} />
+        <NavRow href="/sets" title="Sets" body="See what is missing from each set and mark the cards you want." tone="gold" icon={<><rect x="3" y="4" width="7" height="7" rx="1.5" /><rect x="14" y="4" width="7" height="7" rx="1.5" /><rect x="3" y="15" width="7" height="5" rx="1.5" /><rect x="14" y="15" width="7" height="5" rx="1.5" /></>} />
+        <NavRow href="/search" title="Search cards" body="Find a card in the catalog by words." icon={<><circle cx="11" cy="11" r="6" /><path d="M20 20l-4.5-4.5" /></>} />
+        <NavRow href="/items/new" title="Add by hand" body="Type a card in yourself." tone="good" icon={<path d="M12 5v14M5 12h14" />} />
+      </NavList>
+
+      <NavList title="Manage records">
+        <NavRow href="/manage" title="Select and edit" body="Pick many cards and fix, move, check or delete them in one go." icon={<><rect x="4" y="4" width="16" height="16" rx="3" /><path d="M8.5 12l2.5 2.5 4.5-5" /></>} />
+        <NavRow href="/manage/deleted" title="Recently deleted" body="Bring back items deleted in the last 30 days." tone="neutral" icon={<><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" /></>} />
+        <NavRow href="/scans" title="Scan activity" body="What was read, what is waiting and what did not work." icon={<><path d="M4 8V5a1 1 0 011-1h3M16 4h3a1 1 0 011 1v3M20 16v3a1 1 0 01-1 1h-3M8 20H5a1 1 0 01-1-1v-3" /><circle cx="12" cy="12" r="3" /></>} />
+      </NavList>
+
+      <NavList title="Export and import">
+        <NavRow href="/api/export" download title="Download spreadsheet (CSV)" body="Opens in Excel, Numbers or Google Sheets. Good for insurance records." tone="good" icon={<><path d="M12 4v11M7 10l5 5 5-5" /><path d="M5 20h14" /></>} />
+        <NavRow href="/more/import" title="Import from a spreadsheet" body="Bring in cards from a CSV file, or bring back an edited export to update the same items." icon={<><path d="M12 15V4M7 9l5-5 5 5" /><path d="M5 20h14" /></>} />
+        <NavRow href="/more/connections" title="Connections" body="Outside sources the app uses for card facts. Test them, switch them off, and see how many calls were made." tone="neutral" icon={<><path d="M10 14a4 4 0 005.7 0l3-3a4 4 0 00-5.7-5.7l-1 1" /><path d="M14 10a4 4 0 00-5.7 0l-3 3a4 4 0 005.7 5.7l1-1" /></>} />
+      </NavList>
 
       <Card className="flex flex-col gap-2">
-        <h2 className="text-lg font-semibold">Sets</h2>
-        <p className="text-sm text-muted">Every set you have cards from. Get a set&apos;s checklist to see what is missing and mark the cards you want.</p>
-        <LinkButton href="/sets" variant="secondary">See your sets</LinkButton>
-      </Card>
-
-      <Card className="flex flex-col gap-2">
-        <h2 className="text-lg font-semibold">Add a card</h2>
-        <p className="text-sm text-muted">Search the card catalog by words, or type a card in yourself.</p>
-        <LinkButton href="/search" variant="secondary">Search cards</LinkButton>
-        <LinkButton href="/items/new" variant="secondary">Add by hand</LinkButton>
-      </Card>
-
-      <Card className="flex flex-col gap-2">
-        <h2 className="text-lg font-semibold">Manage records</h2>
-        <p className="text-sm text-muted">Pick many cards and fix, move, check or delete them in one go.</p>
-        <LinkButton href="/manage" variant="secondary">Select and edit</LinkButton>
-        <LinkButton href="/manage/deleted" variant="secondary">Recently deleted</LinkButton>
-      </Card>
-
-      <Card className="flex flex-col gap-2">
-        <h2 className="text-lg font-semibold">Scan activity</h2>
-        <p className="text-sm text-muted">What was read, what is waiting and what did not work.</p>
-        <LinkButton href="/scans" variant="secondary">See scan activity</LinkButton>
-      </Card>
-
-      <Card className="flex flex-col gap-2">
-        <h2 className="text-lg font-semibold">Export and import</h2>
-        <a
-          href="/api/export" download
-          className="inline-flex min-h-11 items-center justify-center rounded-xl border border-border bg-surface-2 px-4 text-base font-semibold text-text"
-        >
-          Download spreadsheet (CSV)
-        </a>
-        <p className="text-sm text-muted">Opens in Excel, Numbers or Google Sheets. Good for insurance records.</p>
-        <LinkButton href="/more/import" variant="secondary">Import from a spreadsheet</LinkButton>
-        <p className="text-sm text-muted">Bring in cards from a CSV file, or bring back an edited export to update the same items.</p>
-      </Card>
-
-      <Card className="flex flex-col gap-2">
-        <h2 className="text-lg font-semibold">Connections</h2>
-        <p className="text-sm text-muted">Outside sources the app uses for card facts. Test them, switch them off, and see how many calls were made.</p>
-        <LinkButton href="/more/connections" variant="secondary">See connections</LinkButton>
-      </Card>
-
-      <Card className="flex flex-col gap-2">
-        <h2 className="text-lg font-semibold">Card reading</h2>
+        <h2 className="text-[17px] font-semibold">Card reading</h2>
         <Notice tone={mode === "sample" ? "warn" : "accent"}>
           {mode === "free"
             ? "Cards are read on this server with free text recognition, and players are checked on Wikidata, a free public database. No keys or accounts needed. Blurry or glossy photos may need a quick fix in Review."
@@ -82,7 +50,7 @@ export default async function MorePage() {
       </Card>
 
       <Card className="flex flex-col gap-2">
-        <h2 className="text-lg font-semibold">Photo storage</h2>
+        <h2 className="text-[17px] font-semibold">Photo storage</h2>
         <dl className="grid grid-cols-2 gap-x-4 gap-y-1 text-sm">
           <dt className="text-muted">Photos</dt>
           <dd className="text-right font-semibold">{storage.photos.toLocaleString("en-US")}</dd>
@@ -100,7 +68,7 @@ export default async function MorePage() {
       </Card>
 
       <Card className="flex flex-col gap-2">
-        <h2 className="text-lg font-semibold">About values</h2>
+        <h2 className="text-[17px] font-semibold">About values</h2>
         <p className="text-sm text-muted">
           Every card with a year and a player or card number gets a rough value from the app&apos;s built-in price guide.
           It looks at the year, the maker, the player and known key cards. It is a rough range, not an appraisal.
@@ -113,17 +81,10 @@ export default async function MorePage() {
         </p>
       </Card>
 
-      <Card className="flex flex-col gap-2">
-        <h2 className="text-lg font-semibold">Activity</h2>
-        <p className="text-sm text-muted">Sign-ins, wrong passwords and deletions from the last year.</p>
-        <LinkButton href="/more/activity" variant="secondary">See activity</LinkButton>
-      </Card>
-
-      <Card className="flex flex-col gap-2">
-        <h2 className="text-lg font-semibold">Start over</h2>
-        <p className="text-sm text-muted">Erase your cards and test scans so the app has no memory of them. Your password stays.</p>
-        <LinkButton href="/more/reset" variant="secondary">Reset the app</LinkButton>
-      </Card>
+      <NavList title="Safety">
+        <NavRow href="/more/activity" title="Activity" body="Sign-ins, wrong passwords and deletions from the last year." icon={<><path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z" /></>} />
+        <NavRow href="/more/reset" title="Reset the app" body="Erase your cards and test scans so the app has no memory of them. Your password stays." tone="danger" icon={<><path d="M4 12a8 8 0 1 0 2.5-5.8" /><path d="M4 4v4h4" /></>} />
+      </NavList>
 
       <Alerts channels={channels} />
 

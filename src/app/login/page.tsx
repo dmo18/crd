@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
-import { Card, LinkButton, Notice } from "@/components/ui";
+import { BrandMark, Card, LinkButton, Notice } from "@/components/ui";
 import { isOwner } from "@/lib/auth/guard";
 import { passwordSource, setupAvailable } from "@/lib/auth/password";
 import { appVersion } from "@/lib/version";
@@ -13,11 +13,17 @@ export default async function LoginPage() {
   if (await isOwner()) redirect("/");
   const noPassword = passwordSource().source === "none";
   return (
-    <main className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center gap-6 p-4">
-      <h1 className="text-2xl font-bold">Card Vault</h1>
+    <main className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center gap-7 p-5">
+      <div className="flex flex-col items-center gap-4 text-center">
+        <BrandMark size={64} />
+        <div>
+          <h1 className="text-[28px] leading-tight font-bold tracking-[-0.025em]">Card Vault</h1>
+          <p className="pt-1 text-[15px] text-muted">Sign in to your collection</p>
+        </div>
+      </div>
       {noPassword ? (
         <Card className="flex flex-col gap-3">
-          <h2 className="text-lg font-semibold">Finish setup first</h2>
+          <h2 className="text-[17px] font-semibold">Finish setup first</h2>
           {setupAvailable() ? (
             <>
               <p className="text-sm text-muted">No password has been set yet. Choose one to start using Card Vault.</p>
@@ -32,7 +38,7 @@ export default async function LoginPage() {
       ) : (
         <LoginForm />
       )}
-      <p className="text-center text-xs text-muted">{appVersion()}</p>
+      <p className="text-center text-xs text-subtle">{appVersion()}</p>
     </main>
   );
 }

@@ -20,9 +20,9 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   void startPhotoArchiver({ busy: scanQueueBusy });
   return (
     <ScanQueueProvider>
-      <main className="mx-auto w-full max-w-xl flex-1 p-4 pb-28">
+      <main className="mx-auto w-full max-w-xl flex-1 px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-32">
         {children}
-        <footer className="mt-8 text-center text-xs text-muted">{appVersion()}</footer>
+        <footer className="mt-10 text-center text-xs text-subtle">{appVersion()}</footer>
       </main>
       <ScanStatus />
       <TabBar reviewCount={reviewCount()} />

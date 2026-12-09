@@ -41,22 +41,25 @@ export function ItemRow({ item }: { item: ItemSummary }) {
   return (
     <Link
       href={`/items/${item.id}`}
-      className="flex min-h-11 items-center gap-3 rounded-2xl border border-border bg-surface p-3"
+      className="group flex min-h-11 items-center gap-3 rounded-xl border border-hairline bg-surface p-2.5 pr-3 shadow-xs hover:bg-surface-2"
     >
       {item.thumb ? (
         // Plain img: photos come from our own /api/images route, already resized.
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={`/api/images/${item.thumb}`} alt={`Photo of ${item.title}`} className="size-16 shrink-0 rounded-lg bg-surface-2 object-contain" />
+        <img src={`/api/images/${item.thumb}`} alt={`Photo of ${item.title}`} className="h-[4.5rem] w-14 shrink-0 rounded-lg bg-surface-2 shadow-inset object-contain" />
       ) : (
-        <div aria-hidden="true" className="size-16 shrink-0 rounded-lg bg-surface-2" />
+        <div aria-hidden="true" className="grid h-[4.5rem] w-14 shrink-0 place-items-center rounded-lg bg-surface-2 text-subtle shadow-inset">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><rect x="5" y="3" width="14" height="18" rx="2" /><circle cx="12" cy="10" r="2.5" /><path d="M8.5 17c.8-1.8 2-2.6 3.5-2.6s2.7.8 3.5 2.6" /></svg>
+        </div>
       )}
       <div className="flex min-w-0 flex-1 flex-col gap-1">
-        <p className="font-semibold break-words">{item.title}</p>
+        <p className="text-[15px] leading-snug font-semibold break-words">{item.title}</p>
         <ItemBadges item={item} />
-        <p className="text-sm text-muted">
-          {confidenceLabel(item.confidence)} <span aria-hidden="true">&middot;</span> {valueText(item)}
+        <p className="text-[13px] text-muted">
+          <span className="tabular font-semibold text-text">{valueText(item)}</span> <span aria-hidden="true">&middot;</span> {confidenceLabel(item.confidence)}
         </p>
       </div>
+      <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="shrink-0 text-subtle group-hover:text-muted"><path d="M9 6l6 6-6 6" /></svg>
     </Link>
   );
 }

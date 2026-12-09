@@ -115,7 +115,7 @@ export function ManageScreen({ rows, total, page, pageCount, pageLinks, filterKe
                 <input type="checkbox" aria-label={`Select ${r.title}`} checked={sel.all || sel.ids.has(r.id)} disabled={sel.all}
                   onChange={() => tick(r.id)} className="size-6 accent-accent" />
               </label>
-              <Link href={`/items/${r.id}`} className="flex min-h-11 min-w-0 flex-1 items-center gap-3 rounded-2xl border border-border bg-surface p-3">
+              <Link href={`/items/${r.id}`} className="flex min-h-11 min-w-0 flex-1 items-center gap-3 panel p-3">
                 <Thumb file={r.thumb} title={r.title} />
                 <div className="flex min-w-0 flex-1 flex-col gap-1">
                   <p className="font-semibold break-words">{r.title}</p>
@@ -128,7 +128,7 @@ export function ManageScreen({ rows, total, page, pageCount, pageLinks, filterKe
         </ul>
 
         {/* Wide screens: a table. */}
-        <div className="hidden overflow-x-auto rounded-2xl border border-border bg-surface lg:block">
+        <div className="hidden overflow-x-auto panel lg:block">
           <table className="w-full text-left text-sm">
             <caption className="sr-only">Your records. Tick a row to select it, or open the title to see the item.</caption>
             <thead className="bg-surface-2 text-muted">
@@ -169,15 +169,15 @@ export function ManageScreen({ rows, total, page, pageCount, pageLinks, filterKe
 
         {pageCount > 1 ? (
           <nav aria-label="Pages" className="flex items-center justify-between gap-3 pt-4">
-            {pageLinks.prev ? <Link href={pageLinks.prev} className="inline-flex min-h-11 items-center rounded-xl border border-border bg-surface-2 px-4 font-semibold">Previous</Link> : <span className="min-w-24" />}
+            {pageLinks.prev ? <Link href={pageLinks.prev} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-hairline bg-surface px-4 text-center leading-tight text-[15px] font-semibold text-text shadow-raised hover:bg-surface-2">Previous</Link> : <span className="min-w-24" />}
             <p className="text-sm text-muted">Page {page} of {pageCount}</p>
-            {pageLinks.next ? <Link href={pageLinks.next} className="inline-flex min-h-11 items-center rounded-xl border border-border bg-surface-2 px-4 font-semibold">Next</Link> : <span className="min-w-24" />}
+            {pageLinks.next ? <Link href={pageLinks.next} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-hairline bg-surface px-4 text-center leading-tight text-[15px] font-semibold text-text shadow-raised hover:bg-surface-2">Next</Link> : <span className="min-w-24" />}
           </nav>
         ) : null}
       </div>
 
       {count > 0 ? (
-        <div className="fixed inset-x-0 bottom-[calc(3.75rem+env(safe-area-inset-bottom))] z-20 mx-auto w-full max-w-xl border-t border-border bg-surface p-3 shadow-lg lg:max-w-3xl lg:rounded-t-2xl lg:border">
+        <div className="fixed inset-x-3 bottom-[calc(5.25rem+env(safe-area-inset-bottom))] z-20 mx-auto max-w-xl rounded-2xl border border-hairline bg-glass p-3 shadow-float backdrop-blur-xl lg:max-w-3xl">
           <div className="flex items-center justify-between gap-2">
             <p className="font-semibold" role="status">{items(count)} selected</p>
             <div className="flex gap-2">
@@ -222,8 +222,8 @@ function Thumb({ file, title, small }: { file: string | null; title: string; sma
   return file ? (
     // Plain img: photos come from our own /api/images route, already resized.
     // eslint-disable-next-line @next/next/no-img-element
-    <img src={`/api/images/${file}`} alt={`Photo of ${title}`} className={`${size} shrink-0 rounded-lg bg-surface-2 object-contain`} />
+    <img src={`/api/images/${file}`} alt={`Photo of ${title}`} className={`${size} shrink-0 rounded-lg bg-surface-2 shadow-inset object-contain`} />
   ) : (
-    <div aria-hidden="true" className={`${size} shrink-0 rounded-lg bg-surface-2`} />
+    <div aria-hidden="true" className={`${size} shrink-0 rounded-lg bg-surface-2 shadow-inset`} />
   );
 }

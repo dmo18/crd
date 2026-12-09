@@ -64,19 +64,19 @@ export default async function Home() {
 
   return (
     <div className="flex flex-col gap-4">
-      <PageHeader title="Card Vault" />
+      <PageHeader eyebrow="Your collection" title="Card Vault" />
 
-      <Card className="flex flex-col gap-2">
-        <h2 className="text-sm font-semibold text-muted">Collection value</h2>
-        <p className="tabular text-4xl font-bold break-words">{formatCents(totals.totalValueCents)}</p>
+      <Card className="relative flex flex-col gap-2 overflow-hidden bg-gradient-to-br from-surface via-surface to-accent-soft p-5">
+        <h2 className="eyebrow">Collection value</h2>
+        <p className="tabular text-[40px] leading-none font-bold tracking-[-0.03em] break-words">{formatCents(totals.totalValueCents)}</p>
         <p className="text-sm text-muted">
           {plural(totals.itemCount, "item", "items")} · {plural(totals.unitCount, "card and product", "cards and products")}
         </p>
         {split.guideCents > 0 ? (
-          <p className="text-sm">
-            Your own values: <span className="tabular font-semibold">{formatCents(split.ownCents)}</span>
-            {" · "}Price guide (rough): <span className="tabular font-semibold">{formatCents(split.guideCents)}</span>
-            {split.otherCents > 0 ? <>{" · "}Other estimates: <span className="tabular font-semibold">{formatCents(split.otherCents)}</span></> : null}
+          <p className="mt-1 rounded-xl bg-surface-2/80 px-3 py-2 text-[13px] text-muted shadow-inset">
+            Your own values: <span className="tabular font-semibold text-text">{formatCents(split.ownCents)}</span>
+            {" · "}Price guide (rough): <span className="tabular font-semibold text-text">{formatCents(split.guideCents)}</span>
+            {split.otherCents > 0 ? <>{" · "}Other estimates: <span className="tabular font-semibold text-text">{formatCents(split.otherCents)}</span></> : null}
           </p>
         ) : null}
         {mode === "sample" ?<Notice tone="warn">These are sample cards for trying the app.</Notice> : null}
@@ -90,27 +90,32 @@ export default async function Home() {
       </Card>
 
       {hl.needsReview > 0 ? (
-        <Notice tone="accent">
-          <Link href="/review" className="flex min-h-11 items-center font-semibold">
-            {plural(hl.needsReview, "item needs", "items need")} a quick look
-          </Link>
-        </Notice>
+        <Link href="/review" className="panel flex min-h-14 items-center gap-3 px-4 py-3 hover:bg-surface-2">
+          <span aria-hidden="true" className="grid size-10 shrink-0 place-items-center rounded-xl bg-warn-soft text-warn">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12l5 5L20 7" /></svg>
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block font-semibold">{plural(hl.needsReview, "item needs", "items need")} a quick look</span>
+            <span className="block text-[13px] text-muted">Open Review to check them</span>
+          </span>
+          <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="shrink-0 text-subtle"><path d="M9 6l6 6-6 6" /></svg>
+        </Link>
       ) : null}
 
       <Card className="flex flex-col gap-3">
-        <h2 className="text-lg font-semibold">Value over time</h2>
+        <h2 className="text-[17px] font-semibold">Value over time</h2>
         <ValueChart snapshots={snapshots} />
       </Card>
 
       <Card className="flex flex-col gap-1">
-        <h2 className="pb-2 text-lg font-semibold">What you have</h2>
+        <h2 className="pb-2 text-[17px] font-semibold">What you have</h2>
         {KIND_ROWS.map(({ kind, label }) => {
           const k = kinds.find((x) => x.kind === kind);
           return (
             <Link
               key={kind}
               href={`/items?kind=${kind}`}
-              className="flex min-h-11 items-center justify-between gap-3 rounded-xl bg-surface-2 px-3 py-2"
+              className="flex min-h-11 items-center justify-between gap-3 tile px-3 py-2"
             >
               <span className="min-w-0">
                 <span className="block font-semibold">{label}</span>
@@ -130,23 +135,23 @@ export default async function Home() {
 
       {tiles.length > 0 ? (
         <Card className="flex flex-col gap-3">
-          <h2 className="text-lg font-semibold">Highlights</h2>
+          <h2 className="text-[17px] font-semibold">Highlights</h2>
           <ul className="grid grid-cols-2 gap-2">
             {tiles.map((t) => {
               const inner = (
                 <>
-                  <span className="tabular block text-2xl font-bold">{t.count.toLocaleString("en-US")}</span>
+                  <span className="tabular block text-[26px] leading-tight font-bold tracking-[-0.02em]">{t.count.toLocaleString("en-US")}</span>
                   <span className="block text-sm text-muted">{t.label}</span>
                 </>
               );
               return (
                 <li key={t.label}>
                   {t.href ? (
-                    <Link href={t.href} className="flex min-h-11 flex-col justify-center rounded-xl bg-surface-2 p-3">
+                    <Link href={t.href} className="flex min-h-11 flex-col justify-center tile p-3.5">
                       {inner}
                     </Link>
                   ) : (
-                    <div className="flex min-h-11 flex-col justify-center rounded-xl bg-surface-2 p-3">{inner}</div>
+                    <div className="flex min-h-11 flex-col justify-center tile p-3.5">{inner}</div>
                   )}
                 </li>
               );
@@ -157,7 +162,7 @@ export default async function Home() {
 
       {top.length > 0 ? (
         <Card className="flex flex-col gap-3">
-          <h2 className="text-lg font-semibold">Most valuable</h2>
+          <h2 className="text-[17px] font-semibold">Most valuable</h2>
           <div className="flex flex-col gap-2">
             {top.map((item) => <ItemRow key={item.id} item={item} />)}
           </div>
@@ -167,13 +172,13 @@ export default async function Home() {
 
       {showDecades ? (
         <Card className="flex flex-col gap-3">
-          <h2 className="text-lg font-semibold">By decade</h2>
+          <h2 className="text-[17px] font-semibold">By decade</h2>
           <DecadeBars decades={decades} />
         </Card>
       ) : null}
 
       <Card className="flex flex-col gap-3">
-        <h2 className="text-lg font-semibold">Recently added</h2>
+        <h2 className="text-[17px] font-semibold">Recently added</h2>
         <div className="flex flex-col gap-2">
           {recent.map((item) => <ItemRow key={item.id} item={item} />)}
         </div>

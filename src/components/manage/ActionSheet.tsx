@@ -124,7 +124,7 @@ export function ActionSheet({ kind, selection, count, locations, onClose, onDone
       aria-labelledby={`${idp}-title`}
       onClose={onClose}
       onCancel={(e) => { if (busy) e.preventDefault(); }}
-      className="m-auto max-h-[90dvh] w-[calc(100%-2rem)] max-w-lg overflow-y-auto rounded-2xl border border-border bg-surface p-4 text-text backdrop:bg-text/40"
+      className="m-auto max-h-[90dvh] w-[calc(100%-2rem)] max-w-lg overflow-y-auto panel p-4 text-text shadow-float backdrop:bg-text/40 backdrop:backdrop-blur-sm"
     >
       <h2 id={`${idp}-title`} className="pb-1 text-xl font-bold">{TITLES[kind]}</h2>
       <p className="pb-3 text-sm text-muted">{items(count)} selected.</p>
@@ -144,7 +144,7 @@ export function ActionSheet({ kind, selection, count, locations, onClose, onDone
               {preview.samples.length > 0 ? (
                 <ul className="flex flex-col gap-2">
                   {preview.samples.map((s) => (
-                    <li key={s.id} className="rounded-xl bg-surface-2 p-3 text-sm">
+                    <li key={s.id} className="tile p-3 text-sm">
                       <p className="font-semibold break-words">{s.title}</p>
                       <p className="break-words text-muted">Before: {s.before}</p>
                       <p className="break-words">After: {s.after}</p>

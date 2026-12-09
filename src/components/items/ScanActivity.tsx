@@ -80,9 +80,9 @@ function ScanRow({ scan, photo, onChanged }: { scan: ScanView; photo: string | n
       {photo ? (
         // Photos come from our own /api/images route, already resized.
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={`/api/images/${photo}`} alt={`Photo for scan ${scan.id}`} className="size-16 shrink-0 rounded-lg bg-surface-2 object-contain" />
+        <img src={`/api/images/${photo}`} alt={`Photo for scan ${scan.id}`} className="size-16 shrink-0 rounded-lg bg-surface-2 shadow-inset object-contain" />
       ) : (
-        <div aria-hidden="true" className="size-16 shrink-0 rounded-lg bg-surface-2" />
+        <div aria-hidden="true" className="size-16 shrink-0 rounded-lg bg-surface-2 shadow-inset" />
       )}
       <div className="flex min-w-0 flex-1 flex-col gap-1.5">
         <p className="text-xs text-muted">Scan {scan.id}</p>

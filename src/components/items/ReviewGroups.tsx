@@ -99,14 +99,14 @@ export function ReviewGroups({ groups, details, undo }: { groups: ReviewGroupVie
   return (
     <div className="flex flex-col gap-4">
       <UndoNotice offer={undo} message={message} onUndone={() => setMessage(null)} />
-      {error ? <p role="alert" className="rounded-2xl border border-danger p-3 text-sm text-danger">{error}</p> : null}
+      {error ? <p role="alert" className="rounded-2xl border border-danger/40 p-3 text-sm text-danger">{error}</p> : null}
 
       {groups.map((g) => {
         const allTicked = g.rows.length > 0 && g.rows.every((r) => isTicked(r.id));
         return (
           <section key={g.id} aria-labelledby={`group-${g.id}`} className="flex flex-col gap-3">
             <div className="flex flex-col gap-1">
-              <h2 id={`group-${g.id}`} className="text-lg font-semibold">{g.title} ({g.rows.length})</h2>
+              <h2 id={`group-${g.id}`} className="text-[17px] font-semibold">{g.title} ({g.rows.length})</h2>
               <p className="text-sm text-muted">{g.help}</p>
             </div>
             {g.rows.length === 0 ? (
@@ -118,7 +118,7 @@ export function ReviewGroups({ groups, details, undo }: { groups: ReviewGroupVie
                 </Button>
                 <ul className="flex flex-col gap-3">
                   {g.rows.map((r) => (
-                    <li key={r.id} className="flex flex-col gap-2 rounded-2xl border border-border bg-surface p-2">
+                    <li key={r.id} className="flex flex-col gap-2 panel p-2">
                       <div className="flex items-start gap-1">
                         <label className="flex size-11 shrink-0 items-center justify-center">
                           <input type="checkbox" aria-label={`Select ${r.title}`} checked={isTicked(r.id)} onChange={() => toggle(r.id)}
@@ -128,9 +128,9 @@ export function ReviewGroups({ groups, details, undo }: { groups: ReviewGroupVie
                           {r.thumb ? (
                             // Plain img: photos come from our own /api/images route, already resized.
                             // eslint-disable-next-line @next/next/no-img-element
-                            <img src={`/api/images/${r.thumb}`} alt={`Photo of ${r.title}`} className="size-16 shrink-0 rounded-lg bg-surface-2 object-contain" />
+                            <img src={`/api/images/${r.thumb}`} alt={`Photo of ${r.title}`} className="size-16 shrink-0 rounded-lg bg-surface-2 shadow-inset object-contain" />
                           ) : (
-                            <div aria-hidden="true" className="size-16 shrink-0 rounded-lg bg-surface-2" />
+                            <div aria-hidden="true" className="size-16 shrink-0 rounded-lg bg-surface-2 shadow-inset" />
                           )}
                           <div className="flex min-w-0 flex-1 flex-col gap-1">
                             <p className="font-semibold break-words">{r.title}</p>
@@ -165,7 +165,7 @@ export function ReviewGroups({ groups, details, undo }: { groups: ReviewGroupVie
       })}
 
       {selected.length > 0 ? (
-        <div className="fixed inset-x-0 bottom-[calc(3.75rem+env(safe-area-inset-bottom))] z-20 mx-auto w-full max-w-xl border-t border-border bg-surface p-3 shadow-lg lg:max-w-3xl lg:rounded-t-2xl lg:border">
+        <div className="fixed inset-x-3 bottom-[calc(5.25rem+env(safe-area-inset-bottom))] z-20 mx-auto max-w-xl rounded-2xl border border-hairline bg-glass p-3 shadow-float backdrop-blur-xl lg:max-w-3xl">
           {askDelete ? (
             <div className="flex flex-col gap-2">
               <p role="alert" className="text-sm font-semibold">Delete {items(selected.length)}? They go to Recently deleted for 30 days.</p>

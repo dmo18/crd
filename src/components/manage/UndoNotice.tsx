@@ -44,7 +44,7 @@ export function UndoNotice({ offer, message, onUndone }: { offer: UndoOffer | nu
       {message ? <Notice tone="accent"><span role="status">{message}</span></Notice> : null}
       {result ? <Notice tone={result.bad ? "danger" : "accent"}><span role="status">{result.text}</span></Notice> : null}
       {offer ? (
-        <div className="flex flex-col gap-2 rounded-2xl border border-border bg-surface p-3">
+        <div className="flex flex-col gap-2 panel p-3">
           <p className="text-sm"><span className="font-semibold">Latest change:</span> {offer.summary}, made <LocalTime ms={offer.madeAt} />.</p>
           {asking === offer.id ? (
             <div className="flex flex-col gap-2">

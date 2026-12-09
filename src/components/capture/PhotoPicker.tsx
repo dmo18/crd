@@ -68,7 +68,7 @@ export function PhotoPicker({ label, max = 1, value, onChange, disabled = false,
   const takeId = `${id}-take`;
   const libraryId = `${id}-library`;
   const buttonLook = (primary: boolean) =>
-    `${BUTTON_STYLE} ${primary ? "border-transparent bg-accent text-accent-text" : "border-border bg-surface-2 text-text"} ${
+    `${BUTTON_STYLE} ${primary ? "border-transparent bg-accent text-accent-text shadow-accent hover:bg-accent-strong" : "border-hairline bg-surface text-text shadow-raised hover:bg-surface-2"} ${
       locked ? "pointer-events-none opacity-50" : ""
     }`;
 
@@ -116,10 +116,10 @@ export function PhotoPicker({ label, max = 1, value, onChange, disabled = false,
       {value.length > 0 ? (
         <ul className="grid grid-cols-2 gap-3">
           {value.map((file, i) => (
-            <li key={`${file.name}-${file.lastModified}-${i}`} className="flex flex-col gap-2 rounded-xl border border-border bg-surface p-2">
+            <li key={`${file.name}-${file.lastModified}-${i}`} className="flex flex-col gap-2 tile p-2">
               {/* Plain img: this is a local blob URL, which next/image cannot optimize. */}
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={urls[i]} alt={`Photo ${i + 1}`} className="aspect-[3/4] w-full rounded-lg bg-surface-2 object-cover" />
+              <img src={urls[i]} alt={`Photo ${i + 1}`} className="aspect-[3/4] w-full rounded-lg bg-surface-2 shadow-inset object-cover" />
               <Button
                 type="button"
                 variant="secondary"

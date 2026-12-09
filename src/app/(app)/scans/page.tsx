@@ -39,7 +39,7 @@ export default async function ScansPage({ searchParams }: { searchParams: Promis
       ) : null}
       {limit ? <Notice tone="warn">{catalogLimitText(limit)}</Notice> : null}
       {batches.map((b) => <BatchReportCard key={b.key} report={b} skippedLine={catalogSkippedText(b.catalogSkipped)} />)}
-      {failedTotal > 0 ? <div className="rounded-2xl border border-border bg-surface p-3"><DeleteFailedScans count={failedTotal} back="scans" /></div> : null}
+      {failedTotal > 0 ? <div className="panel p-3"><DeleteFailedScans count={failedTotal} back="scans" /></div> : null}
       {list.length === 0 ? (
         <EmptyState title="No scans yet" body="Photos you save on the Scan screen show up here." action={<LinkButton href="/scan">Scan a card</LinkButton>} />
       ) : (

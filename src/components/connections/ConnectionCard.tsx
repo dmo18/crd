@@ -115,7 +115,7 @@ export function ConnectionCard({ view, keyHint }: { view: ConnectionView; keyHin
   return (
     <Card className="flex flex-col gap-3">
       <div className="flex items-start justify-between gap-3">
-        <h2 className="text-lg font-semibold">{view.name}</h2>
+        <h2 className="text-[17px] font-semibold">{view.name}</h2>
         <StateBadge view={view} />
       </div>
       <p className="text-sm text-muted">{view.usedFor}</p>

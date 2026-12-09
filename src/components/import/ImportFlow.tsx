@@ -110,7 +110,7 @@ export function ImportFlow() {
     return (
       <div className="flex flex-col gap-4">
         <Card className="flex flex-col gap-3">
-          <h2 className="text-lg font-semibold">Step 1 of 4: pick the file</h2>
+          <h2 className="text-[17px] font-semibold">Step 1 of 4: pick the file</h2>
           <p className="text-sm text-muted">
             Save your spreadsheet as CSV first. In Excel or Numbers use Save As or Export and pick CSV; in Google Sheets use
             File, Download, CSV. Up to 5 MB and 20,000 rows. A file this app exported can be brought back in to update the same items.
@@ -121,7 +121,7 @@ export function ImportFlow() {
           </Field>
         </Card>
         <Card className="flex flex-col gap-3">
-          <h2 className="text-lg font-semibold">Or paste the text</h2>
+          <h2 className="text-[17px] font-semibold">Or paste the text</h2>
           <Field label="CSV text, with the header row first" htmlFor="import-paste">
             <textarea id="import-paste" rows={6} value={pasted} onChange={(e) => setPasted(e.target.value)}
               className={`${INPUT_CLASS} py-2 font-mono text-sm`} placeholder={"Player,Year,Brand\nKen Griffey Jr.,1989,Upper Deck"} />
@@ -141,7 +141,7 @@ export function ImportFlow() {
     return (
       <div className="flex flex-col gap-4">
         <Card className="flex flex-col gap-2">
-          <h2 className="text-lg font-semibold">Step 2 of 4: match the columns</h2>
+          <h2 className="text-[17px] font-semibold">Step 2 of 4: match the columns</h2>
           <p className="text-sm text-muted">{n(file.rowCount, "row")} found. For each column of your file, pick where it goes in the app, or Do not import. The first guess comes from the header words.</p>
         </Card>
         <ul className="flex flex-col gap-3">
@@ -164,7 +164,7 @@ export function ImportFlow() {
           ))}
         </ul>
         <Card className="flex flex-col gap-3">
-          <h2 className="text-lg font-semibold">Choices</h2>
+          <h2 className="text-[17px] font-semibold">Choices</h2>
           <label className="flex min-h-11 items-center gap-3">
             <input type="checkbox" checked={otherSport} onChange={(e) => setOtherSport(e.target.checked)} className="size-6 accent-accent" />
             <span>Unknown sports become Other</span>
@@ -200,7 +200,7 @@ export function ImportFlow() {
     return (
       <div className="flex flex-col gap-4">
         <Card className="flex flex-col gap-3">
-          <h2 className="text-lg font-semibold">Step 3 of 4: check before saving</h2>
+          <h2 className="text-[17px] font-semibold">Step 3 of 4: check before saving</h2>
           <dl className="grid grid-cols-2 gap-x-4 gap-y-1 text-sm">
             <dt className="text-muted">New items</dt><dd className="text-right font-semibold">{c.added.toLocaleString("en-US")}</dd>
             <dt className="text-muted">Items updated</dt><dd className="text-right font-semibold">{c.updated.toLocaleString("en-US")}</dd>
@@ -215,7 +215,7 @@ export function ImportFlow() {
 
         {preview.problems.length > 0 ? (
           <Card className="flex flex-col gap-2">
-            <h2 className="text-lg font-semibold">Problems</h2>
+            <h2 className="text-[17px] font-semibold">Problems</h2>
             <ul className="flex list-disc flex-col gap-1 pl-5 text-sm">
               {preview.problems.map((p, i) => <li key={i} className="break-words">{p.message}</li>)}
             </ul>
@@ -225,7 +225,7 @@ export function ImportFlow() {
 
         {preview.duplicates.length > 0 ? (
           <Card className="flex flex-col gap-2">
-            <h2 className="text-lg font-semibold">Looks like one you already have</h2>
+            <h2 className="text-[17px] font-semibold">Looks like one you already have</h2>
             <p className="text-sm text-muted">Chosen: {DUPLICATE_LABELS[duplicates]}.</p>
             <ul className="flex flex-col gap-2 text-sm">
               {preview.duplicates.map((d) => (
@@ -238,7 +238,7 @@ export function ImportFlow() {
         ) : null}
 
         <Card className="flex flex-col gap-2">
-          <h2 className="text-lg font-semibold">The first rows, as they will be saved</h2>
+          <h2 className="text-[17px] font-semibold">The first rows, as they will be saved</h2>
           <ul className="flex flex-col gap-2">
             {preview.rows.map((r) => (
               <li key={r.row} className="flex flex-col gap-1 border-t border-border pt-2 first:border-t-0 first:pt-0">
@@ -272,7 +272,7 @@ export function ImportFlow() {
     return (
       <div className="flex flex-col gap-4">
         <Card className="flex flex-col gap-2">
-          <h2 className="text-lg font-semibold">Step 4 of 4: done</h2>
+          <h2 className="text-[17px] font-semibold">Step 4 of 4: done</h2>
           <p role="status">Added {n(result.added, "item")} and updated {n(result.updated, "item")}.{result.skipped > 0 ? ` Skipped ${n(result.skipped, "row")}.` : ""}</p>
         </Card>
         {result.addedItems.length > 0 ? <ChangeList title="Added" list={result.addedItems} total={result.added} /> : null}
@@ -301,7 +301,7 @@ export function ImportFlow() {
 function ChangeList({ title, list, total }: { title: string; list: { id: number; title: string }[]; total: number }) {
   return (
     <Card className="flex flex-col gap-2">
-      <h2 className="text-lg font-semibold">{title}</h2>
+      <h2 className="text-[17px] font-semibold">{title}</h2>
       <ul className="flex flex-col">
         {list.map((i) => (
           <li key={i.id}><Link href={`/items/${i.id}`} className="inline-flex min-h-11 items-center text-accent underline break-words">{i.title}</Link></li>

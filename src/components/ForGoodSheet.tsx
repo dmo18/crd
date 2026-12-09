@@ -41,7 +41,7 @@ export function ForGoodSheet({ count, run, onClose, onDone }: {
 
   return (
     <dialog ref={ref} aria-labelledby="forgood-title" onClose={onClose} onCancel={(e) => { if (busy) e.preventDefault(); }}
-      className="m-auto w-[min(32rem,calc(100vw-2rem))] rounded-2xl border border-danger bg-surface p-4 text-text backdrop:bg-black/50">
+      className="m-auto w-[min(32rem,calc(100vw-2rem))] rounded-2xl border border-danger/40 bg-surface p-4 text-text shadow-float backdrop:bg-black/50 backdrop:backdrop-blur-sm">
       <div className="flex flex-col gap-3">
         <h2 id="forgood-title" className="text-lg font-bold">Delete for good</h2>
         {step === 1 ? (

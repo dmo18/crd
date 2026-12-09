@@ -44,7 +44,7 @@ export function CatalogBlock({ item }: { item: Item }) {
   return (
     <section className="flex flex-col gap-3" aria-labelledby="catalog-heading">
       <Card className="flex flex-col gap-3">
-        <h2 id="catalog-heading" className="text-lg font-semibold">Catalog card</h2>
+        <h2 id="catalog-heading" className="text-[17px] font-semibold">Catalog card</h2>
         {card && facts ? (
           <>
             {facts.auto ? (
@@ -71,7 +71,7 @@ export function CatalogBlock({ item }: { item: Item }) {
               </a>
             ) : null}
             {differences.length > 0 ? (
-              <div className="flex flex-col gap-2 rounded-xl border border-warn bg-warn-soft p-3">
+              <div className="flex flex-col gap-2 rounded-xl border border-warn/30 bg-warn-soft p-3">
                 <p className="text-sm font-semibold">Some details differ from the catalog:</p>
                 <ul className="flex flex-col gap-1 text-sm">
                   {differences.map((d) => (
@@ -113,7 +113,7 @@ export function CatalogBlock({ item }: { item: Item }) {
         )}
       </Card>
       {first ? (
-        <details className="rounded-2xl border border-border bg-surface px-4">
+        <details className="panel px-4">
           <summary className="min-h-11 cursor-pointer py-3 text-base font-semibold">What the reader first read</summary>
           <dl className="grid grid-cols-2 gap-x-3 gap-y-1 pb-3 text-sm">
             {FIRST_LABELS.map(([k, label]) => {

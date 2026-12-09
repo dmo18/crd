@@ -71,7 +71,7 @@ export function InventoryFilters({ filters, locations, action = "/items" }: {
   return (
     <>
     <SmartChips filters={filters} basePath={action} />
-    <form method="get" action={action} className="flex flex-col gap-3 pb-4">
+    <form method="get" action={action} className="panel mb-4 flex flex-col gap-3 p-4">
       {filters.missing ? <input type="hidden" name="missing" value={filters.missing} /> : null}
       {filters.flag ? <input type="hidden" name="flag" value={filters.flag} /> : null}
       {filters.player ? <input type="hidden" name="player" value={filters.player} /> : null}
@@ -81,6 +81,7 @@ export function InventoryFilters({ filters, locations, action = "/items" }: {
         <input id="inv-q" name="q" type="search" defaultValue={filters.q ?? ""} maxLength={100}
           placeholder="Player, set, team, number" className={INPUT_CLASS} />
       </Field>
+      <div className="grid grid-cols-2 items-end gap-2">
       <Field label="Sort by" htmlFor="inv-sort">
         <SubmitOnChange id="inv-sort" name="sort" defaultValue={filters.sort} className={INPUT_CLASS}>
           {SORT_OPTIONS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
@@ -183,6 +184,7 @@ export function InventoryFilters({ filters, locations, action = "/items" }: {
           </Field>
         </div>
       </FilterSheet>
+      </div>
       {active.length > 0 ? <p className="text-sm text-muted">Filters on: {active.join(", ")}</p> : null}
       <div className="grid grid-cols-2 gap-3">
         <Button type="submit">Search</Button>

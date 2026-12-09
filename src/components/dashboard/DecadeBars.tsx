@@ -12,10 +12,10 @@ export function DecadeBars({ decades }: { decades: DecadeStat[] }) {
           <li key={d.label} className="flex flex-col gap-1">
             <div className="flex items-baseline justify-between gap-3 text-sm">
               <span className="font-semibold">{d.label}</span>
-              <span className="tabular text-muted">{formatCents(d.valueCents)}</span>
+              <span className="tabular text-muted"><span className="font-semibold text-text">{formatCents(d.valueCents)}</span> · {pct}%</span>
             </div>
-            <div className="h-2 overflow-hidden rounded-full bg-surface-2">
-              <div className="h-full rounded-full bg-accent" style={{ width: `${pct}%` }} />
+            <div className="h-2.5 overflow-hidden rounded-full bg-surface-2 shadow-inset">
+              <div className="h-full rounded-full bg-gradient-to-r from-accent to-accent-strong" style={{ width: `${pct}%` }} />
             </div>
           </li>
         );

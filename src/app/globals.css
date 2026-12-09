@@ -1,52 +1,110 @@
 @import "tailwindcss";
 
-/* Design tokens. Use the Tailwind names below (bg-surface, text-muted, ...) and never raw hex colors in screens. */
+/*
+ * Card Vault design system.
+ * A calm, premium look: soft layered surfaces (light neumorphism), crisp
+ * hairlines, one confident accent, generous spacing and clear type.
+ * Screens use the Tailwind names below (bg-surface, text-muted, shadow-card,
+ * ...) and never raw hex colors.
+ */
 :root {
-  --bg: #f4f5f2;
+  /* Surfaces, back to front */
+  --bg: #eef0f5;
+  --bg-2: #e6e9f0;
   --surface: #ffffff;
-  --surface-2: #eceee8;
-  --border: #d5d9cf;
-  --text: #171a16;
-  --muted: #5a6157;
-  --accent: #14633f;
+  --surface-2: #f3f5f9;
+  --surface-3: #e9ecf3;
+  --glass: rgb(255 255 255 / 0.78);
+
+  /* Lines */
+  --border: #dde1ea;
+  --hairline: rgb(15 23 42 / 0.07);
+
+  /* Text */
+  --text: #0e1424;
+  --muted: #5b6478;
+  --subtle: #8a92a6;
+
+  /* Accent: deep sapphire */
+  --accent: #2b55d6;
+  --accent-strong: #1f43b8;
   --accent-text: #ffffff;
-  --accent-soft: #dcefe4;
-  --warn: #8a5a00;
-  --warn-soft: #fbeecb;
-  --danger: #a32222;
-  --danger-soft: #fbe1e1;
-  --gold: #7a5c00;
-  --gold-soft: #f6ebc4;
+  --accent-soft: #e7edfd;
+
+  /* Status */
+  --warn: #8a5300;
+  --warn-soft: #fdf1d8;
+  --danger: #b42323;
+  --danger-soft: #fde8e8;
+  --gold: #7a5800;
+  --gold-soft: #f8edc9;
+  --good: #137a4b;
+  --good-soft: #def4e9;
+
+  /* Elevation: two soft layers, a tight contact shadow and a wide ambient one */
+  --shadow-xs: 0 1px 2px rgb(15 23 42 / 0.06);
+  --shadow-card: 0 1px 2px rgb(15 23 42 / 0.04), 0 4px 16px -4px rgb(15 23 42 / 0.08);
+  --shadow-raised: 0 1px 1px rgb(15 23 42 / 0.04), 0 2px 6px -1px rgb(15 23 42 / 0.08), inset 0 1px 0 rgb(255 255 255 / 0.9);
+  --shadow-float: 0 8px 32px -8px rgb(15 23 42 / 0.22), 0 2px 8px rgb(15 23 42 / 0.06);
+  --shadow-inset: inset 0 1px 2px rgb(15 23 42 / 0.06);
+  --shadow-accent: 0 1px 2px rgb(31 67 184 / 0.25), 0 6px 16px -6px rgb(43 85 214 / 0.55), inset 0 1px 0 rgb(255 255 255 / 0.18);
+  --ring: 0 0 0 4px rgb(43 85 214 / 0.18);
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #0f1210;
-    --surface: #191d1a;
-    --surface-2: #222723;
-    --border: #353c36;
-    --text: #edf0ea;
-    --muted: #a3ab9f;
-    --accent: #4fc48a;
-    --accent-text: #06170e;
-    --accent-soft: #173526;
-    --warn: #f0c060;
-    --warn-soft: #3a2e10;
-    --danger: #ff8f8f;
-    --danger-soft: #3d1818;
+    --bg: #090b11;
+    --bg-2: #0d1018;
+    --surface: #141824;
+    --surface-2: #1b2030;
+    --surface-3: #232a3d;
+    --glass: rgb(20 24 36 / 0.78);
+
+    --border: #2a3144;
+    --hairline: rgb(255 255 255 / 0.07);
+
+    --text: #eef1f8;
+    --muted: #a0a8bc;
+    --subtle: #727b91;
+
+    --accent: #7e9cff;
+    --accent-strong: #9bb2ff;
+    --accent-text: #07102b;
+    --accent-soft: #1b2648;
+
+    --warn: #f3c46a;
+    --warn-soft: #34290f;
+    --danger: #ff9494;
+    --danger-soft: #3b1619;
     --gold: #ecd27a;
-    --gold-soft: #3a3110;
+    --gold-soft: #352c0f;
+    --good: #6fdaa6;
+    --good-soft: #12301f;
+
+    --shadow-xs: 0 1px 2px rgb(0 0 0 / 0.4);
+    --shadow-card: 0 1px 0 rgb(255 255 255 / 0.04) inset, 0 8px 24px -10px rgb(0 0 0 / 0.7);
+    --shadow-raised: inset 0 1px 0 rgb(255 255 255 / 0.06), 0 2px 6px -1px rgb(0 0 0 / 0.5);
+    --shadow-float: 0 12px 40px -8px rgb(0 0 0 / 0.75), inset 0 1px 0 rgb(255 255 255 / 0.06);
+    --shadow-inset: inset 0 1px 2px rgb(0 0 0 / 0.35);
+    --shadow-accent: 0 6px 18px -6px rgb(126 156 255 / 0.45), inset 0 1px 0 rgb(255 255 255 / 0.25);
+    --ring: 0 0 0 4px rgb(126 156 255 / 0.25);
   }
 }
 
 @theme inline {
   --color-bg: var(--bg);
+  --color-bg-2: var(--bg-2);
   --color-surface: var(--surface);
   --color-surface-2: var(--surface-2);
+  --color-surface-3: var(--surface-3);
+  --color-glass: var(--glass);
   --color-border: var(--border);
+  --color-hairline: var(--hairline);
   --color-text: var(--text);
   --color-muted: var(--muted);
+  --color-subtle: var(--subtle);
   --color-accent: var(--accent);
+  --color-accent-strong: var(--accent-strong);
   --color-accent-text: var(--accent-text);
   --color-accent-soft: var(--accent-soft);
   --color-warn: var(--warn);
@@ -55,25 +113,152 @@
   --color-danger-soft: var(--danger-soft);
   --color-gold: var(--gold);
   --color-gold-soft: var(--gold-soft);
-  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --color-good: var(--good);
+  --color-good-soft: var(--good-soft);
+
+  --shadow-xs: var(--shadow-xs);
+  --shadow-card: var(--shadow-card);
+  --shadow-raised: var(--shadow-raised);
+  --shadow-float: var(--shadow-float);
+  --shadow-inset: var(--shadow-inset);
+  --shadow-accent: var(--shadow-accent);
+
+  --radius-lg: 0.625rem;
+  --radius-xl: 0.875rem;
+  --radius-2xl: 1.25rem;
+  --radius-3xl: 1.75rem;
+
+  --font-sans: "SF Pro Text", "SF Pro Display", -apple-system, BlinkMacSystemFont, "Segoe UI Variable Text", "Segoe UI", system-ui, Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+
+/* Reusable surfaces. Prefer these over hand-built border + background mixes. */
+
+/* A content panel: the main card on a screen. */
+@utility panel {
+  background: var(--surface);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-2xl);
+  box-shadow: var(--shadow-card);
+}
+
+/* A tappable row or tile inside a panel: slightly raised, presses in. */
+@utility tile {
+  background: var(--surface-2);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-xl);
+  transition: background-color 150ms ease, box-shadow 150ms ease, transform 120ms ease;
+  &:where(a, button, label, summary):hover { background: var(--surface-3); }
+}
+
+/* A recessed area: quiet backgrounds, image wells, read only values. */
+@utility well {
+  background: var(--surface-2);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-inset);
+}
+
+/* Small uppercase label above a group or a number. */
+@utility eyebrow {
+  font-size: 0.75rem;
+  line-height: 1rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
 }
 
 html {
   color-scheme: light dark;
   -webkit-text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
 }
 
 body {
-  background: var(--bg);
+  background:
+    radial-gradient(120% 60% at 50% -10%, var(--surface) 0%, transparent 60%),
+    var(--bg);
+  background-attachment: fixed;
   color: var(--text);
   font-family: var(--font-sans);
+  font-feature-settings: "cv11", "ss01";
+  letter-spacing: -0.005em;
+  line-height: 1.5;
+}
+
+h1, h2, h3 {
+  letter-spacing: -0.015em;
+}
+
+@layer base {
+  /* Every control eases between states and gives a gentle press. */
+  a, button, summary, [role="button"], input, select, textarea, label {
+    transition-property: color, background-color, border-color, box-shadow, transform, opacity;
+    transition-duration: 150ms;
+    transition-timing-function: ease;
+  }
+  button:not(:disabled):active, [role="button"]:active, summary:active {
+    transform: scale(0.98);
+  }
+
+  /* Form controls: soft wells that lift into focus. */
+  input:where(:not([type="checkbox"], [type="radio"], [type="range"], [type="file"], [type="color"], [type="hidden"])),
+  select,
+  textarea {
+    background-color: var(--surface);
+    border-color: var(--border);
+    box-shadow: var(--shadow-inset);
+  }
+  input:where(:not([type="checkbox"], [type="radio"], [type="range"], [type="file"])):focus,
+  select:focus,
+  textarea:focus {
+    border-color: var(--accent);
+    box-shadow: var(--ring);
+    outline: none;
+  }
+  input:where(:not([type="checkbox"], [type="radio"], [type="range"], [type="file"])):hover:not(:focus),
+  select:hover:not(:focus),
+  textarea:hover:not(:focus) {
+    border-color: var(--subtle);
+  }
+  textarea { padding-top: 0.625rem; padding-bottom: 0.625rem; }
+
+  input[type="checkbox"], input[type="radio"] {
+    accent-color: var(--accent);
+    width: 1.25rem;
+    height: 1.25rem;
+  }
+
+  details > summary { cursor: pointer; }
+
+  input[type="file"] { font-size: 0.875rem; color: var(--muted); }
+  input[type="file"]::file-selector-button {
+    margin-right: 0.75rem;
+    min-height: 2.75rem;
+    padding: 0 1rem;
+    border-radius: 0.75rem;
+    border: 1px solid var(--hairline);
+    background: var(--surface);
+    color: var(--text);
+    font-weight: 600;
+    box-shadow: var(--shadow-raised);
+    cursor: pointer;
+  }
+  ::selection { background: var(--accent-soft); color: var(--text); }
 }
 
 :focus-visible {
   outline: 3px solid var(--accent);
   outline-offset: 2px;
+  border-radius: 0.5rem;
 }
 
 .tabular {
   font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    transition-duration: 0ms !important;
+    animation-duration: 0ms !important;
+  }
 }
