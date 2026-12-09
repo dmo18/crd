@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { ComponentProps, ReactNode } from "react";
+import { Chevron, IconTile, type Feature } from "./icons";
 
 /**
  * Small shared building blocks so every screen looks and behaves the same.
@@ -19,30 +20,30 @@ const PRESS = "motion-safe:active:translate-y-px";
 const TRANSITION = "transition-[background-color,border-color,color,box-shadow,transform]";
 
 const BUTTON_BASE = cx(
-  "inline-flex min-h-11 items-center justify-center gap-2 rounded-control px-4 py-2 text-center text-base leading-tight font-semibold select-none",
+  "inline-flex min-h-11 items-center justify-center gap-2 rounded-control px-4 py-2 text-center text-[0.9375rem] leading-tight font-semibold select-none",
   TRANSITION,
   PRESS,
-  "disabled:pointer-events-none disabled:border-transparent disabled:bg-surface-2 disabled:text-muted disabled:shadow-none",
-  "aria-disabled:pointer-events-none aria-disabled:border-transparent aria-disabled:bg-surface-2 aria-disabled:text-muted aria-disabled:shadow-none",
+  "disabled:pointer-events-none disabled:bg-surface-2 disabled:text-muted disabled:shadow-none",
+  "aria-disabled:pointer-events-none aria-disabled:bg-surface-2 aria-disabled:text-muted aria-disabled:shadow-none",
 );
 const BUTTON_VARIANTS = {
   primary: cx(
-    "border border-transparent bg-accent text-accent-text shadow-accent",
+    "bg-accent text-accent-text shadow-accent",
     "hover:bg-accent-hover active:bg-accent-pressed active:shadow-recessed",
   ),
   secondary: cx(
-    "border border-border bg-surface text-text shadow-control",
-    "hover:border-border-strong/60 hover:bg-surface-hover active:bg-surface-2 active:shadow-recessed",
-    "selected:border-accent selected:bg-accent-soft selected:text-accent selected:shadow-recessed",
+    "bg-surface text-text shadow-control",
+    "hover:bg-surface-hover active:bg-surface-2 active:shadow-recessed",
+    "selected:bg-accent-soft selected:text-accent-ink selected:shadow-recessed",
   ),
   danger: cx(
-    "border border-danger/40 bg-danger-soft text-danger shadow-control",
-    "hover:border-danger active:shadow-recessed",
+    "bg-surface text-danger shadow-control",
+    "hover:bg-surface-hover active:bg-danger-soft active:shadow-recessed",
   ),
   ghost: cx(
-    "border border-transparent text-accent",
-    "hover:bg-accent-soft active:bg-accent-soft active:shadow-recessed",
-    "selected:bg-accent-soft",
+    "text-accent",
+    "hover:bg-surface-2 active:bg-surface-2 active:shadow-recessed",
+    "selected:bg-accent-soft selected:text-accent-ink",
     "disabled:bg-transparent aria-disabled:bg-transparent",
   ),
 } as const;
@@ -52,7 +53,7 @@ type Variant = keyof typeof BUTTON_VARIANTS;
 export function buttonClass(variant: Variant = "primary", className?: string) {
   // A size or side padding in className replaces the default one (two would fight in the CSS).
   let base = BUTTON_BASE;
-  if (className && /(^|\s)text-(xs|sm|lg|xl)/.test(className)) base = base.replace(" text-base ", " ");
+  if (className && /(^|\s)text-(xs|sm|base|lg|xl|\[)/.test(className)) base = base.replace(" text-[0.9375rem] ", " ");
   if (className && /(^|\s)px-/.test(className)) base = base.replace(" px-4 ", " ");
   if (className && /(^|\s)text-left/.test(className)) base = base.replace(" justify-center ", " justify-start ").replace(" text-center ", " ");
   return cx(base, BUTTON_VARIANTS[variant], className);
@@ -67,54 +68,68 @@ export function LinkButton({ variant = "primary", className, ...props }: Compone
 }
 
 const CARD_LEVELS = {
-  /** The default panel: lifted off the page. */
-  raised: "border border-border/70 bg-surface shadow-raised",
-  /** A group inside a raised card, or a quiet panel on the page. */
-  flat: "border border-border bg-surface",
+  /** The default panel: same color as the page, lifted by its shadows. */
+  raised: "rounded-card bg-surface shadow-raised",
+  /** A group inside a raised card, or a quiet panel on the page: a hairline, no shadow. */
+  flat: "rounded-card border border-border bg-surface",
   /** A well pressed into its card: read-only facts, notes, previews. */
-  recessed: "bg-surface-2 shadow-recessed",
+  recessed: "rounded-control bg-surface-2 shadow-recessed",
 } as const;
 
-/** Padding set in `className` (p-0, p-3, p-5 ...) replaces the default 16px; two `p-` classes would fight. */
+/** Padding set in `className` (p-0, p-3, p-5 ...) replaces the default 14px; two `p-` classes would fight. */
 const HAS_PADDING = /(^|\s)p-/;
 
 export function Card({ className, level = "raised", ...props }: ComponentProps<"div"> & { level?: keyof typeof CARD_LEVELS }) {
-  return <div {...props} className={cx("rounded-card", !HAS_PADDING.test(className ?? "") && "p-4", CARD_LEVELS[level], className)} />;
+  return <div {...props} className={cx(!HAS_PADDING.test(className ?? "") && "p-3.5", CARD_LEVELS[level], className)} />;
 }
 
 export function PageHeader({ title, subtitle, action }: { title: string; subtitle?: string; action?: ReactNode }) {
   return (
-    <header className="flex items-start justify-between gap-3 pt-1 pb-5">
+    <header className="flex items-center justify-between gap-3 pb-3">
       <div className="min-w-0">
-        <h1 className="text-[1.75rem] leading-tight font-bold tracking-tight text-balance">{title}</h1>
-        {subtitle ? <p className="pt-1.5 text-sm text-muted">{subtitle}</p> : null}
+        <h1 className="text-[1.75rem] leading-tight font-bold tracking-[-0.025em] text-balance">{title}</h1>
+        {subtitle ? <p className="pt-0.5 text-[0.8125rem] text-muted">{subtitle}</p> : null}
       </div>
       {action}
     </header>
   );
 }
 
-/** A heading for a group of content inside a page or card, with an optional link or button on the right. */
+/**
+ * The small uppercase label above a group of rows or inside a card
+ * (12px, semibold, spaced, muted), with an optional link or button on the right.
+ */
 export function SectionTitle({ children, action, id }: { children: ReactNode; action?: ReactNode; id?: string }) {
   return (
-    <div className="flex min-h-11 items-center justify-between gap-3">
-      <h2 id={id} className="min-w-0 text-lg font-semibold tracking-tight">{children}</h2>
-      {action ? <div className="shrink-0 whitespace-nowrap">{action}</div> : null}
+    <div className={cx("flex items-center justify-between gap-3 px-1", action ? "min-h-11" : "min-h-6")}>
+      <h2 id={id} className="min-w-0 text-xs font-semibold tracking-[0.05em] text-muted uppercase">{children}</h2>
+      {action ? <div className="shrink-0 text-sm whitespace-nowrap">{action}</div> : null}
     </div>
   );
 }
 
+/** A labeled group of rows: the section label, then the rows with 12px between them. */
+export function RowGroup({ title, action, children, className }: { title?: string; action?: ReactNode; children: ReactNode; className?: string }) {
+  return (
+    <section className={cx("flex flex-col gap-2", className)}>
+      {title ? <SectionTitle action={action}>{title}</SectionTitle> : null}
+      <div className="flex flex-col gap-3">{children}</div>
+    </section>
+  );
+}
+
 const BADGE_TONES = {
-  neutral: "bg-surface-2 text-muted ring-border",
-  accent: "bg-accent-soft text-accent ring-accent/20",
-  warn: "bg-warn-soft text-warn ring-warn/25",
-  danger: "bg-danger-soft text-danger ring-danger/25",
-  gold: "bg-gold-soft text-gold ring-gold/25",
+  neutral: "bg-surface-2 text-muted",
+  accent: "bg-accent-soft text-accent-ink",
+  success: "bg-success-soft text-success",
+  warn: "bg-warn-soft text-warn",
+  danger: "bg-danger-soft text-danger",
+  gold: "bg-gold-soft text-gold",
 } as const;
 
 export function Badge({ tone = "neutral", children }: { tone?: keyof typeof BADGE_TONES; children: ReactNode }) {
   return (
-    <span className={cx("inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap ring-1 ring-inset", BADGE_TONES[tone])}>
+    <span className={cx("inline-flex items-center rounded-full px-2 py-0.5 text-[0.71875rem] leading-4 font-semibold whitespace-nowrap", BADGE_TONES[tone])}>
       {children}
     </span>
   );
@@ -132,11 +147,11 @@ export const INPUT_CLASS = cx(
  * on with aria-current (links) or aria-pressed (buttons); the look follows.
  */
 export const CHIP_CLASS = cx(
-  "inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full border border-border bg-surface px-4 text-sm font-semibold whitespace-nowrap text-text shadow-control",
+  "inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full bg-surface px-3.5 text-[0.8125rem] font-medium whitespace-nowrap text-text shadow-control",
   TRANSITION,
   PRESS,
-  "hover:border-border-strong/60 hover:bg-surface-hover active:bg-surface-2 active:shadow-recessed",
-  "selected:border-accent selected:bg-accent-soft selected:text-accent selected:shadow-none",
+  "hover:bg-surface-hover active:bg-surface-2 active:shadow-recessed",
+  "selected:bg-accent-soft selected:font-semibold selected:text-accent-ink selected:shadow-recessed",
 );
 
 /**
@@ -146,24 +161,98 @@ export const CHIP_CLASS = cx(
  * radio or checkbox (selected while it is checked).
  */
 export const SEGMENT_CLASS = cx(
-  "flex min-h-11 items-center justify-center gap-2 rounded-control border border-border bg-surface px-3 py-2 text-center text-sm leading-tight font-semibold text-text shadow-control",
+  "flex min-h-11 items-center justify-center gap-2 rounded-control bg-surface px-3 py-2 text-center text-[0.8125rem] leading-tight font-medium text-text shadow-control",
   TRANSITION,
   PRESS,
-  "hover:border-border-strong/60 hover:bg-surface-hover active:bg-surface-2 active:shadow-recessed",
-  "selected:border-accent selected:bg-accent-soft selected:text-accent selected:shadow-none",
+  "hover:bg-surface-hover active:bg-surface-2 active:shadow-recessed",
+  "selected:bg-accent-soft selected:font-semibold selected:text-accent-ink selected:shadow-recessed",
 );
 
-/** A tappable row inside a card (a breakdown line, a setting, a list entry that opens a page). */
+/** A tappable row: its own raised pill (radius 14, at least 52px tall). Rows in a list sit 12px apart. */
 export const ROW_CLASS = cx(
-  "flex min-h-11 items-center gap-3 rounded-control border border-border/70 bg-surface px-3 py-2.5 shadow-control",
+  "flex min-h-[3.25rem] items-center gap-3 rounded-row bg-surface px-3.5 py-2 text-left shadow-control",
   TRANSITION,
-  "hover:border-border-strong/50 hover:bg-surface-hover active:bg-surface-2 active:shadow-recessed",
+  "hover:bg-surface-hover active:bg-surface-2 active:shadow-recessed",
 );
+
+/** The title and one-line subtitle inside a row. */
+export function RowText({ title, subtitle, className }: { title: ReactNode; subtitle?: ReactNode; className?: string }) {
+  return (
+    <span className={cx("flex min-w-0 flex-1 flex-col", className)}>
+      <span className="truncate text-[0.96875rem] leading-snug font-medium">{title}</span>
+      {subtitle ? <span className="truncate text-[0.78125rem] leading-snug text-muted">{subtitle}</span> : null}
+    </span>
+  );
+}
+
+/** A count in a row: a small accent-soft pill. */
+export function CountBadge({ children, label }: { children: ReactNode; label?: string }) {
+  return (
+    <span className="tabular shrink-0 rounded-full bg-accent-soft px-2 py-0.5 text-xs font-semibold text-accent-ink">
+      {children}
+      {label ? <span className="sr-only"> {label}</span> : null}
+    </span>
+  );
+}
+
+/**
+ * A row that opens a page: colored icon tile, title, one-line subtitle,
+ * optional count, chevron. `download` makes it a plain link to a file.
+ */
+export function NavRow({ href, feature, title, subtitle, count, countLabel, detail, label, download, className }: {
+  href: string; feature?: Feature; title: ReactNode; subtitle?: ReactNode; count?: ReactNode; countLabel?: string;
+  /** A short figure on the right, such as a value. */
+  detail?: ReactNode;
+  /** The accessible name, when it should differ from the title. */
+  label?: string; download?: boolean; className?: string;
+}) {
+  const inner = (
+    <>
+      {feature ? <IconTile feature={feature} /> : null}
+      <RowText title={title} subtitle={subtitle} />
+      {detail != null ? <span className="tabular shrink-0 text-[0.875rem] font-semibold">{detail}</span> : null}
+      {count != null ? <CountBadge label={countLabel}>{count}</CountBadge> : null}
+      <Chevron />
+    </>
+  );
+  if (download) return <a href={href} download aria-label={label} className={cx(ROW_CLASS, className)}>{inner}</a>;
+  return <Link href={href} aria-label={label} className={cx(ROW_CLASS, className)}>{inner}</Link>;
+}
+
+/**
+ * A row that opens in place: same raised pill as a NavRow, and its content
+ * (a short form, a few facts) folds out below the title. Closed at first.
+ */
+export function DisclosureRow({ feature, title, subtitle, children, className }: {
+  feature?: Feature; title: ReactNode; subtitle?: ReactNode; children: ReactNode; className?: string;
+}) {
+  return (
+    <details className={cx("rounded-row bg-surface shadow-control", className)}>
+      <summary className={cx("min-h-[3.25rem] gap-3 rounded-row px-3.5 py-2", TRANSITION, "hover:bg-surface-hover")}>
+        {feature ? <IconTile feature={feature} /> : null}
+        <RowText title={title} subtitle={subtitle} />
+      </summary>
+      <div className="flex flex-col gap-3 px-3.5 pt-1 pb-3.5">{children}</div>
+    </details>
+  );
+}
+
+/** A recessed tile with a small label and a number, used three across under a hero figure. */
+export function StatTile({ label, value, href }: { label: string; value: ReactNode; href?: string }) {
+  const body = (
+    <>
+      <span className="truncate text-[0.6875rem] font-medium text-muted">{label}</span>
+      <span className="tabular truncate text-[0.9375rem] font-semibold">{value}</span>
+    </>
+  );
+  const cls = "flex min-h-11 min-w-0 flex-col justify-center rounded-control bg-surface-2 px-2.5 py-2 shadow-recessed";
+  return href ? <Link href={href} className={cx(cls, "transition-colors hover:bg-surface-hover")}>{body}</Link> : <div className={cls}>{body}</div>;
+}
 
 const SHEET_BASE =
   "m-auto max-h-[92dvh] w-[calc(100%-1.5rem)] max-w-lg flex-col overflow-hidden rounded-sheet border bg-surface p-0 text-text shadow-float backdrop:bg-scrim";
 /** A modal sheet (`<dialog>`): add `open:flex` and the layout you need. */
-export const SHEET_CLASS = cx(SHEET_BASE, "border-border/70");
+export const SHEET_CLASS = cx(SHEET_BASE, "border-border");
 /** A sheet that asks before something cannot be undone: same as SHEET_CLASS with a red edge. */
 export const SHEET_DANGER_CLASS = cx(SHEET_BASE, "border-danger/40");
 /** The title row at the top of a sheet. */
@@ -173,7 +262,7 @@ export const SHEET_FOOT_CLASS = "grid grid-cols-2 gap-3 border-t border-border b
 
 /** The bar that sits just above the tab bar while something is selected. Height of the tab bar: 3.75rem. */
 export const ACTION_BAR_CLASS =
-  "fixed inset-x-0 bottom-[calc(3.75rem+env(safe-area-inset-bottom))] z-20 mx-auto w-full max-w-xl border-t border-border bg-surface/95 p-3 shadow-bar backdrop-blur-md lg:max-w-3xl lg:rounded-t-sheet lg:border";
+  "fixed inset-x-0 bottom-[calc(3.75rem+env(safe-area-inset-bottom))] z-20 mx-auto w-full max-w-xl border-t border-border bg-bar p-3 shadow-bar backdrop-blur-md lg:max-w-3xl lg:rounded-t-sheet lg:border";
 
 /** A quiet link back to the page above, with a left chevron. Same height as a button. */
 export function BackLink({ href, children }: { href: string; children: ReactNode }) {
@@ -197,9 +286,9 @@ export function Field({ label, hint, error, htmlFor, check, why, children }: {
   children: ReactNode;
 }) {
   return (
-    <div className="flex flex-col gap-1.5">
+    <div className="flex flex-col gap-1">
       <div className="flex flex-wrap items-center gap-2">
-        <label htmlFor={htmlFor} className="text-sm font-semibold">{label}{check ? <span className="sr-only"> (check this, the reader was not sure)</span> : null}</label>
+        <label htmlFor={htmlFor} className="px-0.5 text-[0.8125rem] font-semibold">{label}{check ? <span className="sr-only"> (check this, the reader was not sure)</span> : null}</label>
         {check ? <span aria-hidden="true"><Badge tone="warn">Check this</Badge></span> : null}
       </div>
       {check && why ? <p className="text-xs font-semibold text-warn">{why}</p> : null}
@@ -211,28 +300,29 @@ export function Field({ label, hint, error, htmlFor, check, why, children }: {
 }
 
 const NOTICE_TONES = {
-  neutral: "border-border bg-surface-2 text-text",
-  accent: "border-accent/25 bg-accent-soft text-accent",
-  warn: "border-warn/25 bg-warn-soft text-warn",
-  danger: "border-danger/30 bg-danger-soft text-danger",
-  gold: "border-gold/25 bg-gold-soft text-gold",
+  neutral: "bg-surface-2 text-text shadow-recessed",
+  accent: "bg-accent-soft text-accent-ink",
+  success: "bg-success-soft text-success",
+  warn: "bg-warn-soft text-warn",
+  danger: "bg-danger-soft text-danger",
+  gold: "bg-gold-soft text-gold",
 } as const;
 
 export function Notice({ tone = "neutral", children }: { tone?: keyof typeof NOTICE_TONES; children: ReactNode }) {
-  return <div className={cx("rounded-control border px-3.5 py-2.5 text-sm leading-relaxed", NOTICE_TONES[tone])}>{children}</div>;
+  return <div className={cx("rounded-control px-3 py-2 text-[0.8125rem] leading-relaxed", NOTICE_TONES[tone])}>{children}</div>;
 }
 
 export function EmptyState({ title, body, action }: { title: string; body: string; action?: ReactNode }) {
   return (
-    <Card className="flex flex-col items-center gap-3 px-6 py-10 text-center">
-      <div aria-hidden="true" className="mb-1 flex size-14 items-center justify-center rounded-full bg-surface-2 text-muted shadow-recessed">
-        <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+    <Card className="flex flex-col items-center gap-2 px-5 py-7 text-center">
+      <div aria-hidden="true" className="mb-1 flex size-11 items-center justify-center rounded-full bg-surface-2 text-muted shadow-recessed">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
           <rect x="5" y="3" width="14" height="18" rx="2" />
           <path d="M9 8h6M9 12h6M9 16h3" />
         </svg>
       </div>
-      <h2 className="text-lg font-semibold">{title}</h2>
-      <p className="max-w-xs text-sm text-muted">{body}</p>
+      <h2 className="text-base font-semibold">{title}</h2>
+      <p className="max-w-xs text-[0.8125rem] text-muted">{body}</p>
       {action}
     </Card>
   );

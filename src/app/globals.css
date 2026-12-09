@@ -5,77 +5,114 @@
  * Screens use the Tailwind names below (bg-surface, text-muted, shadow-raised,
  * rounded-card, ...) and never raw hex colors. Light first, dark follows the
  * phone's setting. Contrast ratios for every text pair are in docs/DESIGN.md.
+ *
+ * The look: soft pearl grey. Page and cards are the SAME color; depth comes
+ * only from paired shadows (a light one up and left, a dark one down and
+ * right). One steel blue accent. Colored icon tiles mark each feature.
  */
 :root {
-  /* Neutral base, cool graphite. Surfaces step up from the page. */
-  --bg: #e9ecf0;
-  --surface: #fcfdfe;
-  --surface-hover: #f3f5f8;
-  --surface-2: #e3e7ec; /* recessed wells, chips at rest, pressed controls */
-  --field: #f4f6f8; /* text inputs and selects */
-  --border: #d2d8df; /* hairlines between and around surfaces */
-  --border-strong: #848e99; /* control outlines, 3:1 or more */
-  --text: #13171c;
-  --muted: #505964;
+  --bg: #e8ebf0;
+  --surface: #e8ebf0; /* cards and rows: same as the page, lifted by shadow */
+  --surface-hover: #eceff3;
+  --surface-2: #e3e7ec; /* recessed wells, stat tiles, pressed controls */
+  --field: #e3e7ec; /* text inputs and selects (a well) */
+  --border: #d6dbe3; /* hairlines, decoration only */
+  --border-strong: #737d8e; /* outline of inputs, 3:1 or more */
+  --text: #1f2633;
+  --muted: #5a6475;
+  --muted-2: #9aa3b2; /* chevrons and other decoration only, never text */
 
-  /* One accent: deep emerald. */
-  --accent: #0e6a49;
-  --accent-hover: #0b5a3e;
-  --accent-pressed: #094c34;
-  --accent-text: #ffffff;
-  --accent-soft: #dbeee4;
+  /* One accent: steel blue. */
+  --accent: #3b5b86;
+  --accent-hover: #34527a;
+  --accent-pressed: #2c476c;
+  --accent-text: #ffffff; /* text and icons on an accent fill */
+  --accent-soft: #d7e0ec;
+  --accent-ink: #2c476c; /* accent colored text on accent-soft */
 
-  /* Status tones, each with a soft fill. */
-  --warn: #875200;
-  --warn-soft: #fbefd2;
-  --danger: #b02a1f;
-  --danger-soft: #fce8e6;
-  --gold: #765900;
-  --gold-soft: #f6edcb;
+  /* Status tones, muted, each with a soft fill. */
+  --success: #2f6b4a;
+  --success-soft: #dde8e1;
+  --warn: #8a5a00;
+  --warn-soft: #f1e6cf;
+  --danger: #a8352b;
+  --danger-soft: #f3dedb;
+  --gold: #7a5d00;
+  --gold-soft: #efe6c8;
 
-  /* Elevation: a soft shadow below paired with a faint highlight on top. */
-  /* Raised: a tight contact shadow, a soft drop below, a white glow on the upper left (the soft "pillow" look) and a lit top edge. */
-  --elev-raised: 0 1px 2px rgb(17 24 39 / 0.06), 0 4px 10px -3px rgb(17 24 39 / 0.09), 0 18px 36px -18px rgb(17 24 39 / 0.26), -4px -4px 14px -8px rgb(255 255 255 / 0.95), inset 0 1px 0 rgb(255 255 255 / 1);
-  --elev-control: 0 1px 2px rgb(17 24 39 / 0.10), 0 3px 8px -3px rgb(17 24 39 / 0.14), -2px -2px 6px -4px rgb(255 255 255 / 0.9), inset 0 1px 0 rgb(255 255 255 / 0.95), inset 0 -1px 0 rgb(17 24 39 / 0.04);
-  --elev-accent: 0 1px 2px rgb(9 76 52 / 0.25), 0 6px 14px -6px rgb(9 76 52 / 0.45), inset 0 1px 0 rgb(255 255 255 / 0.2), inset 0 -1px 0 rgb(0 0 0 / 0.12);
-  /* Recessed: shade inside the top edge, a light lip on the bottom edge. */
-  --elev-recessed: inset 0 2px 4px -1px rgb(17 24 39 / 0.14), inset 0 1px 1px rgb(17 24 39 / 0.06), inset 0 -1px 0 rgb(255 255 255 / 0.6), 0 1px 0 rgb(255 255 255 / 0.9);
-  --elev-float: 0 1px 3px rgb(17 24 39 / 0.08), 0 24px 48px -16px rgb(17 24 39 / 0.35), inset 0 1px 0 rgb(255 255 255 / 1);
-  --elev-bar: 0 -1px 0 rgb(17 24 39 / 0.03), 0 -10px 28px -16px rgb(17 24 39 / 0.22);
-  --scrim: rgb(17 24 39 / 0.42);
+  /* Icon tiles (white glyph on top, each 3:1 or more). One color per feature. */
+  --tile-orange: #d06c00;
+  --tile-indigo: #5856d6;
+  --tile-green: #2f9e4a;
+  --tile-blue: #0a6fd8;
+  --tile-red: #e0392e;
+  --tile-teal: #1a8ca3;
+  --tile-gray: #7b7f88;
+  --tile-purple: #a24fd0;
+  --tile-slate: #64788f;
+  --tile-pink: #d9365a;
+  --tile-yellow: #a87a00;
+  --tile-glyph: #ffffff;
+
+  /* Elevation: paired soft shadows. */
+  --elev-raised: -6px -6px 14px rgb(255 255 255 / 0.85), 6px 6px 16px rgb(163 173 190 / 0.45);
+  --elev-control: -4px -4px 10px rgb(255 255 255 / 0.8), 4px 4px 10px rgb(163 173 190 / 0.42);
+  --elev-accent: 3px 3px 8px rgb(59 91 134 / 0.35), -2px -2px 6px rgb(255 255 255 / 0.7);
+  --elev-recessed: inset 3px 3px 6px rgb(163 173 190 / 0.45), inset -3px -3px 6px rgb(255 255 255 / 0.8);
+  --elev-float: -8px -8px 20px rgb(255 255 255 / 0.6), 10px 14px 32px rgb(120 130 150 / 0.45);
+  --elev-bar: 0 -1px 0 rgb(163 173 190 / 0.35), 0 -6px 16px rgb(163 173 190 / 0.18);
+  --bar: rgb(232 235 240 / 0.88);
+  --scrim: rgb(31 38 51 / 0.42);
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #0b0d10;
-    --surface: #181c22;
-    --surface-hover: #1f242b;
-    --surface-2: #0f1216;
-    --field: #0e1115;
-    --border: #2c333c;
-    --border-strong: #68737f;
-    --text: #e8ecf0;
-    --muted: #9ea8b3;
+    --bg: #23272e;
+    --surface: #23272e;
+    --surface-hover: #282d35;
+    --surface-2: #20242a;
+    --field: #20242a;
+    --border: #2e333b;
+    --border-strong: #6b7380;
+    --text: #e6e9ef;
+    --muted: #9ba3b1;
+    --muted-2: #565e6b;
 
-    --accent: #4cc48d;
-    --accent-hover: #63d09f;
-    --accent-pressed: #3aa877;
-    --accent-text: #04170e;
-    --accent-soft: #123323;
+    --accent: #7fa2d4;
+    --accent-hover: #8fafdb;
+    --accent-pressed: #6f93c6;
+    --accent-text: #14202f;
+    --accent-soft: #2f3a4b;
+    --accent-ink: #a9c4ea;
 
-    --warn: #f0c062;
-    --warn-soft: #332709;
-    --danger: #ff9b93;
-    --danger-soft: #3b1715;
-    --gold: #e9cf78;
-    --gold-soft: #322a0d;
+    --success: #8cc7a2;
+    --success-soft: #26342c;
+    --warn: #e3bd73;
+    --warn-soft: #3a3224;
+    --danger: #f0a097;
+    --danger-soft: #3e2a2a;
+    --gold: #dcc57e;
+    --gold-soft: #37321f;
 
-    --elev-raised: 0 0 0 1px rgb(0 0 0 / 0.25), 0 2px 4px rgb(0 0 0 / 0.35), 0 16px 34px -14px rgb(0 0 0 / 0.85), inset 0 1px 0 rgb(255 255 255 / 0.07);
-    --elev-control: 0 1px 2px rgb(0 0 0 / 0.5), 0 3px 8px -3px rgb(0 0 0 / 0.55), inset 0 1px 0 rgb(255 255 255 / 0.08);
-    --elev-accent: 0 1px 2px rgb(0 0 0 / 0.45), 0 6px 16px -6px rgb(76 196 141 / 0.4), inset 0 1px 0 rgb(255 255 255 / 0.25);
-    --elev-recessed: inset 0 2px 5px rgb(0 0 0 / 0.55), inset 0 0 0 1px rgb(0 0 0 / 0.2), 0 1px 0 rgb(255 255 255 / 0.05);
-    --elev-float: 0 0 0 1px rgb(0 0 0 / 0.3), 0 24px 56px -16px rgb(0 0 0 / 0.85), inset 0 1px 0 rgb(255 255 255 / 0.08);
-    --elev-bar: 0 -1px 0 rgb(255 255 255 / 0.03), 0 -8px 24px -16px rgb(0 0 0 / 0.7);
+    --tile-orange: #d67000;
+    --tile-indigo: #5e5ce6;
+    --tile-green: #30a14e;
+    --tile-blue: #0a7ae0;
+    --tile-red: #e8433a;
+    --tile-teal: #1c93ab;
+    --tile-gray: #80858e;
+    --tile-purple: #a855d6;
+    --tile-slate: #6b7f99;
+    --tile-pink: #e0405f;
+    --tile-yellow: #a87a00;
+
+    --elev-raised: -5px -5px 12px rgb(255 255 255 / 0.035), 6px 6px 14px rgb(0 0 0 / 0.45);
+    --elev-control: -4px -4px 10px rgb(255 255 255 / 0.03), 4px 4px 10px rgb(0 0 0 / 0.42);
+    --elev-accent: 3px 3px 8px rgb(0 0 0 / 0.45);
+    --elev-recessed: inset 3px 3px 6px rgb(0 0 0 / 0.45), inset -2px -2px 5px rgb(255 255 255 / 0.04);
+    --elev-float: 0 0 0 1px rgb(255 255 255 / 0.04), 10px 16px 40px rgb(0 0 0 / 0.6);
+    --elev-bar: 0 -1px 0 rgb(0 0 0 / 0.35), 0 -6px 16px rgb(0 0 0 / 0.25);
+    --bar: rgb(35 39 46 / 0.9);
     --scrim: rgb(0 0 0 / 0.6);
   }
 }
@@ -90,17 +127,34 @@
   --color-border-strong: var(--border-strong);
   --color-text: var(--text);
   --color-muted: var(--muted);
+  --color-muted-2: var(--muted-2);
   --color-accent: var(--accent);
   --color-accent-hover: var(--accent-hover);
   --color-accent-pressed: var(--accent-pressed);
   --color-accent-text: var(--accent-text);
   --color-accent-soft: var(--accent-soft);
+  --color-accent-ink: var(--accent-ink);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
   --color-warn: var(--warn);
   --color-warn-soft: var(--warn-soft);
   --color-danger: var(--danger);
   --color-danger-soft: var(--danger-soft);
   --color-gold: var(--gold);
   --color-gold-soft: var(--gold-soft);
+  --color-tile-orange: var(--tile-orange);
+  --color-tile-indigo: var(--tile-indigo);
+  --color-tile-green: var(--tile-green);
+  --color-tile-blue: var(--tile-blue);
+  --color-tile-red: var(--tile-red);
+  --color-tile-teal: var(--tile-teal);
+  --color-tile-gray: var(--tile-gray);
+  --color-tile-purple: var(--tile-purple);
+  --color-tile-slate: var(--tile-slate);
+  --color-tile-pink: var(--tile-pink);
+  --color-tile-yellow: var(--tile-yellow);
+  --color-tile-glyph: var(--tile-glyph);
+  --color-bar: var(--bar);
   --color-scrim: var(--scrim);
 
   --shadow-raised: var(--elev-raised);
@@ -110,15 +164,16 @@
   --shadow-float: var(--elev-float);
   --shadow-bar: var(--elev-bar);
 
-  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI Variable Text", "Segoe UI", system-ui, Inter, Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI Variable", "Segoe UI", Inter, Roboto, sans-serif;
 }
 
 @theme {
   /* Radius scale: chips are full pills; these cover the rest. */
-  --radius-control: 0.75rem; /* buttons, inputs, segments: 12px */
-  --radius-card: 1rem; /* cards and panels: 16px */
+  --radius-control: 0.625rem; /* buttons, inputs, segments, wells, stat tiles: 10px */
+  --radius-row: 0.875rem; /* list rows: 14px */
+  --radius-card: 1.125rem; /* cards, panels and the hero: 18px */
   --radius-sheet: 1.25rem; /* dialogs and sheets: 20px */
-  --radius-thumb: 0.625rem; /* photo thumbnails: 10px */
+  --radius-thumb: 0.5rem; /* photo thumbnails and icon tiles: 8px */
 
   /* Motion: short and calm. Turned off for reduced motion below. */
   --default-transition-duration: 160ms;
@@ -143,11 +198,15 @@ body {
   background: var(--bg);
   color: var(--text);
   font-family: var(--font-sans);
+  font-size: 0.9375rem; /* 15px body */
+  line-height: 1.45;
   text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 
 h1, h2, h3 {
-  letter-spacing: -0.012em;
+  letter-spacing: -0.01em;
 }
 
 ::selection {
@@ -211,7 +270,7 @@ dialog::backdrop {
     width: 1.125rem;
     height: 1.125rem;
     margin-left: auto;
-    background-color: var(--muted);
+    background-color: var(--muted-2);
     -webkit-mask: var(--chevron) center / contain no-repeat;
     mask: var(--chevron) center / contain no-repeat;
     transition: transform 160ms cubic-bezier(0.2, 0, 0, 1);
@@ -228,13 +287,13 @@ dialog::backdrop {
     margin-right: 0.75rem;
     min-height: 2.25rem;
     padding: 0 0.875rem;
-    border: 1px solid var(--border);
+    border: 0;
     border-radius: 0.625rem;
     background: var(--surface);
     color: var(--text);
     font: inherit;
     font-size: 0.875rem;
-    font-weight: 600;
+    font-weight: 500;
     box-shadow: var(--elev-control);
     cursor: pointer;
   }

@@ -2,7 +2,8 @@
 
 import { useScanQueue } from "@/components/items/ScanQueueProvider";
 import { hasUnsaved, maySignOut } from "@/components/items/scan-queue";
-import { Button } from "@/components/ui";
+import { IconTile } from "@/components/icons";
+import { ROW_CLASS, RowText, cx } from "@/components/ui";
 import { logout } from "@/lib/auth/actions";
 
 /** Sign out. Asks first when photos on the scan list are not saved yet, because signing out loses them. */
@@ -16,7 +17,10 @@ export function SignOutButton() {
         if (!maySignOut(unsaved, (q) => window.confirm(q))) e.preventDefault();
       }}
     >
-      <Button type="submit" variant="secondary">Sign out</Button>
+      <button type="submit" className={cx(ROW_CLASS, "w-full")}>
+        <IconTile feature="signout" />
+        <RowText title="Sign out" />
+      </button>
     </form>
   );
 }

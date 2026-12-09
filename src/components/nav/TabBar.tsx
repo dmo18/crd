@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 
 const svg = (children: ReactNode) => (
-  <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+  <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
     {children}
   </svg>
 );
@@ -35,7 +35,7 @@ export function TabBar({ reviewCount = 0 }: { reviewCount?: number }) {
   return (
     <nav
       aria-label="Main"
-      className="fixed inset-x-0 bottom-0 z-10 border-t border-border/70 bg-surface/90 pb-[env(safe-area-inset-bottom)] shadow-bar backdrop-blur-md"
+      className="fixed inset-x-0 bottom-0 z-10 border-t border-border bg-bar pb-[env(safe-area-inset-bottom)] shadow-bar backdrop-blur-md"
     >
       {/* 3.75rem tall in all: sheets and selection bars sit right above it (ACTION_BAR_CLASS). */}
       <ul className="mx-auto flex h-[3.75rem] max-w-xl items-stretch justify-around px-1 py-0.5">
@@ -49,20 +49,20 @@ export function TabBar({ reviewCount = 0 }: { reviewCount?: number }) {
                 aria-current={active ? "page" : undefined}
                 className={
                   tab.emphasis
-                    ? "group my-1 flex min-h-12 min-w-16 flex-col items-center justify-center gap-0.5 rounded-control bg-accent px-3 text-xs font-semibold text-accent-text shadow-accent transition-[background-color,box-shadow,transform] hover:bg-accent-hover active:bg-accent-pressed active:shadow-recessed motion-safe:active:translate-y-px selected:bg-accent-pressed selected:shadow-recessed"
-                    : "group flex min-h-14 min-w-14 flex-col items-center justify-center gap-0.5 rounded-control px-1 text-xs font-medium text-muted transition-colors hover:text-text selected:font-semibold selected:text-accent"
+                    ? "group my-1.5 flex min-h-11 min-w-16 flex-col items-center justify-center gap-0.5 rounded-row bg-accent px-3 text-[0.65625rem] font-semibold text-accent-text shadow-accent transition-[background-color,box-shadow,transform] hover:bg-accent-hover active:bg-accent-pressed active:shadow-recessed motion-safe:active:translate-y-px selected:bg-accent-pressed selected:shadow-recessed"
+                    : "group flex min-h-14 min-w-14 flex-col items-center justify-center gap-0.5 rounded-control px-1 text-[0.65625rem] font-medium text-muted transition-colors hover:text-text selected:font-semibold selected:text-accent"
                 }
               >
                 <span
                   className={
                     tab.emphasis
                       ? "relative"
-                      : "relative flex h-7 w-12 items-center justify-center rounded-full transition-[background-color,box-shadow] group-hover:bg-surface-2 group-active:shadow-recessed group-aria-[current=page]:bg-accent-soft"
+                      : "relative flex h-7 w-11 items-center justify-center rounded-control transition-[background-color,box-shadow] group-hover:bg-surface-2 group-active:shadow-recessed group-aria-[current=page]:bg-surface-2 group-aria-[current=page]:shadow-recessed"
                   }
                 >
                   {tab.icon}
                   {waiting > 0 ? (
-                    <span aria-hidden="true" className="absolute -top-1.5 left-7 min-w-5 rounded-full bg-accent px-1 text-center text-[11px] leading-5 font-bold text-accent-text ring-2 ring-surface">
+                    <span aria-hidden="true" className="absolute -top-1.5 left-7 min-w-5 rounded-full bg-accent px-1 text-center text-[0.6875rem] leading-5 font-semibold text-accent-text ring-2 ring-bg">
                       {waiting > 99 ? "99+" : waiting}
                     </span>
                   ) : null}
