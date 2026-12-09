@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
 import { CatalogCandidates } from "@/components/items/CatalogCandidates";
-import { Badge, Card, LinkButton } from "@/components/ui";
+import { Badge, Card, LinkButton, SectionTitle } from "@/components/ui";
 import { getDb } from "@/db";
 import { catalogCards, type Item } from "@/db/schema";
 import { filedNotInCatalog, NOT_CHECKED_LINES, NOT_IN_CATALOG_LINE } from "@/lib/catalog/candidates";
@@ -44,7 +44,7 @@ export function CatalogBlock({ item }: { item: Item }) {
   return (
     <section className="flex flex-col gap-3" aria-labelledby="catalog-heading">
       <Card className="flex flex-col gap-3">
-        <h2 id="catalog-heading" className="text-lg font-semibold">Catalog card</h2>
+        <SectionTitle id="catalog-heading">Catalog card</SectionTitle>
         {card && facts ? (
           <>
             {facts.auto ? (
@@ -59,7 +59,7 @@ export function CatalogBlock({ item }: { item: Item }) {
             ) : null}
             {listing ? <p className="text-sm font-semibold">From an unverified listing. Not checked.</p> : null}
             {known.length > 0 ? (
-              <dl className="grid grid-cols-2 gap-x-3 gap-y-1 text-sm">
+              <dl className="grid grid-cols-2 gap-x-3 gap-y-1.5 rounded-control bg-surface-2 p-3 text-sm shadow-recessed">
                 {known.map(([k, v]) => (
                   <div key={k} className="contents"><dt className="text-muted">{k}</dt><dd className="break-words">{v}</dd></div>
                 ))}
@@ -71,7 +71,7 @@ export function CatalogBlock({ item }: { item: Item }) {
               </a>
             ) : null}
             {differences.length > 0 ? (
-              <div className="flex flex-col gap-2 rounded-xl border border-warn bg-warn-soft p-3">
+              <div className="flex flex-col gap-2 rounded-control border border-warn/30 bg-warn-soft p-3">
                 <p className="text-sm font-semibold">Some details differ from the catalog:</p>
                 <ul className="flex flex-col gap-1 text-sm">
                   {differences.map((d) => (
@@ -113,9 +113,9 @@ export function CatalogBlock({ item }: { item: Item }) {
         )}
       </Card>
       {first ? (
-        <details className="rounded-2xl border border-border bg-surface px-4">
+        <details className="rounded-card border border-border/70 bg-surface px-4 shadow-raised">
           <summary className="min-h-11 cursor-pointer py-3 text-base font-semibold">What the reader first read</summary>
-          <dl className="grid grid-cols-2 gap-x-3 gap-y-1 pb-3 text-sm">
+          <dl className="mb-3 grid grid-cols-2 gap-x-3 gap-y-1.5 rounded-control bg-surface-2 p-3 text-sm shadow-recessed">
             {FIRST_LABELS.map(([k, label]) => {
               const v = first.fields[k];
               if (v == null || v === "") return null;

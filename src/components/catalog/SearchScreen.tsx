@@ -1,8 +1,7 @@
 "use client";
 
-import Link from "next/link";
 import { useActionState, useState } from "react";
-import { Badge, Button, Card, Field, INPUT_CLASS, Notice } from "@/components/ui";
+import { Badge, Button, Card, Field, INPUT_CLASS, LinkButton, Notice, SEGMENT_CLASS } from "@/components/ui";
 import { SPORTS } from "@/db/schema";
 import { SPORT_LABELS } from "@/lib/items/labels";
 import {
@@ -26,7 +25,7 @@ function ResultRow({ row, itemId }: { row: SearchRow; itemId: number | null }) {
         {row.verified ? null : (
           <details className="text-sm">
             <summary className="min-h-11 cursor-pointer py-2 font-semibold">Read the details first</summary>
-            <dl className="grid grid-cols-2 gap-x-3 gap-y-1">
+            <dl className="grid grid-cols-2 gap-x-3 gap-y-1.5 rounded-control bg-surface-2 p-3 shadow-recessed">
               {row.shown.map(([k, v]) => (
                 <div key={k} className="contents"><dt className="text-muted">{k}</dt><dd className="break-words">{v}</dd></div>
               ))}
@@ -38,8 +37,8 @@ function ResultRow({ row, itemId }: { row: SearchRow; itemId: number | null }) {
           <input type="hidden" name="sourceId" value={row.sourceId} />
           {itemId === null ? null : <input type="hidden" name="itemId" value={itemId} />}
           {row.verified ? null : (
-            <label className="flex min-h-11 items-center gap-3 text-sm">
-              <input type="checkbox" name="readDetails" className="size-5 accent-accent" />
+            <label className={`${SEGMENT_CLASS} justify-start text-left`}>
+              <input type="checkbox" name="readDetails" className="size-5 shrink-0 accent-accent" />
               <span>I read the details and this is my card</span>
             </label>
           )}
@@ -71,7 +70,7 @@ export function SearchScreen({ initialText, initialSport, initialYear, itemId, i
       {itemId !== null ? (
         <Notice tone="accent">Finding the catalog card for {itemTitle}. Your own words on the item are kept.</Notice>
       ) : null}
-      <form action={action} className="flex flex-col gap-3">
+      <form action={action} className="flex flex-col gap-3 rounded-card border border-border/70 bg-surface p-4 shadow-raised">
         <Field label="Words to search" htmlFor="s-q" hint="Year, brand, player. For example: 1990 Topps Griffey.">
           <input id="s-q" name="q" type="search" value={text} onChange={(e) => setText(e.target.value)} minLength={2} maxLength={SEARCH_MAX} required className={INPUT_CLASS} />
         </Field>
@@ -94,7 +93,7 @@ export function SearchScreen({ initialText, initialSport, initialYear, itemId, i
         {state.status === "error" ? (
           <>
             <Notice tone="warn">{state.message}</Notice>
-            <Link href="/items/new" className="inline-flex min-h-11 items-center font-semibold text-accent underline">Add a card by hand</Link>
+            <LinkButton href="/items/new" variant="secondary">Add a card by hand</LinkButton>
           </>
         ) : null}
         {state.status === "done" && state.rows.length === 0 ? (
@@ -105,9 +104,9 @@ export function SearchScreen({ initialText, initialSport, initialYear, itemId, i
           <Notice tone="warn">Only unverified listings were found. Read each one before you use it.</Notice>
         ) : null}
         {loose.length > 0 ? (
-          <details className="flex flex-col gap-3">
-            <summary className="min-h-11 cursor-pointer py-2 text-base font-semibold">Unverified listings ({loose.length})</summary>
-            <ul className="flex flex-col gap-3 pt-2">{loose.map((r) => <ResultRow key={r.sourceId} row={r} itemId={itemId} />)}</ul>
+          <details className="rounded-card border border-border/70 bg-surface px-4 shadow-raised">
+            <summary className="flex min-h-11 cursor-pointer items-center text-base font-semibold">Unverified listings ({loose.length})</summary>
+            <ul className="flex flex-col gap-3 pt-2 pb-4">{loose.map((r) => <ResultRow key={r.sourceId} row={r} itemId={itemId} />)}</ul>
           </details>
         ) : null}
       </div>

@@ -1,7 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Button } from "@/components/ui";
+import { Button, SHEET_CLASS, SHEET_FOOT_CLASS, SHEET_HEAD_CLASS } from "@/components/ui";
+
+const FOR_GOOD_SHEET = `${SHEET_CLASS.replace("border-border/70", "border-danger/40")} open:flex`;
 
 const items = (n: number) => `${n.toLocaleString("en-US")} ${n === 1 ? "item" : "items"}`;
 
@@ -41,9 +43,11 @@ export function ForGoodSheet({ count, run, onClose, onDone }: {
 
   return (
     <dialog ref={ref} aria-labelledby="forgood-title" onClose={onClose} onCancel={(e) => { if (busy) e.preventDefault(); }}
-      className="m-auto w-[min(32rem,calc(100vw-2rem))] rounded-2xl border border-danger bg-surface p-4 text-text backdrop:bg-black/50">
-      <div className="flex flex-col gap-3">
-        <h2 id="forgood-title" className="text-lg font-bold">Delete for good</h2>
+      className={FOR_GOOD_SHEET}>
+      <div className={SHEET_HEAD_CLASS}>
+        <h2 id="forgood-title" className="text-lg font-semibold tracking-tight text-danger">Delete for good</h2>
+      </div>
+      <div className="flex flex-col gap-3 overflow-y-auto p-4">
         {step === 1 ? (
           <>
             <p className="text-base">This erases {what} completely:</p>
@@ -52,7 +56,7 @@ export function ForGoodSheet({ count, run, onClose, onDone }: {
               <li>all {count === 1 ? "its" : "their"} photos</li>
               <li>{count === 1 ? "its" : "their"} value history and Manage history</li>
             </ul>
-            <p className="text-sm text-muted">It does not go to Recently deleted.</p>
+            <p className="rounded-control bg-surface-2 px-3 py-2 text-sm text-muted shadow-recessed">It does not go to Recently deleted.</p>
             <div className="flex flex-col gap-2">
               <Button type="button" variant="danger" onClick={() => setStep(2)}>Go on</Button>
               <Button type="button" variant="secondary" onClick={() => ref.current?.close()}>Cancel</Button>
@@ -61,7 +65,7 @@ export function ForGoodSheet({ count, run, onClose, onDone }: {
         ) : (
           <>
             <p role="alert" className="text-base font-bold text-danger">Delete {what} for good? This can not be undone.</p>
-            {error ? <p role="alert" className="text-sm text-danger">{error}</p> : null}
+            {error ? <p role="alert" className="rounded-control border border-danger/30 bg-danger-soft p-3 text-sm text-danger">{error}</p> : null}
             <div className="flex flex-col gap-2">
               <Button type="button" variant="danger" disabled={busy} onClick={() => void go()}>{busy ? "Deleting" : `Yes, delete ${count === 1 ? "it" : items(count)} for good`}</Button>
               <Button type="button" variant="secondary" disabled={busy} onClick={() => ref.current?.close()}>No, keep {count === 1 ? "it" : "them"}</Button>

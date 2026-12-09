@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Card, EmptyState, LinkButton, PageHeader } from "@/components/ui";
+import { Card, EmptyState, LinkButton, PageHeader, ROW_CLASS, SectionTitle } from "@/components/ui";
 import { requireOwner } from "@/lib/auth/guard";
 import { SPORT_LABELS } from "@/lib/items/labels";
 import { cardsWithoutSet, listOwnedSets, ownedLine } from "@/lib/sets/view";
@@ -31,10 +31,10 @@ export default async function SetsPage() {
     <div className="flex flex-col gap-4">
       <PageHeader title="Sets" subtitle={`${plural(sets.length, "set", "sets")} you have cards from. Open one to see what you are missing.`} />
       {sports.map((sport) => (
-        <Card key={sport ?? "none"} className="flex flex-col gap-1">
-          <h2 className="pb-1 text-lg font-semibold">{sport ? SPORT_LABELS[sport] : "Sport not known"}</h2>
+        <Card key={sport ?? "none"} className="flex flex-col gap-2">
+          <SectionTitle>{sport ? SPORT_LABELS[sport] : "Sport not known"}</SectionTitle>
           {sets.filter((s) => s.sport === sport).map((s) => (
-            <Link key={s.key} href={`/sets/${s.key}`} className="flex min-h-11 items-center justify-between gap-3 rounded-xl bg-surface-2 px-3 py-2">
+            <Link key={s.key} href={`/sets/${s.key}`} className={`${ROW_CLASS} justify-between`}>
               <span className="min-w-0">
                 <span className="block font-semibold break-words">{s.title}</span>
                 <span className="block text-sm text-muted">

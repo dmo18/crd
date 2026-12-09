@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { LocalTime } from "@/components/activity/LocalTime";
 import { CopyMissing } from "@/components/sets/CopyMissing";
 import { GetChecklist } from "@/components/sets/GetChecklist";
-import { Badge, Button, Card, Notice, PageHeader } from "@/components/ui";
+import { Badge, Button, buttonClass, Card, CHIP_CLASS, Notice, PageHeader, ROW_CLASS, SectionTitle } from "@/components/ui";
 import { requireOwner } from "@/lib/auth/guard";
 import { toggleWantAction } from "@/lib/sets/actions";
 import { SET_KEY_RE } from "@/lib/sets/identity";
@@ -26,7 +26,7 @@ function Row({ r, setKey, hasList }: { r: SetRow; setKey: string; hasList: boole
     const copies = copiesLine(r.items.reduce((n, i) => n + i.quantity, 0));
     return (
       <li>
-        <Link href={`/items/${first.id}`} className="flex min-h-11 items-center justify-between gap-3 rounded-xl bg-surface-2 px-3 py-2">
+        <Link href={`/items/${first.id}`} className={`${ROW_CLASS} justify-between`}>
           <span className="min-w-0">
             <span className="block font-semibold break-words">{num} {r.player ?? ""}</span>
             {r.listSays ? <span className="block text-sm text-warn">The list says {r.listSays}. Check the name.</span> : null}
@@ -34,7 +34,7 @@ function Row({ r, setKey, hasList }: { r: SetRow; setKey: string; hasList: boole
           </span>
           <span className="flex shrink-0 flex-col items-end gap-1">
             <Badge tone="accent">Owned</Badge>
-            {copies ? <span className="text-sm text-muted">{copies}</span> : null}
+            {copies ? <span className="tabular text-sm text-muted">{copies}</span> : null}
             {review ? <Badge tone="warn">In Review</Badge> : null}
           </span>
         </Link>
@@ -42,7 +42,7 @@ function Row({ r, setKey, hasList }: { r: SetRow; setKey: string; hasList: boole
     );
   }
   return (
-    <li className="flex min-h-11 items-center justify-between gap-3 rounded-xl border border-border px-3 py-1">
+    <li className="flex min-h-11 items-center justify-between gap-3 rounded-control border border-border bg-surface-2 px-3 py-1.5 shadow-recessed">
       <span className="min-w-0">
         <span className="block font-semibold break-words">{num} {r.player ?? ""}</span>
         {/* The button says Wanted; the line only says what the card is (review 7: not "Wanted Wanted"). */}
@@ -54,7 +54,7 @@ function Row({ r, setKey, hasList }: { r: SetRow; setKey: string; hasList: boole
           <input type="hidden" name="number" value={r.numberKey} />
           <input type="hidden" name="want" value={r.wanted ? "no" : "yes"} />
           <Button
-            type="submit" variant={r.wanted ? "primary" : "secondary"} aria-pressed={r.wanted}
+            type="submit" variant="secondary" aria-pressed={r.wanted}
             aria-label={r.wanted ? `Stop wanting ${num} ${r.player ?? ""}` : `Want ${num} ${r.player ?? ""}`}
             className="min-w-24"
           >
@@ -102,7 +102,7 @@ export default async function SetPage({ params, searchParams }: { params: Promis
       </div>
 
       <Card className="flex flex-col gap-3">
-        <h2 className="text-lg font-semibold">Checklist</h2>
+        <SectionTitle>Checklist</SectionTitle>
         {present && checklist ? (
           <>
             {view.percent != null ? (
@@ -110,7 +110,7 @@ export default async function SetPage({ params, searchParams }: { params: Promis
                 <p className="text-3xl font-bold tabular">{view.percent}% complete</p>
                 <div
                   role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={view.percent} aria-label="Percent complete"
-                  className="h-3 w-full overflow-hidden rounded-full bg-surface-2"
+                  className="h-2 w-full overflow-hidden rounded-full bg-surface-2 shadow-recessed"
                 >
                   <div className="h-full rounded-full bg-accent" style={{ width: `${view.percent}%` }} />
                 </div>
@@ -153,7 +153,7 @@ export default async function SetPage({ params, searchParams }: { params: Promis
           <Link
             key={t.show} href={t.show === "all" ? `/sets/${key}` : `/sets/${key}?show=${t.show}`}
             aria-current={show === t.show ? "page" : undefined}
-            className={`inline-flex min-h-11 items-center rounded-full border px-4 text-sm font-semibold ${show === t.show ? "border-accent bg-accent-soft text-accent" : "border-border bg-surface text-text"}`}
+            className={CHIP_CLASS}
           >
             {t.label}{t.n != null ? ` ${t.n.toLocaleString("en-US")}` : ""}
           </Link>
@@ -165,7 +165,7 @@ export default async function SetPage({ params, searchParams }: { params: Promis
           <CopyMissing text={missingText(view)} count={missingCount} />
           <a
             href={`/api/sets/${key}/missing`} download
-            className="inline-flex min-h-11 items-center justify-center rounded-xl border border-border bg-surface-2 px-4 text-base font-semibold text-text"
+            className={buttonClass("secondary")}
           >
             Download missing and wanted (CSV)
           </a>
@@ -183,20 +183,20 @@ export default async function SetPage({ params, searchParams }: { params: Promis
       )}
 
       {view.noNumber.length > 0 && (show === "all" || show === "owned") ? (
-        <section className="flex flex-col gap-2">
-          <h2 className="text-lg font-semibold">Owned, number not known</h2>
+        <Card className="flex flex-col gap-2">
+          <SectionTitle>Owned, number not known</SectionTitle>
           <p className="text-sm text-muted">Add the card number on the card&apos;s page to place it on the list.</p>
           <ul className="flex flex-col gap-2">
             {view.noNumber.map((c) => (
               <li key={c.id}>
-                <Link href={`/items/${c.id}`} className="flex min-h-11 items-center justify-between gap-3 rounded-xl bg-surface-2 px-3 py-2">
+                <Link href={`/items/${c.id}`} className={`${ROW_CLASS} justify-between`}>
                   <span className="min-w-0 font-semibold break-words">{c.player ?? c.title}</span>
                   {c.inReview ? <Badge tone="warn">In Review</Badge> : null}
                 </Link>
               </li>
             ))}
           </ul>
-        </section>
+        </Card>
       ) : null}
     </div>
   );

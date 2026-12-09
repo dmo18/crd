@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import { UndoNotice, type UndoOffer } from "@/components/manage/UndoNotice";
 import { ForGoodSheet } from "@/components/ForGoodSheet";
-import { Button } from "@/components/ui";
+import { ACTION_BAR_CLASS, Badge, Button, Card, SectionTitle } from "@/components/ui";
 import { deleteForGoodAction } from "@/lib/items/bulk-actions";
 import { confirmReviewItemsAction, deleteReviewItemsAction } from "@/lib/items/review-actions";
 import type { ReviewGroupId } from "@/lib/items/review-groups";
@@ -99,14 +99,14 @@ export function ReviewGroups({ groups, details, undo }: { groups: ReviewGroupVie
   return (
     <div className="flex flex-col gap-4">
       <UndoNotice offer={undo} message={message} onUndone={() => setMessage(null)} />
-      {error ? <p role="alert" className="rounded-2xl border border-danger p-3 text-sm text-danger">{error}</p> : null}
+      {error ? <p role="alert" className="rounded-control border border-danger/30 bg-danger-soft p-3 text-sm text-danger">{error}</p> : null}
 
       {groups.map((g) => {
         const allTicked = g.rows.length > 0 && g.rows.every((r) => isTicked(r.id));
         return (
-          <section key={g.id} aria-labelledby={`group-${g.id}`} className="flex flex-col gap-3">
-            <div className="flex flex-col gap-1">
-              <h2 id={`group-${g.id}`} className="text-lg font-semibold">{g.title} ({g.rows.length})</h2>
+          <Card key={g.id} aria-labelledby={`group-${g.id}`} className="flex flex-col gap-3">
+            <div className="flex flex-col">
+              <SectionTitle id={`group-${g.id}`} action={<Badge tone="neutral"><span className="tabular">{g.rows.length}</span></Badge>}>{g.title}</SectionTitle>
               <p className="text-sm text-muted">{g.help}</p>
             </div>
             {g.rows.length === 0 ? (
@@ -116,25 +116,25 @@ export function ReviewGroups({ groups, details, undo }: { groups: ReviewGroupVie
                 <Button type="button" variant="secondary" onClick={() => toggleGroup(g)}>
                   {allTicked ? "Unselect this group" : "Select all in this group"}
                 </Button>
-                <ul className="flex flex-col gap-3">
+                <ul className="flex flex-col divide-y divide-border">
                   {g.rows.map((r) => (
-                    <li key={r.id} className="flex flex-col gap-2 rounded-2xl border border-border bg-surface p-2">
+                    <li key={r.id} className="flex flex-col gap-2 py-2 first:pt-0 last:pb-0">
                       <div className="flex items-start gap-1">
                         <label className="flex size-11 shrink-0 items-center justify-center">
                           <input type="checkbox" aria-label={`Select ${r.title}`} checked={isTicked(r.id)} onChange={() => toggle(r.id)}
                             className="size-6 accent-accent" />
                         </label>
-                        <Link href={`/items/${r.id}`} className="flex min-h-11 min-w-0 flex-1 items-start gap-3 rounded-xl p-1">
+                        <Link href={`/items/${r.id}`} className="flex min-h-11 min-w-0 flex-1 items-start gap-3 rounded-control p-1 hover:bg-surface-hover">
                           {r.thumb ? (
                             // Plain img: photos come from our own /api/images route, already resized.
                             // eslint-disable-next-line @next/next/no-img-element
-                            <img src={`/api/images/${r.thumb}`} alt={`Photo of ${r.title}`} className="size-16 shrink-0 rounded-lg bg-surface-2 object-contain" />
+                            <img src={`/api/images/${r.thumb}`} alt={`Photo of ${r.title}`} className="size-16 shrink-0 rounded-thumb bg-surface-2 object-contain shadow-recessed" />
                           ) : (
-                            <div aria-hidden="true" className="size-16 shrink-0 rounded-lg bg-surface-2" />
+                            <div aria-hidden="true" className="size-16 shrink-0 rounded-thumb bg-surface-2 shadow-recessed" />
                           )}
                           <div className="flex min-w-0 flex-1 flex-col gap-1">
                             <p className="font-semibold break-words">{r.title}</p>
-                            <p className="text-sm text-muted">{r.value}</p>
+                            <p className="text-sm text-muted tabular">{r.value}</p>
                             {r.check.length > 0 ? <p className="text-sm font-semibold text-warn break-words">Check this: {r.check.join(", ")}</p> : null}
                             {r.checkWhy && r.checkWhy.length > 0 ? (
                               <ul className="flex flex-col gap-0.5 text-sm text-warn break-words">
@@ -150,7 +150,7 @@ export function ReviewGroups({ groups, details, undo }: { groups: ReviewGroupVie
                         </Link>
                       </div>
                       {details[r.id] ? (
-                        <details className="rounded-xl border border-border">
+                        <details className="rounded-control border border-border bg-surface-2 shadow-recessed">
                           <summary className="flex min-h-11 cursor-pointer items-center px-3 text-sm font-semibold text-accent">More for this card</summary>
                           <div className="flex flex-col gap-3 p-3 pt-0">{details[r.id]}</div>
                         </details>
@@ -160,12 +160,12 @@ export function ReviewGroups({ groups, details, undo }: { groups: ReviewGroupVie
                 </ul>
               </>
             )}
-          </section>
+          </Card>
         );
       })}
 
       {selected.length > 0 ? (
-        <div className="fixed inset-x-0 bottom-[calc(3.75rem+env(safe-area-inset-bottom))] z-20 mx-auto w-full max-w-xl border-t border-border bg-surface p-3 shadow-lg lg:max-w-3xl lg:rounded-t-2xl lg:border">
+        <div className={ACTION_BAR_CLASS}>
           {askDelete ? (
             <div className="flex flex-col gap-2">
               <p role="alert" className="text-sm font-semibold">Delete {items(selected.length)}? They go to Recently deleted for 30 days.</p>

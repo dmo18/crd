@@ -1,7 +1,7 @@
 import { FilterSheet } from "@/components/items/FilterSheet";
 import { SmartChips } from "@/components/items/SmartChips";
 import { SubmitOnChange } from "@/components/items/SubmitOnChange";
-import { Button, Field, INPUT_CLASS, LinkButton } from "@/components/ui";
+import { Button, Field, INPUT_CLASS, LinkButton, SEGMENT_CLASS } from "@/components/ui";
 import { ITEM_KINDS, ITEM_STATUSES, RARITY_TIERS, SPORTS, type Location } from "@/db/schema";
 import { KIND_LABELS, RARITY_LABELS, SPORT_LABELS, STATUS_LABELS as ITEM_STATUS_LABELS } from "@/lib/items/labels";
 import { countFilters, type InventoryFilters as Filters } from "@/lib/items/query";
@@ -71,7 +71,7 @@ export function InventoryFilters({ filters, locations, action = "/items" }: {
   return (
     <>
     <SmartChips filters={filters} basePath={action} />
-    <form method="get" action={action} className="flex flex-col gap-3 pb-4">
+    <form method="get" action={action} className="mb-4 flex flex-col gap-3 rounded-card border border-border/70 bg-surface p-4 shadow-raised">
       {filters.missing ? <input type="hidden" name="missing" value={filters.missing} /> : null}
       {filters.flag ? <input type="hidden" name="flag" value={filters.flag} /> : null}
       {filters.player ? <input type="hidden" name="player" value={filters.player} /> : null}
@@ -165,8 +165,8 @@ export function InventoryFilters({ filters, locations, action = "/items" }: {
             <option value="not_sure">Version not sure</option>
           </select>
         </Field>
-        <fieldset className="flex flex-col">
-          <legend className="pb-1 text-sm font-semibold">Only show</legend>
+        <fieldset className="grid grid-cols-1 gap-2 min-[400px]:grid-cols-2">
+          <legend className="pb-2 text-sm font-semibold">Only show</legend>
           <Check id="inv-rookie" name="rookie" label="Rookies" on={filters.rookie === true} />
           {(Object.keys(MARK_LABELS) as (keyof typeof MARK_LABELS)[]).map((k) => (
             <Check key={k} id={`inv-${k}`} name={k} label={MARK_LABELS[k]} on={filters[k] === true} />
@@ -183,7 +183,7 @@ export function InventoryFilters({ filters, locations, action = "/items" }: {
           </Field>
         </div>
       </FilterSheet>
-      {active.length > 0 ? <p className="text-sm text-muted">Filters on: {active.join(", ")}</p> : null}
+      {active.length > 0 ? <p className="rounded-control bg-surface-2 px-3 py-2 text-sm text-muted shadow-recessed">Filters on: {active.join(", ")}</p> : null}
       <div className="grid grid-cols-2 gap-3">
         <Button type="submit">Search</Button>
         <LinkButton href={action} variant="secondary">Clear all</LinkButton>
@@ -195,8 +195,8 @@ export function InventoryFilters({ filters, locations, action = "/items" }: {
 
 function Check({ id, name, label, on }: { id: string; name: string; label: string; on: boolean }) {
   return (
-    <label htmlFor={id} className="flex min-h-11 items-center gap-3 text-base font-semibold">
-      <input id={id} name={name} type="checkbox" value="1" defaultChecked={on} className="size-6 accent-accent" />
+    <label htmlFor={id} className={`${SEGMENT_CLASS} justify-start text-left`}>
+      <input id={id} name={name} type="checkbox" value="1" defaultChecked={on} className="size-5 shrink-0 accent-accent" />
       {label}
     </label>
   );

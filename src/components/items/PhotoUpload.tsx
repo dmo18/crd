@@ -48,11 +48,11 @@ export function PhotoUpload(props: Props) {
     return <Button type="button" variant="secondary" className="w-full" onClick={() => setOpen(true)}>{props.title}</Button>;
   }
   return (
-    <div className="flex flex-col gap-3 rounded-2xl border border-border bg-surface p-4">
+    <div className="flex flex-col gap-3 rounded-card border border-border/70 bg-surface p-4 shadow-raised">
       <PhotoPicker label={props.title} max={1} value={files} onChange={setFiles} disabled={busy} />
       {error ? <p role="alert" className="text-sm text-danger">{error}</p> : null}
       {busy ? <p role="status" className="text-sm text-muted">Saving the photo...</p> : null}
-      <div className="flex flex-col gap-3 sm:flex-row">
+      <div className="grid grid-cols-2 gap-3">
         <Button type="button" disabled={busy || files.length === 0} onClick={() => void save()}>Save this photo</Button>
         <Button type="button" variant="secondary" disabled={busy} onClick={() => { setOpen(false); setFiles([]); setError(null); }}>Cancel</Button>
       </div>

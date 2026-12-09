@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, type ReactNode } from "react";
-import { Button, Field, INPUT_CLASS, Notice } from "@/components/ui";
+import { Button, Card, Field, INPUT_CLASS, Notice, SectionTitle, SEGMENT_CLASS } from "@/components/ui";
 import type { Item, ItemKind } from "@/db/schema";
 import { CONDITIONS, PRODUCT_TYPES, RARITY_TIERS, SEAL_STATES, SPORTS } from "@/db/schema";
 import { createItemAction, saveItemAction, type SaveState } from "@/lib/items/actions";
@@ -20,10 +20,10 @@ const FLAGS = [
 
 function Group({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section className="flex flex-col gap-3">
-      <h3 className="text-base font-semibold">{title}</h3>
+    <Card className="flex flex-col gap-3">
+      <SectionTitle>{title}</SectionTitle>
       {children}
-    </section>
+    </Card>
   );
 }
 
@@ -83,7 +83,7 @@ export function ItemForm({ item: given, create, locations = [], check = [], chec
   };
 
   return (
-    <form action={action} className="flex flex-col gap-6">
+    <form action={action} className="flex flex-col gap-4">
       {create ? <input type="hidden" name="kind" value={create} /> : <input type="hidden" name="id" value={item.id} />}
 
       <Group title="What it is">
@@ -121,11 +121,11 @@ export function ItemForm({ item: given, create, locations = [], check = [], chec
         </Field>
         {isCard ? (
           <>
-            <fieldset className="flex flex-col gap-1">
-              <legend className="pb-1 text-sm font-semibold">This card is a</legend>
+            <fieldset className="grid grid-cols-1 gap-2 min-[400px]:grid-cols-2">
+              <legend className="pb-2 text-sm font-semibold">This card is a</legend>
               {FLAGS.map(([name, label]) => (
-                <label key={name} className="flex min-h-11 items-center gap-3">
-                  <input type="checkbox" name={name} defaultChecked={item[name]} className="size-5 accent-accent" />
+                <label key={name} className={`${SEGMENT_CLASS} justify-start text-left`}>
+                  <input type="checkbox" name={name} defaultChecked={item[name]} className="size-5 shrink-0 accent-accent" />
                   <span>{label}</span>
                 </label>
               ))}
@@ -136,8 +136,8 @@ export function ItemForm({ item: given, create, locations = [], check = [], chec
               {!create && !rookie.sourceRecorded && rookie.state === "yes" ? <p className="pb-1 text-sm text-muted">Source not recorded.</p> : null}
               <div className="grid grid-cols-2 gap-2">
                 {ROOKIE_STATES.map((v) => (
-                  <label key={v} className="flex min-h-11 items-center gap-3 rounded-xl border border-border bg-surface-2 px-3">
-                    <input type="radio" name="rookieState" value={v} defaultChecked={rookie.state === v} className="size-5 accent-accent" />
+                  <label key={v} className={`${SEGMENT_CLASS} justify-start text-left`}>
+                    <input type="radio" name="rookieState" value={v} defaultChecked={rookie.state === v} className="size-5 shrink-0 accent-accent" />
                     <span>{ROOKIE_STATE_LABELS[v]}</span>
                   </label>
                 ))}

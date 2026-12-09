@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useState } from "react";
-import { Button } from "@/components/ui";
+import { Button, Card, SectionTitle } from "@/components/ui";
 import { editPhotoAction, restorePhotoAction, type PhotoState } from "@/lib/items/photo-actions";
 import { PhotoUpload } from "./PhotoUpload";
 
@@ -47,12 +47,12 @@ export function PhotoTools({ itemId, imageId, src, alt, hasOriginal, canReplace 
   );
   const working = turning || trimming || restoring;
   const anyCut = cut.top + cut.bottom + cut.left + cut.right > 0;
-  const shade = "pointer-events-none absolute bg-black/60";
+  const shade = "pointer-events-none absolute bg-scrim";
 
   return (
-    <div className="flex flex-col gap-5">
-      <div className="flex flex-col gap-2">
-        <div className="max-h-[65vh] overflow-auto rounded-xl bg-black" tabIndex={0} role="region" aria-label="The photo. Scroll to move around when zoomed in.">
+    <div className="flex flex-col gap-4">
+      <Card className="flex flex-col gap-2">
+        <div className="max-h-[65vh] overflow-auto rounded-card bg-surface-2 shadow-recessed" tabIndex={0} role="region" aria-label="The photo. Scroll to move around when zoomed in.">
           <div className="relative" style={{ width: `${zoom * 100}%` }}>
             {/* Plain img: photos come from our own /api/images route. */}
             {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -71,25 +71,28 @@ export function PhotoTools({ itemId, imageId, src, alt, hasOriginal, canReplace 
             onClick={() => setZoom(ZOOMS[Math.min(ZOOMS.length - 1, ZOOMS.indexOf(zoom) + 1)]!)}>Bigger</Button>
         </div>
         <p className="text-xs text-muted">You can also pinch the screen to zoom.</p>
-      </div>
+      </Card>
 
+      <Card className="flex flex-col gap-2">
       <form action={turnAction} className="flex flex-col gap-2">
         <input type="hidden" name="itemId" value={itemId} />
         <input type="hidden" name="imageId" value={imageId} />
         <input type="hidden" name="kind" value="turn" />
-        <h2 className="text-lg font-semibold">Turn</h2>
-        <div className="flex gap-2">
+        <SectionTitle>Turn</SectionTitle>
+        <div className="flex gap-3">
           <Button type="submit" name="direction" value="left" variant="secondary" className="flex-1" disabled={working}>Turn left</Button>
           <Button type="submit" name="direction" value="right" variant="secondary" className="flex-1" disabled={working}>Turn right</Button>
         </div>
         <Result state={turnState} />
       </form>
+      </Card>
 
+      <Card className="flex flex-col gap-3">
       <form action={trimAction} className="flex flex-col gap-3">
         <input type="hidden" name="itemId" value={itemId} />
         <input type="hidden" name="imageId" value={imageId} />
         <input type="hidden" name="kind" value="trim" />
-        <h2 className="text-lg font-semibold">Trim</h2>
+        <SectionTitle>Trim</SectionTitle>
         <p className="text-sm text-muted">Cut away the edges you do not want. The dark parts above show what will go.</p>
         {SIDES.map(([side, label]) => (
           <div key={side} className="flex flex-col gap-1">
@@ -104,24 +107,25 @@ export function PhotoTools({ itemId, imageId, src, alt, hasOriginal, canReplace 
             />
           </div>
         ))}
-        <div className="flex gap-2">
+        <div className="flex gap-3">
           <Button type="submit" className="flex-1" disabled={working || !anyCut}>Trim the photo</Button>
           <Button type="button" variant="secondary" disabled={working || !anyCut} onClick={() => setCut({ top: 0, bottom: 0, left: 0, right: 0 })}>Clear</Button>
         </div>
         <Result state={trimState} />
       </form>
+      </Card>
 
       {working ? <p role="status" className="text-sm text-muted">Working on the photo. This takes a few seconds.</p> : null}
 
       {hasOriginal ? (
-        <div className="flex flex-col gap-2">
-          <h2 className="text-lg font-semibold">The original</h2>
+        <Card className="flex flex-col gap-2">
+          <SectionTitle>The original</SectionTitle>
           {asking ? (
-            <form action={restoreAction} className="flex flex-col gap-3">
+            <form action={restoreAction} className="flex flex-col gap-3 rounded-control bg-surface-2 p-3 shadow-recessed">
               <input type="hidden" name="itemId" value={itemId} />
               <input type="hidden" name="imageId" value={imageId} />
               <p role="alert" className="text-sm font-semibold">Go back to the photo as it was? The turning and trimming you did are removed.</p>
-              <div className="flex gap-2">
+              <div className="flex gap-3">
                 <Button type="submit" className="flex-1" disabled={working}>Yes, go back</Button>
                 <Button type="button" variant="secondary" className="flex-1" disabled={working} onClick={() => setAsking(false)}>Cancel</Button>
               </div>
@@ -130,7 +134,7 @@ export function PhotoTools({ itemId, imageId, src, alt, hasOriginal, canReplace 
             <Button type="button" variant="secondary" className="w-full" disabled={working} onClick={() => setAsking(true)}>Back to the original photo</Button>
           )}
           <Result state={restoreState} />
-        </div>
+        </Card>
       ) : (
         <p className="text-sm text-muted">The first time you turn or trim, the photo as it is now is kept so you can go back to it.</p>
       )}

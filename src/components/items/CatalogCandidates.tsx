@@ -25,7 +25,7 @@ function SourceLink({ url }: { url: string | null }) {
 
 function CandidateRow({ id, row, action, pending }: { id: number; row: Row; action: (f: FormData) => void; pending: boolean }) {
   return (
-    <li className="flex flex-col gap-1 rounded-xl border border-border bg-surface-2 p-3">
+    <li className="flex flex-col gap-1 rounded-card border border-border/70 bg-surface p-3 shadow-control">
       <p className="font-semibold break-words">{row.line}</p>
       {row.verified ? null : <div><Badge tone="warn">Unverified listing</Badge></div>}
       {row.differs ? <p className="text-sm break-words">{row.differs}</p> : null}
@@ -72,7 +72,7 @@ export function CatalogCandidates({ id, title, view, notCheckedLine }: {
           {view.linked.verified ? null : <p className="text-sm font-semibold">From an unverified listing. Not checked.</p>}
           <SourceLink url={view.linked.url} />
           {view.linked.differences.length > 0 ? (
-            <div className="flex flex-col gap-2 rounded-xl border border-warn bg-warn-soft p-3">
+            <div className="flex flex-col gap-2 rounded-control border border-warn/30 bg-warn-soft p-3">
               <p className="text-sm font-semibold">Some details differ from the catalog:</p>
               <ul className="flex flex-col gap-1 text-sm">
                 {view.linked.differences.map((d) => (
@@ -105,7 +105,7 @@ export function CatalogCandidates({ id, title, view, notCheckedLine }: {
             </details>
           ) : null}
           <p className="text-xs text-muted">Picking one fills in only empty details. What the reader read stays until you choose.</p>
-          <div className="flex gap-2">
+          <div className="flex gap-3">
             <form action={dismissCandidatesAction} className="flex-1">
               <input type="hidden" name="id" value={id} />
               <Button type="submit" variant="secondary" className="w-full" aria-label={`None of these is ${title}`}>None of these</Button>

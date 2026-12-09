@@ -1,18 +1,17 @@
 import { CopyText } from "@/components/items/CopyText";
 import { GuideRefresh } from "@/components/items/GuideRefresh";
 import { QuickValue } from "@/components/items/QuickValue";
-import { Card } from "@/components/ui";
+import { Card, SectionTitle, buttonClass } from "@/components/ui";
 import type { Item } from "@/db/schema";
 import { linkLabel, POPULATION_NOTE, priceLinks, type PriceLink } from "@/lib/links";
 import { formatCents } from "@/lib/money";
 import { guidePrice } from "@/lib/valuation/guide";
 
-const LINK_CLASS =
-  "flex min-h-11 items-center justify-center rounded-xl border border-border bg-surface-2 px-4 text-center text-base font-semibold text-text";
+const LINK_CLASS = buttonClass("secondary", "w-full text-center");
 
 function LinkList({ links }: { links: PriceLink[] }) {
   return (
-    <ul className="flex flex-col gap-2">
+    <ul className="grid grid-cols-1 gap-2 min-[400px]:grid-cols-2">
       {links.map((link) => (
         <li key={link.label}>
           <a href={link.href} target="_blank" rel="noopener noreferrer" className={LINK_CLASS}>
@@ -39,7 +38,7 @@ export function PriceLinks({ item }: { item: Item }) {
 
   return (
     <Card className="flex flex-col gap-3">
-      <h2 className="text-lg font-semibold">Find the value</h2>
+      <SectionTitle>Find the value</SectionTitle>
       {!guide.ok ? <p className="text-sm">{guide.missing}</p> : null}
       {guideBehindOwnValue ? (
         <p className="text-sm text-muted">
@@ -49,7 +48,7 @@ export function PriceLinks({ item }: { item: Item }) {
       {item.manualValueCents == null ? <GuideRefresh itemId={item.id} /> : null}
 
       {links.sales.length > 0 ? (
-        <section className="flex flex-col gap-2" aria-label="Check real sales">
+        <section className="flex flex-col gap-2 rounded-control bg-surface-2 p-3 shadow-recessed" aria-label="Check real sales">
           <h3 className="font-semibold">Check real sales</h3>
           <p className="text-sm text-muted">These open other websites. Look for recent sold prices of the same card in similar condition.</p>
           <LinkList links={links.sales} />
@@ -58,7 +57,7 @@ export function PriceLinks({ item }: { item: Item }) {
       ) : null}
 
       {links.cert.length > 0 ? (
-        <section className="flex flex-col gap-2" aria-label="Certificate">
+        <section className="flex flex-col gap-2 rounded-control bg-surface-2 p-3 shadow-recessed" aria-label="Certificate">
           <h3 className="font-semibold">Check the certificate</h3>
           <LinkList links={links.cert} />
           {needsCert ? <CopyText text={item.certNumber!.trim()} label="Copy certificate number" /> : null}
@@ -66,7 +65,7 @@ export function PriceLinks({ item }: { item: Item }) {
       ) : null}
 
       {links.population.length > 0 ? (
-        <section className="flex flex-col gap-2" aria-label="Graded copies">
+        <section className="flex flex-col gap-2 rounded-control bg-surface-2 p-3 shadow-recessed" aria-label="Graded copies">
           <h3 className="font-semibold">How many graded copies</h3>
           <LinkList links={links.population} />
           <p className="text-sm text-muted">{POPULATION_NOTE}.</p>

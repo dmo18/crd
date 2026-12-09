@@ -1,8 +1,7 @@
 "use client";
 
-import Link from "next/link";
 import { useActionState } from "react";
-import { Button, Card, Field, INPUT_CLASS } from "@/components/ui";
+import { Button, Card, Field, INPUT_CLASS, LinkButton, SectionTitle, SEGMENT_CLASS } from "@/components/ui";
 import { chooseVersionAction, showVersionsAction, type VersionActionState } from "@/lib/catalog/version-actions";
 import type { VersionView } from "@/lib/catalog/version-view";
 
@@ -20,7 +19,7 @@ export function VersionPicker({ itemId, title, view }: { itemId: number; title: 
   return (
     <section id="version" className="scroll-mt-4" aria-labelledby="version-heading">
       <Card className="flex flex-col gap-3">
-        <h2 id="version-heading" className="text-lg font-semibold">Which version is it?</h2>
+        <SectionTitle id="version-heading">Which version is it?</SectionTitle>
         <p className={view.assumed ? "text-sm font-semibold break-words" : "text-sm break-words"}>{view.stateLine}</p>
         {view.several ? <p className="text-sm font-semibold">There is more than one version of this card.</p> : null}
         <form action={show}>
@@ -38,13 +37,13 @@ export function VersionPicker({ itemId, title, view }: { itemId: number; title: 
             <fieldset className="flex flex-col gap-2">
               <legend className="pb-1 text-sm font-semibold">{view.assumed ? "The normal version is selected for now. Tap Save to keep it, or pick another" : "Pick one, then tap Save"}</legend>
               {view.list.options.map((o) => (
-                <div key={o.position} className="flex flex-col gap-1 rounded-xl border border-border bg-surface-2 p-3">
-                  <label htmlFor={`version-${o.position}`} className="flex min-h-11 items-center gap-3 text-base font-semibold">
-                    <input id={`version-${o.position}`} type="radio" name="position" value={o.position} required defaultChecked={view.assumed && o.kind === "base"} className="size-6 shrink-0 accent-accent" />
+                <div key={o.position} className="flex flex-col gap-1 rounded-control bg-surface-2 p-2 shadow-recessed">
+                  <label htmlFor={`version-${o.position}`} className={`${SEGMENT_CLASS} justify-start text-left text-base`}>
+                    <input id={`version-${o.position}`} type="radio" name="position" value={o.position} required defaultChecked={view.assumed && o.kind === "base"} className="size-5 shrink-0 accent-accent" />
                     <span className="break-words">{o.name}</span>
                   </label>
                   {o.evidence.map((e, i) => (
-                    <p key={i} className="pl-9 text-sm text-muted break-words">
+                    <p key={i} className="px-2 pl-10 text-sm text-muted break-words">
                       {e.text}
                       {e.url ? (
                         <>
@@ -57,7 +56,7 @@ export function VersionPicker({ itemId, title, view }: { itemId: number; title: 
                     </p>
                   ))}
                   {o.kind === "another" ? (
-                    <div className="pl-9">
+                    <div className="px-2 pb-1 pl-10">
                       <Field label="Name of the version" htmlFor="version-text" hint="2 to 120 characters. Only used when you pick Another version.">
                         <input id="version-text" name="text" type="text" maxLength={120} className={INPUT_CLASS} autoComplete="off" />
                       </Field>
@@ -81,12 +80,11 @@ export function VersionPicker({ itemId, title, view }: { itemId: number; title: 
 /** Review: the short way into the picker on the item page. */
 export function ChooseVersionLink({ itemId, title }: { itemId: number; title: string }) {
   return (
-    <div className="flex flex-col gap-2 rounded-xl border border-warn bg-warn-soft p-3">
+    <div className="flex flex-col gap-2 rounded-control border border-warn/30 bg-warn-soft p-3">
       <p className="text-sm font-semibold">There is more than one version of this card.</p>
-      <Link href={`/items/${itemId}#version`} aria-label={`Choose the version of ${title}`}
-        className="inline-flex min-h-11 items-center justify-center rounded-xl border border-border bg-surface-2 px-4 text-base font-semibold text-text">
+      <LinkButton href={`/items/${itemId}#version`} variant="secondary" aria-label={`Choose the version of ${title}`}>
         Choose the version
-      </Link>
+      </LinkButton>
     </div>
   );
 }

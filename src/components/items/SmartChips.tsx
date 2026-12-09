@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { CHIP_CLASS } from "@/components/ui";
 import { filterParams } from "@/components/manage/filter-url";
 import type { InventoryFilters } from "@/lib/items/query";
 
@@ -18,7 +19,7 @@ const CHIPS: Chip[] = [
 export function SmartChips({ filters, basePath }: { filters: InventoryFilters; basePath: string }) {
   return (
     <nav aria-label="Quick filters" className="-mx-4 pb-3">
-      <ul className="flex gap-2 overflow-x-auto px-4 pb-1">
+      <ul className="flex gap-2 overflow-x-auto px-4 pt-0.5 pb-2">
         {CHIPS.map((c) => {
           const on = filters[c.key] === c.value;
           const qs = filterParams(filters, { [c.key]: on ? null : c.value }).toString();
@@ -27,7 +28,7 @@ export function SmartChips({ filters, basePath }: { filters: InventoryFilters; b
               <Link
                 href={qs ? `${basePath}?${qs}` : basePath}
                 aria-current={on ? "true" : undefined}
-                className={`inline-flex min-h-11 items-center rounded-full border px-4 text-sm font-semibold whitespace-nowrap ${on ? "border-accent bg-accent text-accent-text" : "border-border bg-surface-2 text-text"}`}
+                className={CHIP_CLASS}
               >
                 {c.label}
               </Link>

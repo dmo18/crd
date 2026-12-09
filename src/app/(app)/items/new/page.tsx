@@ -1,7 +1,7 @@
 import { asc } from "drizzle-orm";
 import Link from "next/link";
 import { ItemForm } from "@/components/items/ItemForm";
-import { PageHeader } from "@/components/ui";
+import { PageHeader, SEGMENT_CLASS } from "@/components/ui";
 import { getDb } from "@/db";
 import { ITEM_KINDS, locations, type ItemKind } from "@/db/schema";
 import { requireOwner } from "@/lib/auth/guard";
@@ -26,7 +26,7 @@ export default async function NewItemPage({ searchParams }: { searchParams: Prom
             <li key={k}>
               <Link
                 href={`/items/new?kind=${k}`} aria-current={k === kind ? "page" : undefined}
-                className={`flex min-h-11 items-center justify-center rounded-xl border px-2 text-center text-sm font-semibold ${k === kind ? "border-accent bg-accent-soft text-accent" : "border-border bg-surface-2 text-text"}`}
+                className={`${SEGMENT_CLASS} h-full px-2`}
               >
                 {KIND_LABELS[k]}
               </Link>

@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, type ReactNode } from "react";
-import { Button, LinkButton } from "@/components/ui";
+import { Button, LinkButton, SHEET_CLASS, SHEET_FOOT_CLASS, SHEET_HEAD_CLASS } from "@/components/ui";
 
 /**
  * The "Filters" button and the sheet it opens. The fields are passed in and
@@ -18,14 +18,14 @@ export function FilterSheet({ count, clearHref, children }: { count: number; cle
       <dialog
         ref={ref}
         aria-labelledby="filter-sheet-title"
-        className="m-auto max-h-[92dvh] w-[calc(100%-1.5rem)] max-w-lg flex-col overflow-hidden rounded-2xl border border-border bg-surface p-0 text-text backdrop:bg-text/40 open:flex"
+        className={`${SHEET_CLASS} open:flex`}
       >
-        <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-2">
-          <h2 id="filter-sheet-title" className="text-xl font-bold">Filters{count > 0 ? ` (${count} on)` : ""}</h2>
+        <div className={SHEET_HEAD_CLASS}>
+          <h2 id="filter-sheet-title" className="text-lg font-semibold tracking-tight">Filters{count > 0 ? ` (${count} on)` : ""}</h2>
           <Button type="button" variant="ghost" onClick={() => ref.current?.close()}>Close</Button>
         </div>
-        <div className="flex flex-col gap-3 overflow-y-auto px-4 py-3">{children}</div>
-        <div className="grid grid-cols-2 gap-3 border-t border-border bg-surface px-4 py-3">
+        <div className="flex flex-col gap-4 overflow-y-auto px-4 py-4">{children}</div>
+        <div className={SHEET_FOOT_CLASS}>
           <Button type="submit">Show results</Button>
           <LinkButton href={clearHref} variant="secondary">Clear all</LinkButton>
         </div>

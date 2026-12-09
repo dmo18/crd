@@ -36,7 +36,7 @@ export function CopyMissing({ text, count }: { text: string; count: number }) {
         {state === "copied" ? `Copied ${count.toLocaleString("en-US")} ${count === 1 ? "card" : "cards"}. Paste it into a message or a note.` : null}
       </p>
       {state === "failed" ? (
-        <textarea readOnly value={text} rows={6} aria-label="The missing list" className="w-full rounded-xl border border-border bg-surface p-2 text-sm" />
+        <textarea readOnly value={text} rows={6} aria-label="The missing list" className="w-full rounded-control border border-border-strong bg-field p-2 text-sm shadow-recessed" />
       ) : null}
       {state === "failed" ? <p className="text-sm text-muted">Copy did not work here. Press and hold the text above to copy it.</p> : null}
     </div>
