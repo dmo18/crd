@@ -76,10 +76,10 @@ export function ScanStatus() {
     <div className="pointer-events-none fixed inset-x-0 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-10 flex justify-center px-4">
       <Link
         href="/scans"
-        className="pointer-events-auto inline-flex min-h-11 items-center gap-2 rounded-full border border-border bg-surface px-4 text-sm font-semibold text-text shadow-lg"
+        className="pointer-events-auto inline-flex min-h-11 items-center gap-2 rounded-full border border-border/70 bg-surface/95 px-4 text-sm font-semibold text-text shadow-float backdrop-blur-md transition-[background-color,transform] hover:bg-surface-hover active:bg-surface-2 motion-safe:active:translate-y-px"
       >
         {text.reading ? <span>{text.reading}</span> : null}
-        {text.failed ? <span className="rounded-full bg-danger-soft px-2 py-0.5 text-danger">{text.failed}</span> : null}
+        {text.failed ? <span className="rounded-full bg-danger-soft px-2 py-0.5 text-danger ring-1 ring-danger/25 ring-inset">{text.failed}</span> : null}
       </Link>
     </div>
   );

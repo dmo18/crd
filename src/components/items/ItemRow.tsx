@@ -41,19 +41,19 @@ export function ItemRow({ item }: { item: ItemSummary }) {
   return (
     <Link
       href={`/items/${item.id}`}
-      className="flex min-h-11 items-center gap-3 rounded-2xl border border-border bg-surface p-3"
+      className="flex min-h-11 items-center gap-3 rounded-card border border-border/70 bg-surface p-3 shadow-control transition-[background-color,border-color,box-shadow] hover:border-border-strong/50 hover:bg-surface-hover active:bg-surface-2 active:shadow-recessed"
     >
       {item.thumb ? (
         // Plain img: photos come from our own /api/images route, already resized.
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={`/api/images/${item.thumb}`} alt={`Photo of ${item.title}`} className="size-16 shrink-0 rounded-lg bg-surface-2 object-contain" />
+        <img src={`/api/images/${item.thumb}`} alt={`Photo of ${item.title}`} className="size-16 shrink-0 rounded-thumb bg-surface-2 object-contain shadow-recessed" />
       ) : (
-        <div aria-hidden="true" className="size-16 shrink-0 rounded-lg bg-surface-2" />
+        <div aria-hidden="true" className="size-16 shrink-0 rounded-thumb bg-surface-2 shadow-recessed" />
       )}
       <div className="flex min-w-0 flex-1 flex-col gap-1">
-        <p className="font-semibold break-words">{item.title}</p>
+        <p className="leading-snug font-semibold break-words">{item.title}</p>
         <ItemBadges item={item} />
-        <p className="text-sm text-muted">
+        <p className="text-sm text-muted tabular">
           {confidenceLabel(item.confidence)} <span aria-hidden="true">&middot;</span> {valueText(item)}
         </p>
       </div>

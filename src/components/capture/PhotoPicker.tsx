@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useId, useMemo, useRef, useState } from "react";
-import { Button } from "@/components/ui";
+import { Button, buttonClass, cx } from "@/components/ui";
 import { PHOTO_EDGE } from "@/lib/images/edges";
 import { canDecode, shrinkPhoto } from "./shrink";
 
@@ -16,8 +16,6 @@ type Props = {
   maxEdge?: number;
 };
 
-const BUTTON_STYLE =
-  "inline-flex min-h-11 flex-1 cursor-pointer items-center justify-center rounded-xl border px-4 text-base font-semibold focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-accent";
 
 export function PhotoPicker({ label, max = 1, value, onChange, disabled = false, captureFirst = false, maxEdge = PHOTO_EDGE }: Props) {
   const id = useId();
@@ -68,9 +66,10 @@ export function PhotoPicker({ label, max = 1, value, onChange, disabled = false,
   const takeId = `${id}-take`;
   const libraryId = `${id}-library`;
   const buttonLook = (primary: boolean) =>
-    `${BUTTON_STYLE} ${primary ? "border-transparent bg-accent text-accent-text" : "border-border bg-surface-2 text-text"} ${
-      locked ? "pointer-events-none opacity-50" : ""
-    }`;
+    buttonClass(
+      primary ? "primary" : "secondary",
+      cx("flex-1 text-center leading-tight focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-accent", "has-[input:disabled]:pointer-events-none has-[input:disabled]:border-transparent has-[input:disabled]:bg-surface-2 has-[input:disabled]:text-muted has-[input:disabled]:shadow-none"),
+    );
 
   return (
     <div className="flex flex-col gap-3">
@@ -116,10 +115,10 @@ export function PhotoPicker({ label, max = 1, value, onChange, disabled = false,
       {value.length > 0 ? (
         <ul className="grid grid-cols-2 gap-3">
           {value.map((file, i) => (
-            <li key={`${file.name}-${file.lastModified}-${i}`} className="flex flex-col gap-2 rounded-xl border border-border bg-surface p-2">
+            <li key={`${file.name}-${file.lastModified}-${i}`} className="flex flex-col gap-2 rounded-card border border-border/70 bg-surface p-2 shadow-raised">
               {/* Plain img: this is a local blob URL, which next/image cannot optimize. */}
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={urls[i]} alt={`Photo ${i + 1}`} className="aspect-[3/4] w-full rounded-lg bg-surface-2 object-cover" />
+              <img src={urls[i]} alt={`Photo ${i + 1}`} className="aspect-[3/4] w-full rounded-thumb bg-surface-2 object-cover" />
               <Button
                 type="button"
                 variant="secondary"

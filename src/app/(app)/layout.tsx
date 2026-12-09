@@ -1,4 +1,5 @@
 import { ScanQueueProvider } from "@/components/items/ScanQueueProvider";
+import { AppHeader } from "@/components/nav/AppHeader";
 import { ScanStatus } from "@/components/nav/ScanStatus";
 import { TabBar } from "@/components/nav/TabBar";
 import { requireOwner } from "@/lib/auth/guard";
@@ -20,9 +21,12 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   void startPhotoArchiver({ busy: scanQueueBusy });
   return (
     <ScanQueueProvider>
-      <main className="mx-auto w-full max-w-xl flex-1 p-4 pb-28">
+      <AppHeader />
+      <main className="mx-auto w-full max-w-xl flex-1 px-4 pt-4 pb-28">
         {children}
-        <footer className="mt-8 text-center text-xs text-muted">{appVersion()}</footer>
+        <footer className="mt-10 border-t border-border/70 pt-4 text-center text-xs text-muted">
+          <span className="font-semibold">Card Vault</span> <span aria-hidden="true">&middot;</span> <span className="tabular">{appVersion()}</span>
+        </footer>
       </main>
       <ScanStatus />
       <TabBar reviewCount={reviewCount()} />

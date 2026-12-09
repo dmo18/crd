@@ -35,9 +35,10 @@ export function TabBar({ reviewCount = 0 }: { reviewCount?: number }) {
   return (
     <nav
       aria-label="Main"
-      className="fixed inset-x-0 bottom-0 z-10 border-t border-border bg-surface pb-[env(safe-area-inset-bottom)]"
+      className="fixed inset-x-0 bottom-0 z-10 border-t border-border/70 bg-surface/90 pb-[env(safe-area-inset-bottom)] shadow-bar backdrop-blur-md"
     >
-      <ul className="mx-auto flex max-w-xl items-stretch justify-around px-1">
+      {/* 3.75rem tall in all: sheets and selection bars sit right above it (ACTION_BAR_CLASS). */}
+      <ul className="mx-auto flex h-[3.75rem] max-w-xl items-stretch justify-around px-1 py-0.5">
         {TABS.map((tab) => {
           const active = isActive(pathname, tab.href);
           const waiting = tab.href === "/review" ? reviewCount : 0;
@@ -48,14 +49,20 @@ export function TabBar({ reviewCount = 0 }: { reviewCount?: number }) {
                 aria-current={active ? "page" : undefined}
                 className={
                   tab.emphasis
-                    ? "my-1 flex min-h-12 min-w-14 flex-col items-center justify-center gap-0.5 rounded-xl bg-accent px-3 text-xs font-semibold text-accent-text"
-                    : `flex min-h-14 min-w-14 flex-col items-center justify-center gap-0.5 px-2 text-xs font-medium ${active ? "text-accent" : "text-muted"}`
+                    ? "group my-1 flex min-h-12 min-w-16 flex-col items-center justify-center gap-0.5 rounded-control bg-accent px-3 text-xs font-semibold text-accent-text shadow-accent transition-[background-color,box-shadow,transform] hover:bg-accent-hover active:bg-accent-pressed active:shadow-recessed motion-safe:active:translate-y-px selected:bg-accent-pressed selected:shadow-recessed"
+                    : "group flex min-h-14 min-w-14 flex-col items-center justify-center gap-0.5 rounded-control px-1 text-xs font-medium text-muted transition-colors hover:text-text selected:font-semibold selected:text-accent"
                 }
               >
-                <span className="relative">
+                <span
+                  className={
+                    tab.emphasis
+                      ? "relative"
+                      : "relative flex h-7 w-12 items-center justify-center rounded-full transition-[background-color,box-shadow] group-hover:bg-surface-2 group-active:shadow-recessed group-aria-[current=page]:bg-accent-soft"
+                  }
+                >
                   {tab.icon}
                   {waiting > 0 ? (
-                    <span aria-hidden="true" className="absolute -top-1.5 left-3.5 min-w-5 rounded-full bg-accent px-1 text-center text-[11px] leading-5 font-bold text-accent-text">
+                    <span aria-hidden="true" className="absolute -top-1.5 left-7 min-w-5 rounded-full bg-accent px-1 text-center text-[11px] leading-5 font-bold text-accent-text ring-2 ring-surface">
                       {waiting > 99 ? "99+" : waiting}
                     </span>
                   ) : null}
