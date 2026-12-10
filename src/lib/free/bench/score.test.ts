@@ -11,6 +11,10 @@ describe("markField", () => {
     expect(markField("player", "Ken Griffey Jr", "Ken Griffey Jr.")).toBe("right");
     expect(markField("player", "KEN GRIFFEY, JR.", "Ken Griffey Jr.")).toBe("right");
     expect(markField("brand", "topps", "Topps")).toBe("right");
+    // A set written with its maker in front is the same set; another maker's is not.
+    expect(markField("setName", "Fleer Ultra", "Ultra", "Fleer")).toBe("right");
+    expect(markField("setName", "Topps Ultra", "Ultra", "Fleer")).toBe("wrong");
+    expect(markField("setName", "Fleer Ultra", "Ultra")).toBe("wrong");
     expect(markField("player", "Ken Griffey Sr", "Ken Griffey Jr.")).toBe("wrong");
   });
   it("marks empty reads blank", () => {

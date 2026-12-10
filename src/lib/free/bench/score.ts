@@ -56,7 +56,7 @@ function cardNumberText(v: string | number): string {
   return String(v).trim().replace(/^#\s*/, "");
 }
 
-export function markField(field: Field, read: string | number | null | undefined, answer: string | number | null): Mark {
+export function markField(field: Field, read: string | number | null | undefined, answer: string | number | null, answerBrand: string | null = null): Mark {
   if (isBlank(read)) return answer === null ? "right" : "blank";
   if (answer === null) return "wrong";
   const r = read as string | number;
@@ -74,9 +74,12 @@ export function markField(field: Field, read: string | number | null | undefined
     case "setName": {
       // A set read by its first words counts ("Select" for "Select Draft
       // Picks"), and so does a read with more words than the answer.
+      // The set written with its maker in front ("Fleer Ultra" for Ultra by Fleer) is the same set.
       const a = normalizeText(String(answer));
-      const x = normalizeText(String(r));
-      return x !== "" && (x === a || a.startsWith(`${x} `) || x.startsWith(`${a} `)) ? "right" : "wrong";
+      const b = answerBrand ? normalizeText(answerBrand) : "";
+      const full = normalizeText(String(r));
+      const x = b && full.startsWith(`${b} `) && full !== `${b} ${b}` ? full.slice(b.length + 1) : full;
+      return x !== "" && (x === a || full === a || a.startsWith(`${x} `) || x.startsWith(`${a} `)) ? "right" : "wrong";
     }
     default:
       return normalizeText(String(r)) === normalizeText(String(answer)) ? "right" : "wrong";
@@ -85,7 +88,7 @@ export function markField(field: Field, read: string | number | null | undefined
 
 export function markCard(read: ReadValues, answer: Answer): CardMarks {
   const out = {} as CardMarks;
-  for (const f of FIELDS) out[f] = markField(f, read[f], answer[f]);
+  for (const f of FIELDS) out[f] = markField(f, read[f], answer[f], typeof answer.brand === "string" ? answer.brand : null);
   return out;
 }
 
