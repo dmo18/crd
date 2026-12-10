@@ -2,7 +2,7 @@ import sharp from "sharp";
 import { describe, expect, it } from "vitest";
 import { RecognitionError, REVIEW_THRESHOLD, type RecognitionPhoto } from "@/lib/recognition/types";
 import { ReaderDownError, type OcrResult, type TextReader } from "./ocr";
-import { FreeRecognizer, READER_DOWN } from "./recognizer";
+import { closeSpelling, FreeRecognizer, READER_DOWN } from "./recognizer";
 import type { PlayerFacts } from "./wikidata";
 
 /** A fake reader that returns set text per photo, keyed by the photo's first byte. */
@@ -220,5 +220,19 @@ describe("FreeRecognizer when the text reader itself is not working (12R final r
     const [item] = await r.recognize({ mode: "single", photos: [photo(1)] });
     expect(item.kind).toBe("card");
     expect(item.notes).toContain("Could not read the printed text clearly");
+  });
+});
+
+describe("the confirmed spelling of a misread name (owner scan 16)", () => {
+  it("takes the confirmed name for a first name a letter or two off, with the same last name", () => {
+    expect(closeSpelling("Mihael Jordan", "Michael Jordan")).toBe(true);
+    expect(closeSpelling("Ken Grifey", "Ken Griffey")).toBe(true);
+    expect(closeSpelling("Tim Hardawey", "Tim Hardaway")).toBe(true);
+    // A short last name one letter off is another person too often.
+    expect(closeSpelling("Bob Hall", "Bob Hill")).toBe(false);
+    expect(closeSpelling("Ken Grifey", "Ken Griffey Jr.")).toBe(true);
+    expect(closeSpelling("Mike Jordan", "Michael Jordan")).toBe(false);
+    expect(closeSpelling("Eddie Jordan", "Michael Jordan")).toBe(false);
+    expect(closeSpelling("Jordan", "Michael Jordan")).toBe(false);
   });
 });

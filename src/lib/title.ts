@@ -9,9 +9,19 @@ const PRODUCT_LABELS: Record<string, string> = {
   box: "box", case: "case", factory_set: "factory set", other: "sealed product",
 };
 
+/** Sports whose cards are named by the season ("1993-94 Fleer"); the year stored is its first year. */
+const SEASON_SPORTS = new Set(["basketball", "hockey"]);
+
+/** The year as collectors write it: "1993-94" for a basketball or hockey card, else "1993". */
+export function cardYear(year: number | null | undefined, sport: string | null | undefined, kind: string | null | undefined = "card"): string | null {
+  if (!year) return null;
+  if (kind !== "bulk" && sport && SEASON_SPORTS.has(sport)) return `${year}-${String((year + 1) % 100).padStart(2, "0")}`;
+  return `${year}`;
+}
+
 /** Builds the display name for an item, e.g. "1989 Upper Deck #1 Ken Griffey Jr." */
 export function buildTitle(f: TitleFields): string {
-  const years = f.year ? (f.yearEnd && f.yearEnd !== f.year ? `${f.year}-${f.yearEnd}` : `${f.year}`) : null;
+  const years = f.year ? (f.yearEnd && f.yearEnd !== f.year ? `${f.year}-${f.yearEnd}` : cardYear(f.year, f.sport, f.kind)) : null;
   // Skip the set name when it only repeats the brand.
   const brand = (f.brand ?? "").trim();
   const set = f.setName && f.setName.toLowerCase() !== brand.toLowerCase() ? f.setName : null;

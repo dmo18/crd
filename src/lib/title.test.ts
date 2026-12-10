@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildTitle } from "./title";
+import { buildTitle, cardYear } from "./title";
 
 describe("buildTitle brand handling", () => {
   it("does not repeat the brand when the set name starts with it", () => {
@@ -16,5 +16,19 @@ describe("buildTitle brand handling", () => {
   });
   it("works for sealed product too", () => {
     expect(buildTitle({ kind: "sealed", year: 1998, brand: "Upper Deck", setName: "Upper Deck Exclusives", productType: "box" })).toBe("1998 Upper Deck Exclusives box");
+  });
+});
+
+describe("season years", () => {
+  it("writes a basketball or hockey card's year as the season it was made for", () => {
+    expect(cardYear(1993, "basketball")).toBe("1993-94");
+    expect(cardYear(1999, "hockey")).toBe("1999-00");
+    expect(cardYear(1993, "baseball")).toBe("1993");
+    expect(cardYear(1993, null)).toBe("1993");
+    expect(cardYear(null, "basketball")).toBeNull();
+    expect(buildTitle({ kind: "card", sport: "basketball", year: 1993, brand: "Fleer", setName: "Fleer Ultra", cardNumber: "30", player: "Michael Jordan" }))
+      .toBe("1993-94 Fleer Ultra #30 Michael Jordan");
+    // A bulk lot keeps its own first and last year.
+    expect(buildTitle({ kind: "bulk", sport: "basketball", year: 1989, yearEnd: 1991 })).toContain("1989-1991");
   });
 });

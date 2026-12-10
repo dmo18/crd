@@ -1,5 +1,6 @@
 import type { Item } from "@/db/schema";
 import { splitSerial } from "@/lib/items/serial";
+import { cardYear } from "@/lib/title";
 
 /**
  * Links to other websites where the owner can check real prices, built only
@@ -32,11 +33,11 @@ export type PriceLinks = {
 export const POPULATION_NOTE = "This counts graded copies, not how many were printed";
 
 /**
- * eBay's "Sports Mem, Cards & Fan Shop" category. One broad category for
- * every sport on purpose: the per-sport ids could not be checked from here
- * (eBay blocks automated visits), and a wrong id would hide every result.
+ * eBay's "Sports Trading Cards" category (singles, packs and boxes of every
+ * sport). The card catalog site's own eBay links use this id; it leaves out
+ * jerseys and other fan items that the wider 64482 brought in.
  */
-export const EBAY_CATEGORY = "64482";
+export const EBAY_CATEGORY = "212";
 
 const PRODUCT_WORDS: Record<string, string> = {
   pack: "wax pack", rack_pack: "rack pack", cello_pack: "cello pack", blister: "blister pack",
@@ -53,27 +54,58 @@ function edition(item: LinkFields): string | null {
   return e && /^\d{1,6}$/.test(e) ? e : null;
 }
 
-/** The words to search for on a price site. Empty when there is nothing useful to search. */
+/** The set name to search with: none when it only repeats the brand. */
+function setWords(item: LinkFields): { brand: string | null; set: string | null } {
+  const brand = item.brand?.trim() || null;
+  const set = item.setName?.trim() || null;
+  if (!set || (brand && set.toLowerCase() === brand.toLowerCase())) return { brand, set: null };
+  // "Fleer Ultra" already holds the brand: "Fleer Fleer Ultra" finds less.
+  if (brand && set.toLowerCase().startsWith(`${brand.toLowerCase()} `)) return { brand: null, set };
+  return { brand, set };
+}
+
+function joinWords(parts: (string | number | null | undefined)[]): string {
+  const text = parts.filter((p) => p != null && p !== "").map((p) => plain(String(p))).join(" ");
+  return text.replace(/\s+/g, " ").trim().slice(0, 120).trim();
+}
+
+/**
+ * The words to search for on a price site. Empty when there is nothing useful
+ * to search. Written the way sellers title listings ("1993-94 Fleer Ultra
+ * Michael Jordan 30"): the card number without "#", which some sites drop or
+ * read as a special sign.
+ */
 export function buildSearchQuery(item: LinkFields): string {
-  let parts: (string | number | null | undefined)[];
-  const set = item.setName && item.setName.toLowerCase() !== (item.brand ?? "").toLowerCase() ? item.setName : null;
+  const { brand, set } = setWords(item);
+  const year = cardYear(item.year, item.sport, item.kind);
   if (item.kind === "card") {
     if (!item.player && !item.cardNumber) return "";
     const graded = item.grader && item.grade ? `${item.grader} ${item.grade}` : null;
     const run = edition(item);
-    parts = [
-      item.year, item.brand, set, item.player, item.cardNumber ? `#${item.cardNumber.replace(/^#+/, "")}` : null, item.variation,
+    const number = item.cardNumber ? item.cardNumber.replace(/^#+/, "") : null;
+    return joinWords([
+      year, brand, set, item.player, number, item.variation,
       item.isRookie ? "RC" : null, run ? `/${run}` : null, item.isAutograph ? "auto" : null, graded,
-    ];
-  } else if (item.kind === "sealed") {
+    ]);
+  }
+  if (item.kind === "sealed") {
     if (!item.year && !item.brand) return "";
     const sport = item.sport && item.sport !== "other" && item.sport !== "multi" ? item.sport : null;
-    parts = [item.year, item.brand, set, sport, PRODUCT_WORDS[item.productType ?? "other"], "sealed"];
-  } else {
-    return "";
+    return joinWords([year, brand, set, sport, PRODUCT_WORDS[item.productType ?? "other"], "sealed"]);
   }
-  const text = parts.filter((p) => p != null && p !== "").map((p) => plain(String(p))).join(" ");
-  return text.replace(/\s+/g, " ").trim().slice(0, 120).trim();
+  return "";
+}
+
+/**
+ * Fewer words for a wider search: year, maker and player only. It still finds
+ * sales when a read set, number or variation is off. Empty when it would not
+ * differ from the full search or has no player.
+ */
+export function buildWideQuery(item: LinkFields): string {
+  if (item.kind !== "card" || !item.player) return "";
+  const { brand, set } = setWords(item);
+  const wide = joinWords([cardYear(item.year, item.sport, item.kind), brand ?? set?.split(" ")[0], item.player]);
+  return wide === buildSearchQuery(item) ? "" : wide;
 }
 
 function withQuery(base: string, params: Record<string, string>): string {
@@ -126,15 +158,18 @@ export function priceLinks(item: LinkFields): PriceLinks {
   if (query) {
     const ebay = "https://www.ebay.com/sch/i.html";
     sales.push({ label: "eBay sold listings", href: withQuery(ebay, { _nkw: query, _sacat: EBAY_CATEGORY, LH_Sold: "1", LH_Complete: "1" }) });
+    const wide = buildWideQuery(item);
+    if (wide) sales.push({ label: "eBay sold, wider search", href: withQuery(ebay, { _nkw: wide, _sacat: EBAY_CATEGORY, LH_Sold: "1", LH_Complete: "1" }) });
     sales.push({ label: "eBay for sale now", href: withQuery(ebay, { _nkw: query, _sacat: EBAY_CATEGORY }) });
-    // 130point has no search address that takes words: the link says to paste the card name (copied below it).
-    sales.push({ label: "130point", href: "https://130point.com/sales/", paste: "words" });
     if (item.kind === "card") {
-      sales.push({ label: "TCDB card search", href: withQuery("https://www.tcdb.com/Search.cfm", { q: query }) });
-      sales.push({ label: "COMC search", href: `https://www.comc.com/Cards,=${encodeURIComponent(query)}` });
-      sales.push({ label: "SportsCardsPro prices", href: withQuery("https://www.sportscardspro.com/search-products", { q: query, type: "prices" }) });
+      sales.push({ label: "SportsCardsPro prices", href: withQuery("https://www.sportscardspro.com/search-products", { type: "prices", q: query }) });
+      sales.push({ label: "COMC search", href: `https://www.comc.com/Cards,=${encodeURIComponent(query).replace(/%20/g, "+")}` });
+      // TCDB's own search address could not be confirmed: search the site through Google instead.
+      sales.push({ label: "TCDB card pages", href: withQuery("https://www.google.com/search", { q: `site:tcdb.com ${wide || query}` }) });
     }
     sales.push({ label: "Google search", href: withQuery("https://www.google.com/search", { q: `${query} sold` }) });
+    // 130point has no search address that takes words: the link says to paste the card name (copied below it).
+    sales.push({ label: "130point", href: "https://130point.com/sales/", paste: "words" });
   }
   const cert: PriceLink[] = [];
   const population: PriceLink[] = [];

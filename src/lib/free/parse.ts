@@ -1037,7 +1037,13 @@ function pickBrand(hits: BrandHit[], year: number | null): BrandPick | null {
   if (hits.some((h) => strong(h) && brandOf(h) !== null && !sameMaker(brandOf(h)!, chosen))) return null;
   const named = (h: BrandHit) => brandOf(h) === chosen || (h.def.key === "leafinc" && (chosen === "Donruss" || chosen === "Leaf"));
   const mine = hits.filter(named);
-  const sub = mine.find((h) => !h.confirmOnly && hitNames(h.def, year).set);
+  // A product logo read a letter off on the front ("UTRA" beside "93-94FLEER")
+  // names the set only when the same maker's own name is read on the front too.
+  // It stays a near miss: the set is shown, never sure (D13).
+  const frontMaker = mine.some((h) => !h.confirmOnly && h.line.side === "front");
+  const sub =
+    mine.find((h) => !h.confirmOnly && hitNames(h.def, year).set) ??
+    (frontMaker ? mine.find((h) => h.confirmOnly && h.line.side === "front" && hitNames(h.def, year).set) : undefined);
   const sportDef = mine.find((h) => !h.confirmOnly && h.def.sport);
   const subSet = sub ? hitNames(sub.def, year).set : null;
   const observations: Observation[] = [];

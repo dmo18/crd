@@ -26,11 +26,12 @@ describe("year, brand, set, number, team and sport on the owner's recorded scans
     expect(p.certainty).toMatchObject({ year: "sure", brand: "sure", cardNumber: "sure", team: "sure" });
   });
 
-  it("live16 Jordan: 1993 Fleer from '93-94FLEER', the set Ultra only confirmed (UTRA); Chicago Bulls by the team finder (the stat table's club alone writes no team)", () => {
+  it("live16 Jordan: 1993 Fleer from '93-94FLEER', the set Fleer Ultra from the misread logo UTRA beside it (never sure); Chicago Bulls by the team finder (the stat table's club alone writes no team)", () => {
     const { front, back } = recordedLiveSingle("live16");
     const p = parseCardText(front, back);
-    expect(p).toMatchObject({ year: 1993, brand: "Fleer", setName: null, cardNumber: "30", team: "Chicago Bulls", sport: "basketball" });
+    expect(p).toMatchObject({ year: 1993, brand: "Fleer", setName: "Fleer Ultra", cardNumber: "30", team: "Chicago Bulls", sport: "basketball" });
     expect(p.certainty.year).toBe("sure");
+    expect(p.certainty.setName).not.toBe("sure");
   });
 
   it("Milacki 1992 and Mills 1991 Impel", () => {
@@ -120,5 +121,16 @@ describe("name pieces read as boxes on one row", () => {
     const front = ocr([["NMHARDAWAY", 0.82, 0.2, 0.44, 0.05], ["FLEER", 0.0, 0.73, 0.13, 0.06]]);
     const back = ocr([["65", 0.07, 0.06, 0.09, 0.08], ["HARDAWAY", 0.71, 0.224, 0.264, 0.05], ["TIM", 0.716, 0.165, 0.063, 0.043], ["BORN: 9/1/66", 0.43, 0.05, 0.08, 0.03], ["CHICAGO, ILLINOIS", 0.47, 0.05, 0.1, 0.03], ["DRAFTED: 1ST RD", 0.54, 0.05, 0.09, 0.03], ["COLLEGE: TEXAS-EL PASO", 0.61, 0.05, 0.1, 0.03]]);
     expect(parseCardText(front, back).player).toBe("Tim Hardaway");
+  });
+});
+
+describe("a misread product logo on the front (Jordan, 1993-94 Fleer Ultra)", () => {
+  it("names the set only beside the maker's own name on the front, and never sure", () => {
+    const withMaker = parseCardText(ocr([["93-94FLEER", 0.1, 0.6, 0.2, 0.05], ["UTRA", 0.14, 0.62, 0.15, 0.04], ["MICHAEL JORDAN", 0.86, 0.2, 0.4, 0.04]]), null);
+    expect(withMaker).toMatchObject({ brand: "Fleer", setName: "Fleer Ultra" });
+    expect(withMaker.certainty.setName).not.toBe("sure");
+    // The misread word alone names nothing.
+    const alone = parseCardText(ocr([["UTRA", 0.14, 0.62, 0.15, 0.04], ["MICHAEL JORDAN", 0.86, 0.2, 0.4, 0.04]]), null);
+    expect(alone.setName).toBeNull();
   });
 });

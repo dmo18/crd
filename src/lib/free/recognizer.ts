@@ -26,6 +26,7 @@ import {
 import { cardTilt, findCardShapes, type CardShape } from "./find-cards";
 import { keyCardsFor, matchKeyCard, normalizeBrand, normalizeName, type KeyCard } from "./key-cards";
 import { getPictureEngine, getTextReader, ReaderDownError, type OcrResult, type PictureEngine, type ReadOptions, type TextReader } from "./ocr";
+import { editDistance } from "./name";
 import { parseCardText, parseProductText, teamFromList, type ParsedCard } from "./parse";
 import { lookupPlayer, type PlayerFacts } from "./wikidata";
 import { confidenceOf, mayFile } from "./evidence";
@@ -580,6 +581,7 @@ export class FreeRecognizer implements Recognizer {
     // "Lone" makes sense only when a partner could have been in the scan:
     // fronts and backs found in different photos. A scan of fronts only reads as before.
     const canPair = apart.some((f) => !f.s.back && apart.some((b) => b.s.back && b.s.photo !== f.s.photo));
+    if (canPair) joinSameName(sides, apart.map((x) => x.i), backOf, paired, skip);
 
     // A paired back is read again as a back, enlarged to the size a one card
     // photo is read at (the copyright line and the corners are small in a
@@ -731,7 +733,7 @@ export class FreeRecognizer implements Recognizer {
     const readPlayer = parsed.player;
     let player = readPlayer;
     if (key) player = key.player;
-    else if (facts && readPlayer && normalizeName(facts.name) === normalizeName(readPlayer)) player = facts.name;
+    else if (facts && readPlayer && (normalizeName(facts.name) === normalizeName(readPlayer) || closeSpelling(readPlayer, facts.name))) player = facts.name;
     const setIsJustBrand = !parsed.setName || (parsed.brand != null && normalizeBrand(parsed.setName) === normalizeBrand(parsed.brand));
 
     const item: RecognizedItemInput = {
@@ -913,5 +915,68 @@ export class FreeRecognizer implements Recognizer {
       notes: notes.join(" ").slice(0, 600),
       estimate: null,
     } satisfies RecognizedItemInput);
+  }
+}
+
+/**
+ * True when a read name is a small misreading of the confirmed name: the same
+ * last name and a first name at most two letters off ("Mihael Jordan" for
+ * "Michael Jordan"), or the same first name and a last name of six letters or
+ * more one letter off ("Tim Hardawey"). Then the confirmed spelling is shown, never a guess.
+ */
+export function closeSpelling(read: string, confirmed: string): boolean {
+  const words = (n: string) => normalizeName(n).split(" ").filter((w) => w && !["jr", "sr", "ii", "iii", "iv"].includes(w));
+  const a = words(read);
+  const b = words(confirmed);
+  if (a.length < 2 || b.length < 2) return false;
+  const last = a[a.length - 1];
+  const last2 = b[b.length - 1];
+  const first = a.slice(0, -1).join(" ");
+  const first2 = b.slice(0, -1).join(" ");
+  // The same first name and a long last name one letter off ("Tim Hardawey").
+  if (first === first2) return last2.length >= 6 && last[0] === last2[0] && editDistance(last, last2) === 1;
+  if (last !== last2 || first[0] !== first2[0]) return false;
+  return editDistance(first, first2) <= Math.min(2, Math.floor(first2.length / 3));
+}
+
+/**
+ * Sides of a many-cards scan left without a partner that name the same
+ * player (owner scan 8 again: "Billy Mills" on the front in two photos and
+ * "William Mervin Mills" on the back) are one card, not three: a lone back is
+ * paired with a lone front of that surname from another photo, and a second
+ * lone front of it from another photo is a repeat. Only when exactly one
+ * front side and at most one back carry the surname among the lone sides of
+ * each photo, and no read year or card number disagrees.
+ */
+function joinSameName(
+  sides: FoundSide[], apart: number[], backOf: Map<number, number>, paired: Set<number>, skip: Set<number>,
+): void {
+  const pairedFronts = new Set(backOf.keys());
+  const lone = apart.filter((i) => !skip.has(i) && (sides[i].back ? !paired.has(i) : !pairedFronts.has(i)));
+  const read = new Map(lone.map((i) => [i, sides[i].back ? parseCardText(null, sides[i].text) : parseCardText(sides[i].text, null)]));
+  const groups = new Map<string, number[]>();
+  for (const i of lone) {
+    const player = read.get(i)!.player;
+    // A name of two words or more, so a lone word ("MILLS" on a jersey) joins nothing.
+    const sur = player && player.trim().split(/\s+/).length >= 2 ? surnameOf(player) : null;
+    if (sur && sur.length >= 2) groups.set(sur, [...(groups.get(sur) ?? []), i]);
+  }
+  for (const group of groups.values()) {
+    if (group.length < 2) continue;
+    // One card shows once per photo: two of the surname in one photo are two cards.
+    if (new Set(group.map((i) => sides[i].photo)).size !== group.length) continue;
+    const backs = group.filter((i) => sides[i].back);
+    const fronts = group.filter((i) => !sides[i].back);
+    if (backs.length > 1 || fronts.length === 0) continue;
+    const agree = (f: "year" | "cardNumber") => new Set(group.map((i) => read.get(i)![f]).filter((v) => v != null).map(String)).size <= 1;
+    if (!agree("year") || !agree("cardNumber")) continue;
+    // The front with the most words read is kept; the others are repeats.
+    const words = (i: number) => sides[i].text?.lines.length ?? 0;
+    const [front, ...again] = [...fronts].sort((a, b) => words(b) - words(a) || a - b);
+    for (const i of again) skip.add(i);
+    if (backs.length === 1 && sides[backs[0]].photo !== sides[front].photo) {
+      backOf.set(front, backs[0]);
+      paired.add(backs[0]);
+    }
   }
 }
