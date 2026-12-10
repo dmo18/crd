@@ -157,19 +157,23 @@ export function priceLinks(item: LinkFields): PriceLinks {
   const sales: PriceLink[] = [];
   if (query) {
     const ebay = "https://www.ebay.com/sch/i.html";
-    sales.push({ label: "eBay sold listings", href: withQuery(ebay, { _nkw: query, _sacat: EBAY_CATEGORY, LH_Sold: "1", LH_Complete: "1" }) });
     const wide = buildWideQuery(item);
-    if (wide) sales.push({ label: "eBay sold, wider search", href: withQuery(ebay, { _nkw: wide, _sacat: EBAY_CATEGORY, LH_Sold: "1", LH_Complete: "1" }) });
-    sales.push({ label: "eBay for sale now", href: withQuery(ebay, { _nkw: query, _sacat: EBAY_CATEGORY }) });
+    // Sites that show prices without signing in come first. Since mid 2026
+    // eBay asks for a sign in before it shows sold listings (owner, 16.2).
     if (item.kind === "card") {
       sales.push({ label: "SportsCardsPro prices", href: withQuery("https://www.sportscardspro.com/search-products", { type: "prices", q: query }) });
+      if (wide) sales.push({ label: "SportsCardsPro, wider search", href: withQuery("https://www.sportscardspro.com/search-products", { type: "prices", q: wide }) });
+    }
+    // 130point has no search address that takes words: the link says to paste the card name (copied below it).
+    sales.push({ label: "130point sold prices", href: "https://130point.com/sales/", paste: "words" });
+    sales.push({ label: "Google search", href: withQuery("https://www.google.com/search", { q: `${query} sold` }) });
+    sales.push({ label: "eBay for sale now", href: withQuery(ebay, { _nkw: query, _sacat: EBAY_CATEGORY }) });
+    sales.push({ label: "eBay sold listings (eBay asks you to sign in)", href: withQuery(ebay, { _nkw: query, _sacat: EBAY_CATEGORY, LH_Sold: "1", LH_Complete: "1" }) });
+    if (item.kind === "card") {
       sales.push({ label: "COMC search", href: `https://www.comc.com/Cards,=${encodeURIComponent(query).replace(/%20/g, "+")}` });
       // TCDB's own search address could not be confirmed: search the site through Google instead.
       sales.push({ label: "TCDB card pages", href: withQuery("https://www.google.com/search", { q: `site:tcdb.com ${wide || query}` }) });
     }
-    sales.push({ label: "Google search", href: withQuery("https://www.google.com/search", { q: `${query} sold` }) });
-    // 130point has no search address that takes words: the link says to paste the card name (copied below it).
-    sales.push({ label: "130point", href: "https://130point.com/sales/", paste: "words" });
   }
   const cert: PriceLink[] = [];
   const population: PriceLink[] = [];

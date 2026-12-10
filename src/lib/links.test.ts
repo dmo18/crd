@@ -13,35 +13,36 @@ describe("price links", () => {
     // Written as sellers title listings: the number without "#".
     expect(buildSearchQuery(item)).toBe("1989 Upper Deck Ken Griffey Jr. 1");
     const { sales } = priceLinks(item);
+    // Sites that show prices without signing in come first; eBay asks for a sign in before sold listings.
     expect(sales.map((l) => l.label)).toEqual([
-      "eBay sold listings", "eBay sold, wider search", "eBay for sale now", "SportsCardsPro prices", "COMC search", "TCDB card pages", "Google search", "130point",
+      "SportsCardsPro prices", "SportsCardsPro, wider search", "130point sold prices", "Google search",
+      "eBay for sale now", "eBay sold listings (eBay asks you to sign in)", "COMC search", "TCDB card pages",
     ]);
-    const ebay = new URL(sales[0].href);
-    expect(ebay.hostname).toBe("www.ebay.com");
-    expect(ebay.pathname).toBe("/sch/i.html");
-    expect(ebay.searchParams.get("_nkw")).toBe("1989 Upper Deck Ken Griffey Jr. 1");
-    expect(ebay.searchParams.get("_sacat")).toBe(EBAY_CATEGORY);
-    expect(EBAY_CATEGORY).toBe("212");
-    expect(ebay.searchParams.get("LH_Sold")).toBe("1");
-    expect(ebay.searchParams.get("LH_Complete")).toBe("1");
-    const wide = new URL(sales[1].href);
-    expect(wide.searchParams.get("_nkw")).toBe("1989 Upper Deck Ken Griffey Jr.");
-    expect(wide.searchParams.get("LH_Sold")).toBe("1");
-    expect(new URL(sales[2].href).searchParams.has("LH_Sold")).toBe(false);
-    const scp = new URL(sales[3].href);
+    const scp = new URL(sales[0].href);
     expect(scp.hostname).toBe("www.sportscardspro.com");
     expect(scp.pathname).toBe("/search-products");
     expect(scp.searchParams.get("type")).toBe("prices");
     expect(scp.searchParams.get("q")).toBe("1989 Upper Deck Ken Griffey Jr. 1");
-    expect(sales[4].href).toBe("https://www.comc.com/Cards,=1989+Upper+Deck+Ken+Griffey+Jr.+1");
-    const tcdb = new URL(sales[5].href);
+    expect(new URL(sales[1].href).searchParams.get("q")).toBe("1989 Upper Deck Ken Griffey Jr.");
+    expect(sales[2]).toEqual({ label: "130point sold prices", href: "https://130point.com/sales/", paste: "words" });
+    // The site takes no words in its address: the button says to paste the card name (review 7).
+    expect(linkLabel(sales[2]!)).toBe("130point sold prices (paste the card name)");
+    expect(new URL(sales[3].href).searchParams.get("q")).toBe("1989 Upper Deck Ken Griffey Jr. 1 sold");
+    const forSale = new URL(sales[4].href);
+    expect(forSale.hostname).toBe("www.ebay.com");
+    expect(forSale.pathname).toBe("/sch/i.html");
+    expect(forSale.searchParams.get("_nkw")).toBe("1989 Upper Deck Ken Griffey Jr. 1");
+    expect(forSale.searchParams.get("_sacat")).toBe(EBAY_CATEGORY);
+    expect(EBAY_CATEGORY).toBe("212");
+    expect(forSale.searchParams.has("LH_Sold")).toBe(false);
+    const sold = new URL(sales[5].href);
+    expect(sold.searchParams.get("LH_Sold")).toBe("1");
+    expect(sold.searchParams.get("LH_Complete")).toBe("1");
+    expect(linkLabel(sales[5]!)).toBe("eBay sold listings (eBay asks you to sign in)");
+    expect(sales[6].href).toBe("https://www.comc.com/Cards,=1989+Upper+Deck+Ken+Griffey+Jr.+1");
+    const tcdb = new URL(sales[7].href);
     expect(tcdb.hostname).toBe("www.google.com");
     expect(tcdb.searchParams.get("q")).toBe("site:tcdb.com 1989 Upper Deck Ken Griffey Jr.");
-    expect(new URL(sales[6].href).searchParams.get("q")).toBe("1989 Upper Deck Ken Griffey Jr. 1 sold");
-    expect(sales[7]).toEqual({ label: "130point", href: "https://130point.com/sales/", paste: "words" });
-    // The site takes no words in its address: the button says to paste the card name (review 7).
-    expect(linkLabel(sales[7]!)).toBe("130point (paste the card name)");
-    expect(linkLabel(sales[0]!)).toBe("eBay sold listings");
     for (const l of sales) expect(DASHES.test(l.label)).toBe(false);
   });
 
@@ -99,7 +100,7 @@ describe("price links", () => {
   it("searches sealed product as sealed, and gives nothing for bulk or blank items", () => {
     const sealed = { ...blank, kind: "sealed" as const, year: 1990, brand: "Topps", sport: "baseball" as const, productType: "box" as const };
     expect(buildSearchQuery(sealed)).toBe("1990 Topps baseball wax box sealed");
-    expect(priceLinks(sealed).sales.map((l) => l.label)).toEqual(["eBay sold listings", "eBay for sale now", "Google search", "130point"]);
+    expect(priceLinks(sealed).sales.map((l) => l.label)).toEqual(["130point sold prices", "Google search", "eBay for sale now", "eBay sold listings (eBay asks you to sign in)"]);
     expect(priceLinks({ ...blank, kind: "bulk" as const, year: 1988, brand: "Donruss" }).sales).toEqual([]);
     expect(priceLinks(blank)).toEqual({ query: "", sales: [], cert: [], population: [] });
     expect(buildSearchQuery({ ...blank, player: "x".repeat(300) }).length).toBeLessThanOrEqual(120);
